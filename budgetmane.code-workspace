@@ -5,15 +5,13 @@
       "path": "."
     },
     {
-      "name": "kharcha (ref)",
-      "path": "../kharcha"
+      "path": "BudgetBmad"
     },
     {
-      "name": "GymMane (ref)",
       "path": "../GymMane"
     },
     {
-      "path": "BudgetBmad"
+      "path": "../kharcha"
     }
   ],
   "settings": {}
