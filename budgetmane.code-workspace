@@ -11,6 +11,9 @@
     {
       "name": "GymMane (ref)",
       "path": "../GymMane"
+    },
+    {
+      "path": "BudgetBmad"
     }
   ],
   "settings": {}
