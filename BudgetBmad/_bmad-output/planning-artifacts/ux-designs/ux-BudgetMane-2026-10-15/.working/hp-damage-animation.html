@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>HP Damage Animation</title>
+<style>
+/* Governing spine sections: DESIGN Components health-bar; EXPERIENCE Interaction Primitives (motion tokens), Accessibility Floor (reduce motion), Flow 2 climax.
+   Loops every 4s: rest at ₹4,950 / ₹8,000 (62%, healthy) → hit −₹1,800 → ₹3,150 (39%, low band). Spines win on conflict. */
+:root{--bg:#F7F4F0;--raised:#FFFFFF;--muted:#E9E4DE;--ink:#1A1713;--ink2:#5F574F;--ok:#3D7A52;--low:#9A6A12;--debt:#C0392B;--trail:#E8C9A0;--debit:#B5401B}
+.dark{--bg:#0A0A0A;--raised:#1C1C1C;--muted:#2A2A2A;--ink:#FFFFFF;--ink2:#9A9A9A;--ok:#8FA377;--low:#E0B15A;--debt:#E5674C;--trail:#F5E6C8;--debit:#F38A63}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#d9d4cd;font-family:Nunito,ui-rounded,system-ui,sans-serif;color:#1A1713;padding:32px 16px}
+h1{text-align:center;font-size:22px;font-weight:800}
+p.cap{text-align:center;max-width:860px;margin:8px auto 26px;font-size:14px;color:#5F574F;line-height:1.5}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:22px;max-width:1080px;margin:0 auto}
+.panel{border-radius:28px;padding:22px;background:var(--bg);color:var(--ink)}
+.tag{font-size:12px;font-weight:800;letter-spacing:1.2px;text-transform:uppercase;color:var(--ink2)}
+.vt{font-size:18px;font-weight:800;margin:4px 0 4px}
+.vd{font-size:13px;color:var(--ink2);line-height:1.45;min-height:56px}
+.card{background:var(--raised);border-radius:28px;padding:18px 20px;margin-top:14px;position:relative}
+.top{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:8px;font-weight:700;font-size:16px}
+.name{display:flex;gap:8px;align-items:center}.dot{width:10px;height:10px;border-radius:50%;background:#F08A52}
+.name{white-space:nowrap}
+.num{font-variant-numeric:tabular-nums;position:relative;display:inline-block;width:132px;text-align:right;height:22px;overflow:hidden}
+.num span{position:absolute;right:0;top:0}
+.n1{animation:n1 4s infinite}.n2{animation:n2 4s infinite}
+@keyframes n1{0%,12%{opacity:1}14%,92%{opacity:0}96%,100%{opacity:1}}
+@keyframes n2{0%,12%{opacity:0}14%,92%{opacity:1}96%,100%{opacity:0}}
+.bar{height:14px;border-radius:9999px;background:var(--muted);position:relative;overflow:hidden}
+.fill,.trail{position:absolute;left:0;top:0;bottom:0;border-radius:9999px}
+.fill{animation:fill 4s infinite;background:var(--ok)}
+@keyframes fill{0%,12%{width:62%;background:var(--ok)}15%{width:39%;background:var(--ok)}36%{width:39%;background:var(--ok)}40%,92%{width:39%;background:var(--low)}100%{width:62%;background:var(--ok)}}
+.slow .fill{animation-name:slowfill}
+@keyframes slowfill{0%,12%{width:62%;background:var(--ok)}27%{width:39%;background:var(--ok)}29%,92%{width:39%;background:var(--low)}100%{width:62%;background:var(--ok)}}
+.trail{background:var(--trail);animation:trail 4s infinite}
+@keyframes trail{0%,12%{width:62%;opacity:1}22%{width:62%;opacity:1}37%{width:39%;opacity:1}38%,92%{width:39%;opacity:0}100%{width:62%;opacity:0}}
+.flash::after{content:"";position:absolute;inset:0;border-radius:9999px;background:var(--debt);opacity:0;animation:flash 4s infinite}
+@keyframes flash{0%,12%{opacity:0}13%{opacity:.35}19%,100%{opacity:0}}
+.dmg{position:absolute;right:22px;top:46px;font-weight:800;font-size:18px;color:var(--debit);font-variant-numeric:tabular-nums;opacity:0;animation:dmg 4s infinite;pointer-events:none}
+@keyframes dmg{0%,12%{opacity:0;transform:translateY(6px) scale(.9)}15%{opacity:1;transform:translateY(0) scale(1.1)}20%{transform:translateY(-4px) scale(1)}38%{opacity:1;transform:translateY(-14px)}46%,100%{opacity:0;transform:translateY(-22px)}}
+.shake{animation:shake 4s infinite}
+@keyframes shake{0%,12%{transform:translateX(0)}13%{transform:translateX(-5px)}14.2%{transform:translateX(5px)}15.4%{transform:translateX(-3px)}16.6%{transform:translateX(2px)}18%,100%{transform:translateX(0)}}
+.chip{display:inline-block;margin-top:10px;font-size:12px;font-weight:700;color:var(--ink2)}
+.hapt{display:inline-block;margin-left:6px;padding:2px 8px;border-radius:9999px;background:var(--muted);font-size:11px;font-weight:800;color:var(--ink);opacity:.25;animation:hapt 4s infinite}
+@keyframes hapt{0%,12%{opacity:.25}13%,20%{opacity:1}24%,100%{opacity:.25}}
+.timeline{max-width:1080px;margin:26px auto 0;background:#fff;border-radius:20px;padding:18px 22px;font-size:13.5px;color:#1A1713;line-height:1.6}
+.timeline b{font-weight:800}
+@media (prefers-reduced-motion: reduce){*{animation:none!important}.fill{width:39%;background:var(--low)}.trail{display:none}.dmg{opacity:1;top:46px}}
+</style></head><body>
+<h1>Health bar: damage animation options</h1>
+<p class="cap">Plays every time a health bar's HP goes down: a counted debit lands, a review item is approved, an amount is edited upward, or a credit is deleted. Example: Food takes a ₹1,800 hit, from ₹4,950 to ₹3,150 out of ₹8,000, which crosses from the healthy band into the low band. Each panel loops every 4s. Top row is light mode, bottom row is dark.</p>
+
+<div class="grid">
+  <div class="panel">
+    <div class="tag">Option A</div><div class="vt">Smooth drain</div>
+    <div class="vd">The bar eases down over 600ms. This is the baseline already in EXPERIENCE.md.</div>
+    <div class="card slow"><div class="top"><span class="name"><span class="dot"></span>Food &amp; dining</span><span class="num"><span class="n1">₹4,950 / ₹8,000</span><span class="n2">₹3,150 / ₹8,000</span></span></div>
+      <div class="bar"><div class="fill"></div></div><span class="chip">Haptic: medium tick on band change only</span></div>
+  </div>
+  <div class="panel">
+    <div class="tag">Option B</div><div class="vt">Damage trail + number</div>
+    <div class="vd">The fill snaps down at once and a pale "damage trail" lingers about 300ms, then drains away, as in fighting-game HP bars. A floating "−₹1,800" rises and fades.</div>
+    <div class="card"><div class="top"><span class="name"><span class="dot"></span>Food &amp; dining</span><span class="num"><span class="n1">₹4,950 / ₹8,000</span><span class="n2">₹3,150 / ₹8,000</span></span></div>
+      <div class="bar"><div class="trail"></div><div class="fill"></div></div><div class="dmg">−₹1,800</div><span class="chip">Haptic: light tick on hit <span class="hapt">bzz</span></span></div>
+  </div>
+  <div class="panel">
+    <div class="tag">Option C</div><div class="vt">Full hit</div>
+    <div class="vd">Option B plus a red flash on the bar and a short horizontal shake of the card. This is the loudest; it matches GymMane's volume.</div>
+    <div class="card shake"><div class="top"><span class="name"><span class="dot"></span>Food &amp; dining</span><span class="num"><span class="n1">₹4,950 / ₹8,000</span><span class="n2">₹3,150 / ₹8,000</span></span></div>
+      <div class="bar flash"><div class="trail"></div><div class="fill"></div></div><div class="dmg">−₹1,800</div><span class="chip">Haptic: medium tick on hit <span class="hapt">BZZ</span></span></div>
+  </div>
+</div>
+<div class="grid" style="margin-top:22px">
+  <div class="panel dark"><div class="tag">Option A · dark</div>
+    <div class="card slow"><div class="top"><span class="name"><span class="dot"></span>Food &amp; dining</span><span class="num"><span class="n1">₹4,950 / ₹8,000</span><span class="n2">₹3,150 / ₹8,000</span></span></div><div class="bar"><div class="fill"></div></div></div></div>
+  <div class="panel dark"><div class="tag">Option B · dark</div>
+    <div class="card"><div class="top"><span class="name"><span class="dot"></span>Food &amp; dining</span><span class="num"><span class="n1">₹4,950 / ₹8,000</span><span class="n2">₹3,150 / ₹8,000</span></span></div><div class="bar"><div class="trail"></div><div class="fill"></div></div><div class="dmg">−₹1,800</div></div></div>
+  <div class="panel dark"><div class="tag">Option C · dark</div>
+    <div class="card shake"><div class="top"><span class="name"><span class="dot"></span>Food &amp; dining</span><span class="num"><span class="n1">₹4,950 / ₹8,000</span><span class="n2">₹3,150 / ₹8,000</span></span></div><div class="bar flash"><div class="trail"></div><div class="fill"></div></div><div class="dmg">−₹1,800</div></div></div>
+</div>
+
+<div class="timeline">
+<b>Timing (Options B and C):</b> at 0ms the fill snaps to the new HP (120ms) and the number rolls · the trail holds for 300ms · the trail drains over 600ms ease-out · at the end the bar changes band (healthy → low) · the damage number rises and fades over about 1.2s · Option C adds a 200ms flash and a 220ms shake at 0ms. Total about 1.2s. Input is never blocked, and a new hit retargets from the current position.<br>
+<b>Reduced motion:</b> the bar jumps to the new value, and the damage number shows statically for 1.5s, then disappears. There is no trail, flash or shake. To check, turn on your OS "reduce motion" setting and reload; this page then shows that end state.
+</div>
+</body></html>
