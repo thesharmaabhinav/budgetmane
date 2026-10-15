@@ -1,0 +1,44 @@
+{
+  "bin/budgetmane.dart": {
+    "mtime": 1792061543.844566,
+    "seen": 1792061966.8313673,
+    "ast_hash": "9bec64ee7744dd8a0b92b5b160cd11f5",
+    "semantic_hash": "9bec64ee7744dd8a0b92b5b160cd11f5"
+  },
+  "lib/budgetmane.dart": {
+    "mtime": 1792061543.844566,
+    "seen": 1792061966.831372,
+    "ast_hash": "a8db58b3f592e1af40ed7aba3fb07f17",
+    "semantic_hash": "a8db58b3f592e1af40ed7aba3fb07f17"
+  },
+  "test/budgetmane_test.dart": {
+    "mtime": 1792061543.844566,
+    "seen": 1792061966.8313746,
+    "ast_hash": "92ed31e4a1e209eca66c217fe44b50b5",
+    "semantic_hash": "92ed31e4a1e209eca66c217fe44b50b5"
+  },
+  "CHANGELOG.md": {
+    "mtime": 1792061543.844566,
+    "seen": 1792061966.831376,
+    "ast_hash": "2ec658715b3825b151a883d3da1bc676",
+    "semantic_hash": "2ec658715b3825b151a883d3da1bc676"
+  },
+  "README.md": {
+    "mtime": 1792061543.844566,
+    "seen": 1792061966.8313777,
+    "ast_hash": "e09e7d5363e1c6b6cc49ab157236f2cb",
+    "semantic_hash": "e09e7d5363e1c6b6cc49ab157236f2cb"
+  },
+  "analysis_options.yaml": {
+    "mtime": 1792061543.844566,
+    "seen": 1792061966.831379,
+    "ast_hash": "a202bed1f19448373d23c52012a330e0",
+    "semantic_hash": "a202bed1f19448373d23c52012a330e0"
+  },
+  "pubspec.yaml": {
+    "mtime": 1792061543.844566,
+    "seen": 1792061966.8313801,
+    "ast_hash": "adeca10d06a3a788d568704d9aae7469",
+    "semantic_hash": "adeca10d06a3a788d568704d9aae7469"
+  }
+}
