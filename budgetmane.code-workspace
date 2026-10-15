@@ -1,0 +1,17 @@
+{
+  "folders": [
+    {
+      "name": "budgetmane",
+      "path": "."
+    },
+    {
+      "name": "kharcha (ref)",
+      "path": "../kharcha"
+    },
+    {
+      "name": "GymMane (ref)",
+      "path": "../GymMane"
+    }
+  ],
+  "settings": {}
+}
