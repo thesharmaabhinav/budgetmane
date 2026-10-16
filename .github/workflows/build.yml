@@ -1,0 +1,117 @@
+name: Build
+
+# CI guardrails (AD-1, AD-10, AD-12, AD-13). Signing and releases arrive in Story 1.15.
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+# A newer push to the same branch or PR cancels the run it supersedes.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+# Pinned Flutter version; must match the Stack in the architecture spine.
+# Reproducible builds: keep the pub cache at a fixed path inside the workspace.
+env:
+  FLUTTER_VERSION: '3.47.7'
+  PUB_CACHE: ${{ github.workspace }}/.pub-cache
+
+jobs:
+  verify:
+    name: Generated code, analyze, test
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          cache: true
+          pub-cache-path: ${{ env.PUB_CACHE }}
+
+      - name: Show versions
+        run: flutter --version
+
+      - name: Install dependencies
+        run: flutter pub get --enforce-lockfile
+
+      # Committed generated files (*.g.dart, gen-l10n output) must match a fresh regeneration.
+      - name: Regenerate generated code
+        run: |
+          dart run build_runner build --delete-conflicting-outputs
+          flutter gen-l10n
+
+      - name: Fail on stale or uncommitted generated code
+        run: |
+          git status --porcelain
+          git diff --exit-code
+          test -z "$(git status --porcelain)"
+
+      - name: Analyze
+        run: flutter analyze
+
+      # Includes test/architecture_test.dart (AD-1 layer boundaries).
+      - name: Test
+        run: flutter test
+
+  release-build:
+    name: Release build of every flavor
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          cache: true
+          pub-cache-path: ${{ env.PUB_CACHE }}
+
+      - name: Install dependencies
+        run: flutter pub get --enforce-lockfile
+
+      # Writes android/local.properties and the Gradle wrapper, which are not committed.
+      - name: Configure Gradle
+        run: flutter build apk --config-only
+
+      # assembleRelease builds the release variant of every declared flavor. Each one runs
+      # verify<Variant>Permissions, which fails on INTERNET, or on READ_SMS in a flavor
+      # that is not in smsFlavors (AD-10).
+      - name: Assemble release variants
+        working-directory: android
+        run: ./gradlew :app:assembleRelease
+
+      # Prove the check still bites: each forbidden permission must fail the release build.
+      - name: Manifest check rejects forbidden permissions
+        working-directory: android
+        run: |
+          manifest=app/src/main/AndroidManifest.xml
+          for permission in INTERNET READ_SMS; do
+            sed -i "s|<manifest xmlns:android=\"http://schemas.android.com/apk/res/android\">|&<uses-permission android:name=\"android.permission.$permission\"/>|" "$manifest"
+            grep -q "android.permission.$permission" "$manifest"
+            if ./gradlew :app:assembleRelease > "$RUNNER_TEMP/$permission.log" 2>&1; then
+              echo "::error::assembleRelease passed with $permission in the release manifest"
+              exit 1
+            fi
+            grep -q "android.permission.$permission" "$RUNNER_TEMP/$permission.log"
+            grep -q "fdroidRelease manifest declares forbidden permissions" "$RUNNER_TEMP/$permission.log"
+            git checkout -- "$manifest"
+          done
