@@ -34,7 +34,7 @@ Ship `v0.1`: a signed, offline Android APK in which the user completes basic onb
 - No network ever: no `INTERNET` permission in any release manifest; fonts/icons bundled; no FX lookups, telemetry, or remote logging (`debugPrint` in debug only).
 - Platform: Android only, Flutter 3.47.7 pinned, minSdk 24 / targetSdk 36. Licensing GPLv3; GymMane art (CC BY-SA 4.0) and Kharcha code (MIT) credited in `CREDITS.md`.
 - Testability: every domain rule is pure and tested with an injected fixed `Clock`; repositories tested against an in-memory drift DB.
-- `v0.x` tags are GitHub pre-releases ("may require reinstall; data may not carry over"); the schema may be fixed freely before `v1.0.0`, after which every change is a drift migration.
+- `v0.x` tags are GitHub pre-releases ("may require reinstall; data may not carry over"); every schema change is an AD-12 drift migration, including during `v0.x`.
 
 ## Technical Decisions
 

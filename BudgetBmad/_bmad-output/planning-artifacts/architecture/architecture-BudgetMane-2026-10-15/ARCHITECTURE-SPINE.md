@@ -7,7 +7,7 @@ paradigm: 'functional core / imperative shell (pure-Dart domain; data + state + 
 scope: 'BudgetMane: an offline Android Flutter app with Kharcha''s ledger, SMS import, budgets and insights, rendered with GymMane''s gamified UX (budgets as health bars, XP, levels, streaks, awards)'
 status: final
 created: '2026-10-15'
-updated: '2026-10-15'
+updated: '2026-10-16'
 binds: [all]
 sources:
   - 'kharcha (MIT): mobile/src/lib/{model,parser,sms,database}.ts, mobile/modules/kharcha-sms'
@@ -129,7 +129,7 @@ flowchart TD
   - **XP and level** are derived and may go down when the ledger is corrected.
   - **Snapshot:** `gameSnapshotProvider` is the only snapshot. It is fed by the drift watch streams plus a clock tick at local midnight and at every period boundary while the app is open.
   - **AwardEvaluator** is the single listener on that provider. It inserts `AwardUnlock(awardId UNIQUE, unlockedAt, seenAt?)` for newly satisfied awards. Notifiers never call it.
-  - **Unlocks:** they are never deleted or revoked, except by a backup import (AD-11). `seenAt` drives the celebration queue and "new" badge, and only `AwardRepository` writes it.
+  - **Unlocks:** they are never deleted or revoked, except by a backup import (AD-11). `seenAt` drives only the celebration queue, and only `AwardRepository` writes it. The "NEW" badge is `unlockedAt > AppSettings.awardsShelfOpenedAt` (every unlock when that is null), which is set only when the awards shelf opens.
   - **Catalog:** award ids, XP sources and the level curve live in a versioned `domain/game/model/catalog.dart`. The spec companion `game-catalog.md` is the authority, and `test/domain/game/catalog_test.dart` asserts every id and number listed there. An id is never reused. A test asserts that no reset, end or new budget ever increases total XP.
 
 ### AD-9: SMS and paste ingestion pipeline
@@ -139,18 +139,45 @@ flowchart TD
 - **Rule:**
   - **Normalisation:** `normalizeSender` lives in `domain/parsing/rules/sender.dart`. It trims, uppercases, strips the operator prefix `^[A-Z]{2}-` and the TRAI category suffix `-[PSTG]$` (so `VM-HDFCBK-T` → `HDFCBK`). The result is the `senderKey`, and a valid one matches `^[A-Z0-9-]{3,25}$` (a defensive cap; header length is not fixed by TRAI). A message whose `senderKey` is invalid (for example a phone number) is ignored, and paste is the fallback. Dart drops headers ending in `-P` (promotional) before parsing. Any change to `normalizeSender` ships with a migration that re-normalises and merges `sender_rules`.
   - **Shared vector:** `test/fixtures/sender_normalisation.yaml` holds the normalisation cases (including `HDFCBK`, `VM-HDFCBK-T`, `JM-SBIINB-S`, `VM-123456-P`, `+919876543210`). A Dart test and a Kotlin JVM test both run it in CI.
-  - **Kotlin channel:** `SmsChannel` (MethodChannel `budgetmane/sms`) takes `{senderKeys, sinceMs}`. It matches addresses loosely (prefix and suffix stripped per the shared vector) and returns raw `{id, address, body, receivedAtMs}` in ascending `receivedAtMs`, at most 1500 per call, plus a `truncated` flag. It skips bodies over 4000 characters. It contains no parsing and does no `-P` filtering.
+  - **Kotlin channel:** `SmsChannel` (MethodChannel `budgetmane/sms`) takes `{senderKeys, sinceMs, afterId?}` and returns `{messages, truncated, next?}`.
+    - **Fields:** each message is raw `{id, address, body, receivedAtMs}`. `id` is the inbox `_id` as a 64-bit int, always compared numerically. `receivedAtMs` is the inbox `date` column (never `date_sent`), because it feeds the inbox `sourceHash`.
+    - **Walk:** it walks inbox rows with `date > sinceMs OR (date = sinceMs AND _id > afterId)` (with no `afterId`, `date ≥ sinceMs`), sorted by `date, _id`. It matches addresses loosely (prefix and suffix stripped per the shared vector) and skips bodies over 4000 characters. The cap is enforced by stopping the cursor, never by SQL `LIMIT` on unfiltered rows: it stops after 1500 returned or 20000 examined rows.
+    - **Cursor:** `next = {sinceMs, afterId}` is the last *examined* row, present iff `truncated`, so a page with no matches still advances. Dart passes `next` back unchanged.
+    - **Limits:** it contains no parsing and does no `-P` filtering. A `SecurityException` (permission revoked mid-call) is returned as a channel error, never a crash.
   - **Parsing:** `parseSms(senderKey, body, registry)` is one pure function in `domain/parsing/rules/` (ported from Kharcha `parser.ts`). It tries the sender's bank format rows first, then the generic patterns, and the first match wins. It returns a `ParsedSms` with a category **slug** and a confidence. `autoAddThreshold = 0.9` lives there. `FormatRow` is defined once in `domain/parsing/model/format_row.dart`. Bank formats are data rows, never per-bank functions.
   - **Bank registry:** `domain/parsing/model/banks.dart` is the only list of supported Indian banks (`bankId`, name, one or more `senderKey`s, `coverage: verified | generic`, optional format rows). Every `verified` bank has at least one debit and one credit fixture in `test/fixtures/sms/<bankId>.yaml`, covering both `-T` and `-S` headers where the bank uses both. Each fixture asserts the amount, direction and confidence band, and the test fails for a `verified` bank without them. `generic` banks rely on the generic patterns until samples exist.
-  - **Sender rules:** `SenderRule{senderKey UNIQUE, bankId?, origin: registry | user, disabledAt?}`. Removing a rule sets `disabledAt`, so it never returns. A pure `reconcileSenderRules(registry, rules)` in `domain/parsing/rules/` computes the additions. Only `SenderRepository.applyRegistry()` writes them, and it runs at app start, in the onboarding command and after backup import (AD-11 step 5). Registry changes never ship as drift migrations.
-  - **Scanning:** only `SmsImportNotifier.scan(full: bool)` scans. It owns the single-flight lock, the window (`full` covers 90 days, incremental starts at `lastScanAt − 120 s`) and the `lastScanAt` update. It loops while `truncated`, and sets `lastScanAt` to the largest `receivedAtMs` returned, never to `now`. It is triggered at onboarding, on app resume and by the manual "Read new SMS" action.
+  - **Sender rules:** `SenderRule{senderKey UNIQUE, bankId?, origin: registry | user, disabledAt?}`. Removing a rule sets `disabledAt`, so it never returns. A pure `reconcileSenderRules(registry, rules)` in `domain/parsing/rules/` computes the additions. Only `SenderRepository.applyRegistry()` writes them, and it runs at app start, in the onboarding command and after backup import (AD-11 step 6). Registry changes never ship as drift migrations.
+  - **Scanning:** only `SmsImportNotifier.scan(full: bool, senderKeys?)` scans. It owns the single-flight lock, the window and the `lastScanAt` update.
+    - **Guard:** it returns without calling the channel when `readSms` is off, SMS is not `available`, onboarding isn't done, or `restoringProvider` is true (AD-11). A scan already running when a restore starts is waited for, not interrupted (AD-11 step 1).
+    - **Single-flight:** a call made while a scan runs doesn't start another. A backfill call is not dropped: its `senderKeys` stay pending and run once the current scan ends, and a failed backfill keeps them pending for the next trigger.
+    - **Window:** `full` covers 90 days; incremental starts at `lastScanAt − 120 s`, and runs as full when `lastScanAt` is null.
+    - **Paging:** it loops while `truncated`, passing the channel's `next` back unchanged.
+    - **Outcomes:** a message is *processed* when it is inserted, claimed, already present by `sourceHash`, dropped (`-P` header or invalid `senderKey`) or unparsed. It is *failed* only when the repository write throws.
+    - **`lastScanAt`:** set only by a scan without `senderKeys`, to `min(now, largest processed receivedAtMs, earliest failed receivedAtMs)`, and left unchanged when nothing was processed. It never simply becomes `now`, so a future-dated message can't push the window past real ones, and a failed message is retried on the next scan.
+    - **Backfill:** `senderKeys` limits a full scan to those senders (a sender just added or re-enabled). It never changes `lastScanAt` or `rescanAfterRestore`.
+    - **Triggers:** onboarding, app resume, the manual "Read new SMS" action and pull-to-refresh, plus backfill.
+    - **Revocation:** a channel error mid-scan stops the scan and keeps rows already imported. The scanner never sets the availability state; `smsInboxAvailableProvider` re-derives it.
+    - **Post-restore:** while `rescanAfterRestore` is set, every scan is full and post-restore, `senderKeys` is ignored (a backfill runs as the unrestricted rescan), and it reads every page of the window before importing. The flag is cleared when such a scan reads all pages without a channel error and has no failed message, even if nothing was inserted.
   - **Importing:** `TransactionRepository.importSms` is idempotent on a UNIQUE `sourceHash`.
     - Inbox messages (`origin = sms`) hash `sha256(utf8(address) + "\n" + utf8(body) + "\n" + receivedAtMs)`, and their `status` is `auto` when `autoAdd && confidence ≥ 0.9`, else `review`.
-    - Paste messages (`origin = paste`) hash `sha256("paste\n" + trimmedUppercasedRawSender + "\n" + body)`, always get `status = review`, and default `occurredAt` to the paste time (editable).
+    - Paste messages (`origin = paste`) hash `sha256("paste\n" + trimmedUppercasedRawSender + "\n" + normalizeBody(body))`, always get `status = review`, and default `occurredAt` to the paste time (editable).
+    - **Body normalisation:** one pure `normalizeBody` in `domain/parsing/rules/` trims and converts line endings to `\n`. The paste hash and every content match use it; the inbox hash uses the raw body.
     - Both store `rawBody`, the raw `sender` and its `senderKey` (string copies, not foreign keys). All grouping and joins use `senderKey`.
+    - **Content match** (same `senderKey` and `normalizeBody` result, ignoring `sourceHash`) applies only in three cases:
+      1. A paste against any existing row. A paste with a null `senderKey` uses `sourceHash` only.
+      2. An inbox message against an unclaimed paste row. A paste row is unclaimed iff its `sourceHash` equals the paste hash recomputed from its `sender` and `rawBody`.
+      3. An inbox message during the post-restore rescan, against an `origin = sms` row whose `occurredAt` is in the window and whose `sourceHash` matches no message in that window.
+      A match in case 2 or 3 claims the row by replacing only its `sourceHash` with the inbox message's (`origin`, `status` and every other column are kept), so each row absorbs at most one message. Messages are paired in `(receivedAtMs, id)` order against candidate rows in `(createdAt, id)` order. Between inbox messages, `sourceHash` is otherwise the only duplicate key, so identical messages at different times stay separate rows.
     - Approving a review item sets `status = manual`.
   - **Tombstones:** rows with a `sourceHash` are never hard-deleted. Deleting one sets `status = ignored`, which keeps it as a tombstone.
-  - **Flavors:** the inbox reader and the `READ_SMS` permission live in a shared `src/sms/` source set that a flavor opts into. v1 declares only `fdroid`, which opts in. A later `play` flavor is additive and opts in only after Google approval. Dart reads availability only from `smsInboxAvailableProvider` (`unavailable | available | denied | restricted`), which is derived from `appFlavor` and the permission state. `restricted` covers sideloaded APKs on Android 13+, where SMS is a restricted setting. Onboarding then shows localized "Allow restricted settings" steps and falls back to paste. Paste SMS is always available in every flavor.
+  - **Flavors:** the inbox reader and the `READ_SMS` permission live in a shared `src/sms/` source set that a flavor opts into. v1 declares only `fdroid`, which opts in. A later `play` flavor is additive and opts in only after Google approval. Dart reads availability only from `smsInboxAvailableProvider`, the only holder of the state. It is computed by one pure `classifySmsAvailability(...)` in `domain/parsing/rules/` from `appFlavor`, API level, the granted state, `shouldShowRequestPermissionRationale`, the install `packageSource`, and two persisted facts, `AppSettings.smsPermissionAsked` and `smsRationaleSeen` (the rationale was ever true). It is re-derived on app resume and after any channel error.
+    - `unavailable`: the flavor has no `src/sms/`.
+    - `available`: permission granted.
+    - `denied`: not granted, and Android will still show the prompt (never asked, or the rationale is currently true).
+    - `permanentlyDenied`: asked, the rationale is now false, and it was true before; Android no longer prompts. The UI offers "Open app settings" instead of "Allow SMS".
+    - `restricted`: SMS is a restricted setting, which applies to `READ_SMS` from **Android 15 (API 35)**. Android doesn't report it directly, so it is inferred: API ≥ 35, asked, denied, and the rationale was never true. A `packageSource` of `LOCAL_FILE` or `DOWNLOADED_FILE` supports the inference but doesn't decide it, and F-Droid installs are not exempt (OEM installer allowlists vary). On API < 35 the same facts classify as `permanentlyDenied`. Onboarding shows localized "Allow restricted settings" steps and falls back to paste.
+
+    Only `requestSmsPermission()` asks for the permission, and only `SmsImportNotifier` exposes it. It sets `smsPermissionAsked` (and `smsRationaleSeen` once the rationale is observed true), and the provider updates to the result. It does nothing when `permanentlyDenied` or `unavailable`. In `restricted` it runs only when the user returns from the restricted-settings guidance, because the normal prompt works again once they allow it. Paste SMS is always available in every flavor.
 
 ### AD-10: No network, ever [ADOPTED]
 
@@ -164,17 +191,26 @@ flowchart TD
 ### AD-11: Backup is one offline file, replace-all
 
 - **Binds:** backup / restore, schema migrations, award unlocks
-- **Prevents:** partial or merged restores corrupting derived state, the evaluator writing while the database is swapped, archives from a newer app version being half-read, and restored flags lying about permissions.
+- **Prevents:** partial or merged restores corrupting derived state, the evaluator or a scan writing while the database is swapped, archives from a newer app version or a corrupt file being half-read, a crash mid-restore losing the user's data, and restored flags lying about permissions.
 - **Rule:**
-  - **Export:** writes `budgetmane-backup-<yyyyMMdd-HHmm>.zip` containing `manifest.json {format: 1, schemaVersion, appVersion, exportedAt}` and `budgetmane.sqlite` (made with `VACUUM INTO`). The file is unencrypted and is shared via the share sheet or saved through the file picker.
-  - **Import:** this is the only exception to AD-3 and to AD-8's never-revoked rule. It refuses an archive whose `schemaVersion` is newer than the app's. Steps, in fixed order:
-    1. pause `AwardEvaluator`
-    2. close the database
-    3. swap the file
-    4. open and migrate
-    5. reconcile `readSms` with the actual permission and flavor, clear `lastScanAt`, and run `SenderRepository.applyRegistry()` (AD-9)
-    6. invalidate all providers
-    7. resume the evaluator, which runs once
+  - **Export:** writes `budgetmane-backup-<yyyyMMdd-HHmmss>.zip` (device-local time; `exportedAt` is UTC ISO-8601) containing `manifest.json {format: 1, schemaVersion, appVersion, exportedAt}` and `budgetmane.sqlite` (made with `VACUUM INTO`). Any leftover `VACUUM INTO` target is deleted first. The file is unencrypted and is shared via the share sheet or saved through the file picker. The temporary zip and database copy are deleted on success, failure and cancel.
+  - **Validation:** before anything changes, an archive is refused when its manifest `format` isn't 1, its `schemaVersion` is missing, not an integer or newer than the app's, or its database (opened read-only) fails `PRAGMA integrity_check`, has a `PRAGMA user_version` different from the manifest `schemaVersion`, or lacks any of the eight v1 tables (`transactions`, `categories`, `budgets`, `budget_limits`, `budget_resets`, `sender_rules`, `settings`, `award_unlocks`).
+  - **Ownership:** `BackupService` alone runs the steps below. It owns `restoringProvider` (the in-memory restore-in-progress flag) and is the only code that sets or clears it. Only startup recovery reads the marker file.
+  - **Import:** this is the only exception to AD-3 and to AD-8's never-revoked rule. Steps, in fixed order:
+    1. set `restoringProvider`, which scans (AD-9) and the celebration queue check; wait for `SmsImportNotifier`'s single-flight lock and hold it until the restore ends; pause `AwardEvaluator`
+    2. `VACUUM INTO <appdir>/restore-backup.sqlite.tmp`, fsync, rename it to `restore-backup.sqlite`, and only then write the `restore-in-progress` marker file
+    3. close the database
+    4. delete the `-wal`, `-shm` and `-journal` files beside the database, and swap the validated file in by atomic rename
+    5. open and migrate
+    6. reconcile `readSms` with the actual permission and flavor, reset `smsPermissionAsked` and `smsRationaleSeen`, clear `lastScanAt`, set `rescanAfterRestore`, and run `SenderRepository.applyRegistry()` (AD-9)
+    7. invalidate the database provider and its dependents; `BackupService`, `restoringProvider`, the scan lock and `AwardEvaluator` are never disposed
+    8. resume the evaluator, which runs once
+    9. delete the marker, then `restore-backup.sqlite`; release the scan lock and clear `restoringProvider`
+  - **Rollback:**
+    - A failure in steps 1–3 leaves the database untouched: delete any copy and marker, reopen if closed, resume the evaluator, release the lock and clear the flag.
+    - A failure in steps 4–6: close, delete the `-wal`/`-shm`/`-journal` files, put `restore-backup.sqlite` back, reopen, invalidate as in step 7, resume the evaluator, delete the marker then the copy, release the lock and clear the flag. If putting it back fails, the copy and marker are kept for startup recovery.
+    - A failure in steps 7–9 never undoes the restore.
+  - **Startup recovery:** `BackupService.recoverOnLaunch()` runs before the database opens. When the marker exists and `restore-backup.sqlite` passes `integrity_check`, it deletes the `-wal`/`-shm`/`-journal` files, puts the copy back, deletes the marker then the copy, and tells the user the restore didn't finish. When the marker exists but the copy is missing or corrupt, it keeps the current database and deletes the marker and any copy.
 
 ### AD-12: Every schema change is a drift migration
 
@@ -201,7 +237,7 @@ flowchart TD
 | Entity names | `Transaction`, `Category`, `Budget`, `BudgetLimit`, `BudgetReset`, `SenderRule`, `AwardUnlock`, and `AppSettings` (a value object). Kharcha's names are kept (`direction: debit\|credit`, `status: auto\|review\|ignored\|manual`, `sourceHash`, `rawBody`). |
 | IDs | UUID v4 strings for entity ids. `Category.slug` is UNIQUE and stable. `awardId` is a stable slug from the catalog. |
 | Categories | Seeded from Kharcha's eight with stable slugs. Users may add, rename or archive (`archivedAt`), but never hard-delete while a category is referenced. `Transaction.categoryId` is non-null. The parser's slug resolves through `CategoryRepository`, and an unknown or archived slug falls back to `transfers`. Colours and icons live with the category in the seed and in `ui/theme`. |
-| Settings | `AppSettings` in `domain/settings/model/` is the only shape: `periodStartDay`, `defaultCurrency` (default `INR`), `autoAdd`, `readSms`, `lastScanAt`, `onboardingDone`, theme. Each field has a default and a codec. The table is `settings(key TEXT PK, valueJson TEXT)`. `SettingsRepository` alone maps between them, and `settingsProvider` exposes `AppSettings`, never raw keys. A new setting means a new field. |
+| Settings | `AppSettings` in `domain/settings/model/` is the only shape: `periodStartDay` (default 1), `defaultCurrency` (default `INR`), `autoAdd` (default true), `readSms` (default false), `lastScanAt` (nullable), `rescanAfterRestore` (default false), `smsPermissionAsked` (default false), `smsRationaleSeen` (default false), `onboardingDone` (default false), `theme` (`system | light | dark | amoled`, default `system`), `swipeHintSeen` (default false), `awardsShelfOpenedAt` (nullable). Each field has a default and a codec. The table is `settings(key TEXT PK, valueJson TEXT)`. `SettingsRepository` alone maps between them, and `settingsProvider` exposes `AppSettings`, never raw keys. A new setting means a new field. |
 | Validation | Entry validation (amount > 0, merchant required, currency valid) lives in the domain model constructors. Repositories reject invalid models. |
 | Time | `Clock` is injected from `domain/time/model/clock.dart`, and tests use a fixed clock. Local-time conversion happens only in `domain/time/rules/`. |
 | Files | `snake_case.dart`, one public type per file in `domain/`. Providers are named `<thing>Provider` and notifiers `<Thing>Notifier`. |
@@ -293,6 +329,7 @@ test/                     # architecture_test.dart, domain/, data/, drift schema
 | Home-screen widget, budget alert notifications | Optional features. A widget must use AD-2's single disposable-snapshot exception. Background alerts must compute through `domain/` rules, never stored HP. |
 | Migration to `material_ui` 1.0 (out of the SDK) | Stays on the SDK Material of pinned 3.47.7. Revisit when the Flutter pin moves to a release that deprecates the SDK library. |
 | Additional languages | gen-l10n is in place, so translations are additive. |
+| Android 17 OTP filtering | Apps targeting API 37 can't see OTP-bearing SMS for 3 hours, and they reappear with their original `date`. Before `targetSdk` moves past 36, widen AD-9's incremental overlap to at least 3 hours. |
 | RCS bank messages | Stored by Google Messages and invisible to `READ_SMS`. Paste covers them. Revisit if banks move alerts to RCS. |
 | Google developer verification | Enforcement covers sideloaded and F-Droid installs and reaches India in 2027. Decide on registering the `applicationId` and key before then. |
 | Timezone travel edge cases | Local-time period math is the v1 rule (AD-6). Revisit if bars shift while users travel. |

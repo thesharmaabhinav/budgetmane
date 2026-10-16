@@ -9,15 +9,16 @@ index: ../epics.md
 
 # Epic 5: Insights
 
-The user switches Week / Month / Year to see debit and credit totals per currency, a directly-labeled horizontal-bar category breakdown (with a TalkBack list and one-line summary), and overall health, drilling into All transactions by category.
+The user switches between Week, Month, and Year to see debit and credit totals per currency, a directly labeled horizontal-bar category breakdown (with a TalkBack list and a one-line summary), and overall health, and drills into All transactions by category.
 
-**FRs covered:** FR32
-**UX-DRs covered:** 27
 **Release:** `v0.5`
 
-**Definition of done for every UI story in this epic:** UX-DR36, UX-DR38, UX-DR40, UX-DR42, UX-DR43, UX-DR44, UX-DR46, UX-DR47. l10n keys are prefixed `insights*`.
-
 **Cut line:** this epic shrinks first if time runs short. Story 5.1 alone is a shippable Insights tab.
+
+**FRs covered:** FR32, FR33 (overall health on Insights)
+**UX-DRs covered:** 27
+
+**Definition of done for every UI story in this epic:** UX-DR36 (motion), UX-DR38 (voice and l10n — no string literals in `ui/`), UX-DR40 (TalkBack labels), UX-DR42 (`Semantics`), UX-DR43 (color never the only signal), UX-DR44 (200% font scale), UX-DR46 (focus order, sheet focus trap), and UX-DR47 (contrast). l10n keys are prefixed `insights*`.
 
 **Charts** are built from Flutter widgets with design tokens. No charting package is added (keeps the pinned stack and AD-10 intact).
 
@@ -26,7 +27,7 @@ The user switches Week / Month / Year to see debit and credit totals per currenc
 ### Story 5.1: Insights totals by range
 
 As a user,
-I want an Insights tab that shows my debits and credits per currency for this week, month or year,
+I want an Insights tab that shows my debits and credits per currency for this week, month, or year,
 So that I can see where my money went over different spans.
 
 **Requirements:** FR32 (totals); AD-5 (Totals, ranges); UX-DR27 (switch, totals, empty state), UX-DR33 (no transactions)
@@ -41,6 +42,7 @@ So that I can see where my money went over different spans.
 **Given** Month is selected
 **When** it renders
 **Then** "Month" means the budget period from `domain/time/rules/ranges.dart`, and the subtitle shows its real dates, for example "15 Oct – 14 Nov"
+**And** when the range crosses a year, both dates include the year, for example "15 Dec 2026 – 14 Jan 2027"
 
 **Given** Week or Year is selected
 **When** it renders
@@ -64,18 +66,18 @@ I want a category breakdown chart for the selected range,
 So that I can see my biggest spending areas at a glance and dig into them.
 
 **Requirements:** FR32 (category breakdown); UX-DR27 (chart, summary, TalkBack list, drill-down)
-**Shared files:** `lib/domain/ledger/rules/category_totals.dart`, `lib/ui/screens/insights/category_chart.dart`, `lib/ui/screens/all_transactions/**` (adds an optional range argument)
+**Shared files:** `lib/domain/ledger/rules/category_totals.dart`, `lib/ui/screens/insights/category_chart.dart`, `lib/ui/screens/all_transactions/**` (adds optional range and filter arguments)
 
 **Acceptance Criteria:**
 
 **Given** a pure `categoryTotals(snapshotOrRows, range)` function
 **When** it runs
-**Then** it returns, per currency and per direction, each category's total as `Money`, sorted descending, never mixing currencies or directions
+**Then** it returns, per currency and per direction, each category's total as `Money`, sorted by total descending and then by category name ascending, never mixing currencies or directions
 
 **Given** debits in INR for the range
 **When** the chart renders
-**Then** it is a horizontal bar chart (not a pie), one bar per category, each labelled directly with the category name and amount, with no detached legend
-**And** bars use `rounded.xs`, category colour only for the bar fill, and the category icon next to its name
+**Then** it is a horizontal bar chart (not a pie), one bar per category, each labeled directly with the category name and amount, with no detached legend
+**And** bars use `rounded.xs`, category color only for the bar fill, and the category icon next to its name
 
 **Given** credits, or another currency
 **When** the screen renders
@@ -91,7 +93,7 @@ So that I can see my biggest spending areas at a glance and dig into them.
 
 **Given** a category bar
 **When** the user taps it
-**Then** All transactions opens filtered to that category and the selected range
+**Then** All transactions opens filtered to that category and the selected range, with the Counted filter preselected, so the rows add up to the bar's amount
 
 **Given** no data for a direction or currency
 **When** the screen renders
@@ -113,7 +115,8 @@ So that I can see my spending and my budget health side by side.
 
 **Given** at least one active budget
 **When** Insights renders
-**Then** it shows the overall health percentage in `display`, coloured by band (healthy, low, debt) with a text band label, read from the shared `overallHealth`
+**Then** it shows the overall health percentage in `display`, colored by band (healthy, low, debt) with a text band label, read from the shared `overallHealth`
+**And** a negative `overallHealth` shows as 0% with the "Debt" band label, matching Home (Story 2.7)
 
 **Given** no active budgets
 **When** Insights renders
