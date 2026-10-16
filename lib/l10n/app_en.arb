@@ -1,0 +1,11 @@
+{
+  "@@locale": "en",
+  "appTitle": "BudgetMane",
+  "@appTitle": {
+    "description": "The application name, shown as the window and task-switcher title."
+  },
+  "appPlaceholder": "Your ledger is on its way.",
+  "@appPlaceholder": {
+    "description": "Temporary home-screen text shown until the app shell lands."
+  }
+}
