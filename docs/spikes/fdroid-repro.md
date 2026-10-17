@@ -143,7 +143,31 @@ the hash checks above do that.
 
 ### CI
 
-CI_RESULTS_PLACEHOLDER
+Run [39058574529](https://github.com/thesharmaabhinav/budgetmane/actions/runs/39058574529)
+(push of `5bc8bce4c0b18c0a75701693f6ac746cd9c0f83f` with `[repro]`, 2026-10-18)
+passed every job. `repro-compare` reported `match` for armeabi-v7a, arm64-v8a
+and x86_64. Both runners applied the jni patch, downloaded nothing, and built
+the same `libsqlite3.so` (no build-id on it or on `libdartjni.so`):
+
+| ABI | `libsqlite3.so` sha256 (runs a and b) |
+|-----|---------------------------------------|
+| armeabi-v7a | `46bf8e63ece21f2547b6f01e5b5ead985acc54bd7c05dff838d98b056e527d80` |
+| arm64-v8a | `86a868717ed494ce7db7a5983c2829e23444d5500fddb488c24bb76bfcbd7f63` |
+| x86_64 | `b5ff5ebf6a69c9bb66d65415849e22a1d982f688b06d660dd80d7e555a93f6e6` |
+
+These differ from the local Windows hashes, as expected: the build paths
+differ. The whole-APK sha256 values differ between the runs only because
+each runner signs with its own debug key:
+
+| APK | run a | run b |
+|-----|-------|-------|
+| armeabi-v7a | `6b1ab59ccdc52fad6903a5bb7355454723e8cb89b8ca8094ea4c2028685c0fe9` | `d16226ae950cc99cab04cbf113b6de28ac47f24c2d61c56eb3eb6dfebf927089` |
+| arm64-v8a | `019b49e2ec3b2cac937013365d58a4c6138b6f95524c2d1fc71aa7b3513a87ce` | `5d5ddeea822ba802270219c722a35e7de9e9f3e3c7a14ae1ddba00869ddf8151` |
+| x86_64 | `045629178ba5f40749b8aa5caa29f634ad316a544648c6ddd3a41194c113880e` | `caa6330e256c2a908381bdd31a6bb4ee4a0980ee58d5ef5b47aaab4111b0312f` |
+
+The two GitHub runners stand in for F-Droid's build server, which builds at
+the same path with the same `PUB_CACHE`. A real `fdroid build` has not been
+run yet; Story 1.15 does that with the final recipe.
 
 ## Draft F-Droid recipe
 
