@@ -1,7 +1,10 @@
 import 'package:budgetmane/main.dart';
+import 'package:budgetmane/ui/shell/registrations.dart';
+import 'package:budgetmane/ui/shell/app_shell.dart';
 import 'package:budgetmane/ui/theme/app_colors.dart';
 import 'package:budgetmane/ui/theme/app_theme.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -49,7 +52,9 @@ void main() {
   testWidgets('the app wires light and dark with ThemeMode.system', (
     tester,
   ) async {
-    await tester.pumpWidget(const BudgetManeApp());
+    await tester.pumpWidget(
+      ProviderScope(child: BudgetManeApp(registrations: buildRegistrations())),
+    );
     final app = tester.widget<MaterialApp>(find.byType(MaterialApp));
     expect(app.themeMode, ThemeMode.system);
     expect(app.theme!.extension<AppColors>(), same(AppColors.light));
@@ -61,9 +66,11 @@ void main() {
   ) async {
     tester.platformDispatcher.platformBrightnessTestValue = Brightness.dark;
     addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
-    await tester.pumpWidget(const BudgetManeApp());
+    await tester.pumpWidget(
+      ProviderScope(child: BudgetManeApp(registrations: buildRegistrations())),
+    );
     await tester.pumpAndSettle();
-    final context = tester.element(find.byType(Scaffold));
+    final context = tester.element(find.byType(AppShell));
     expect(context.colors, same(AppColors.dark));
   });
 }

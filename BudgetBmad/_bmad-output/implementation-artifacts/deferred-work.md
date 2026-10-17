@@ -6,3 +6,12 @@
 - source_spec: `spec-1-1-bootstrap-the-flutter-android-project.md`
   summary: Have CI build the `fdroid` release and fail if the merged manifest contains `android.permission.INTERNET`.
   evidence: Debug and profile manifests add INTERNET and plugins merge their own manifests; no test or workflow checks the release manifest. Belongs to Story 1.2 (CI guardrails).
+- source_spec: `spec-1-6-app-shell-with-extension-points.md`
+  summary: Port GymMane's shader-based `EdgeBlur` (with `edge_fade.frag` and its fallback) for the nav pill and top edge, as DESIGN.md's Elevation section describes.
+  evidence: Not in Story 1.6's ACs; the human chose a glass pill with a sliding blob and deferred the edge blur (2026-10-17).
+- source_spec: `spec-1-6-app-shell-with-extension-points.md`
+  summary: Extract the startup system-UI calls in `main()` (portrait lock, edge-to-edge) into a testable helper, await the orientation future, and test both.
+  evidence: No test calls `main()` or checks the `SystemChrome` channel calls, so deleting `setEnabledSystemUIMode` would fail nothing; the manifest still locks orientation.
+- source_spec: `spec-1-6-app-shell-with-extension-points.md`
+  summary: Check light-theme navigation-bar icon contrast on API 24–25 under edge-to-edge with a transparent nav bar (unverified, medium if true).
+  evidence: `systemNavigationBarIconBrightness` needs API 26 and minSdk is 24, so white 3-button nav icons may sit on the light `pageBg`; settle by running on an API 24/25 emulator and keeping a translucent nav-bar color below API 26 if needed.

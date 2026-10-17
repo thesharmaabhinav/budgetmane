@@ -100,11 +100,29 @@ abstract class AppLocalizations {
   /// **'BudgetMane'**
   String get appTitle;
 
-  /// Temporary home-screen text shown until the app shell lands.
+  /// Nav pill label for the Home tab.
   ///
   /// In en, this message translates to:
-  /// **'Your ledger is on its way.'**
-  String get appPlaceholder;
+  /// **'Home'**
+  String get appTabHome;
+
+  /// Nav pill label for the You tab (settings, awards, backup).
+  ///
+  /// In en, this message translates to:
+  /// **'You'**
+  String get appTabYou;
+
+  /// Nav badge text when more than 99 items are waiting.
+  ///
+  /// In en, this message translates to:
+  /// **'99+'**
+  String get appNavBadgeOverflow;
+
+  /// TalkBack label for a nav tab that carries a review badge.
+  ///
+  /// In en, this message translates to:
+  /// **'{tab}, {count, plural, =1{1 message needs review} other{{count} messages need review}}'**
+  String appNavBadgeSemantics(String tab, int count);
 }
 
 class _AppLocalizationsDelegate

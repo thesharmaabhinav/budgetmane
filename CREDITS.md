@@ -26,6 +26,14 @@ GNU GPLv3, the same license as BudgetMane:
   `EdgeBlur` were left out.
 - `lib/ui/widgets/buttons/add_fab.dart`: the `emberShadow` geometry (blur 10,
   offset 0,3) from `lib/screens/nutrition_screen.dart`.
+- `lib/ui/shell/glass_surface.dart`: `GlassSurface` from
+  `lib/widgets/glass.dart` (blur, tint, top sheen, hairline border); the tint
+  is `navBg` and `BackdropFilter.grouped` became a plain `BackdropFilter`.
+- `lib/ui/shell/nav_pill.dart` and `lib/ui/shell/app_shell.dart`: the floating
+  nav pill, its selection blob (slide only, without drag), placement, back
+  handling, overlay style and keyboard hiding from `lib/app/app_shell.dart`
+  (`_NavBar`, `_LiquidPill`), rebuilt on per-tab navigators and registries;
+  the play FAB, drop shadows and edge blur were left out.
 
 ## Kharcha code
 
