@@ -1,2 +1,5 @@
 # make-migrations compares the committed schema snapshot byte for byte.
 drift_schemas/** text eol=lf
+
+# The vendored SQLite amalgamation must stay byte-identical to the release (SHA3-256 in its README).
+third_party/sqlite/sqlite3.* -text

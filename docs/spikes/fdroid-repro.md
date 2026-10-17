@@ -1,0 +1,194 @@
+# Spike: F-Droid reproducible build (Story 1.7)
+
+This spike checks AD-13, NFR4 and assumption A6: F-Droid accepts BudgetMane
+only if its release APKs contain no prebuilt binaries and two clean builds of
+one commit give the same APK contents. Story 1.15 builds its release workflow
+and F-Droid recipe on the settings below.
+
+## Toolchain
+
+| Item | Version | Where it is set |
+|------|---------|-----------------|
+| Flutter | 3.47.7 (Dart 3.13.5) | `env.FLUTTER_VERSION` in `.github/workflows/build.yml` |
+| Android Gradle Plugin | 9.1.0 | `android/settings.gradle.kts` |
+| Gradle | 9.3.1 | `android/gradle/wrapper/gradle-wrapper.properties` (generated) |
+| NDK | 28.2.13676358 | `flutter.ndkVersion` (Flutter 3.47.7 default) |
+| Java | Temurin 17 | `actions/setup-java` |
+| `package:sqlite3` | 3.7.1 | `pubspec.lock` (transitive, through `drift_flutter`) |
+| SQLite | 3.54.0 | `third_party/sqlite/` (see its README for SHA3-256) |
+| `package:jni` | 1.1.0 | `pubspec.lock` (transitive) |
+
+## Build command
+
+```sh
+flutter build apk --release --flavor fdroid --split-per-abi --split-debug-info=build/symbols
+```
+
+- Version name and code come only from `pubspec.yaml` (`version:`). Never pass
+  `--build-name` or `--build-number`.
+- `--split-debug-info` keeps path-laden debug symbols out of `libapp.so`.
+- Outputs: `build/app/outputs/flutter-apk/app-{armeabi-v7a,arm64-v8a,x86_64}-fdroid-release.apk`.
+
+## SQLite: compiled from source on Android
+
+By default the `sqlite3` 3.7.1 build hook downloads prebuilt
+`libsqlite3.<abi>.android.so` files from
+`github.com/simolus3/sqlite3.dart/releases`, which F-Droid rejects. The root
+`pubspec.yaml` now sets the hook's user-defines:
+
+```yaml
+hooks:
+  user_defines:
+    sqlite3:
+      source:
+        android: source
+        default: sqlite3
+      path: third_party/sqlite/sqlite3.c
+      additional_flags:
+        - -Wl,--build-id=none
+```
+
+- `source: {android: source}` makes the hook (`CompileSqlite` in
+  `sqlite3-3.7.1/hook/build.dart`) compile the vendored amalgamation with
+  `native_toolchain_c`, using the NDK clang. `path` resolves against the
+  directory of `pubspec.yaml`.
+- The hook's default compile-time options stay on (no `default_options: false`).
+- `-Wl,--build-id=none` removes the GNU build-id note from `libsqlite3.so`.
+- `default: sqlite3` keeps the prebuilt library for every other target. Host
+  `flutter test` on Windows or Linux still downloads the host library (for
+  example `download-2d389501`, `sqlite3.x64.windows.dll`); it never ships.
+  Building it from source would need MSVC on every Windows dev machine.
+- `source: system` is not an option: Android's `libsqlite.so` is not a public
+  NDK library.
+
+## jni: `--build-id=none` patch
+
+`jni` 1.1.0 builds `libdartjni.so` with CMake, and the link adds a GNU
+build-id. CI patches the copy in the workspace pub cache only, never a dev
+machine's global cache (ported from GymMane's `build-apk.yml`):
+
+```sh
+sed -i -e 's/-Wl,/-Wl,--build-id=none,/' "$PUB_CACHE"/hosted/pub.dev/jni-*/src/CMakeLists.txt
+```
+
+This turns `-Wl,-z,max-page-size=16384` (the Android branch of
+`src/CMakeLists.txt`) into `-Wl,--build-id=none,-z,max-page-size=16384`.
+
+## Workspace path and `PUB_CACHE`
+
+- Workspace: `/home/runner/work/budgetmane/budgetmane`, the path GitHub's
+  runners use and the one F-Droid's build server relocates the source to.
+- `PUB_CACHE=/home/runner/work/budgetmane/budgetmane/.pub-cache`
+  (`${{ github.workspace }}/.pub-cache` in `build.yml`). Paths into the pub
+  cache can end up in native libraries, so both sides must use this value.
+- The repro jobs run `flutter-action` with `cache: false`, so each runner
+  starts from an empty pub cache, as F-Droid does.
+
+## Comparison method
+
+`repro-build` (matrix `[a, b]`) builds on two independent runners and uploads
+`apks-a` and `apks-b`. `repro-compare` runs `apksigcopier compare` (pinned
+1.1.1, with `apksigner` from the runner's newest build-tools) for each ABI.
+Until Story 1.15 each runner signs with its own debug key, so the APK bytes
+always differ in the signature block. `apksigcopier compare` copies the
+signature of the first APK onto the second and checks that the result
+verifies, which is how F-Droid checks a reproducible build against upstream.
+On a mismatch the job runs `diffoscope` on that ABI's pair and uploads the
+report as the `diffoscope` artifact.
+
+Each `repro-build` run also fails if:
+
+- any `.dart_tool/hooks_runner/shared/sqlite3/build/download-*` directory
+  exists, or the build log mentions `github.com/simolus3`;
+- any APK's `lib/<abi>/libsqlite3.so` sha256 appears in the hook's
+  `asset_hashes.dart` (that is, it is a prebuilt asset);
+- `libsqlite3.so` or `libdartjni.so` has a GNU build-id note.
+
+The repro jobs run on pushes to `main`, on pull requests, on
+`workflow_dispatch`, and on a branch push whose head commit message contains
+`[repro]` (since `workflow_dispatch` only works once the workflow is on `main`).
+
+## Results
+
+### Local (Windows 11, 2026-10-17)
+
+A `flutter clean` and then the build command above succeeded. After it,
+`.dart_tool/hooks_runner/shared/sqlite3/build/` held no `download-*`
+directory and the verbose build log had no mention of `github.com/simolus3`.
+Each APK holds `libapp.so`, `libflutter.so`, `libdartjni.so` and
+`libsqlite3.so`. The `libsqlite3.so` files have no build-id, and none of their
+hashes is in `asset_hashes.dart`:
+
+| ABI | `libsqlite3.so` sha256 (built from source) | prebuilt sha256 it replaces |
+|-----|--------------------------------------------|-----------------------------|
+| armeabi-v7a | `d3bf88fc332bf8567bcda584b5d7f528d020b7470de9f7e0143f428f42afed10` | `3a800a4da3def29f85cef1e40f27c463f2842206593a8a60cfeb6d0a52435e70` |
+| arm64-v8a | `a7d8aafbeb792b2e9282836eb5a55db0dbc8c567fb4bdeb3f310baf09585137f` | `b372f69dd455ad4c1b26015eb848acce7017cc7a95f8fb37b4962ddda70528ec` |
+| x86_64 | `90acc0da8a0c68aada6507b36a4c1c77826fa16676c4b9c11710abbee5520756` | `d9cd44fadd4f856ee5e0980811364e651f69b93c418cb02ccfc433eb6df1b65d` |
+
+The local build does not apply the jni patch, so its `libdartjni.so` still
+has a build-id. Local Windows builds prove only the source compile: the
+paths differ from F-Droid's, and this machine has no Docker or WSL distro.
+
+`integration_test/sqlite_source_test.dart` passed on the `api36` emulator
+(x86_64) with:
+
+```sh
+flutter drive --profile --driver=test_driver/integration_test.dart --target=integration_test/sqlite_source_test.dart
+```
+
+It opens `AppDatabase.open()` and checks that `SELECT sqlite_version()`
+returns `3.54.0`, so the hook-built library loads at runtime. The version
+alone cannot tell the source build from the prebuilt one (both are 3.54.0);
+the hash checks above do that.
+
+### CI
+
+CI_RESULTS_PLACEHOLDER
+
+## Draft F-Droid recipe
+
+For `metadata/com.budgetmane.app.yml` in `fdroiddata` (Story 1.15 finalizes
+it, with the real version, commit and signer):
+
+```yaml
+Builds:
+  - versionName: 0.1.0
+    versionCode: 1
+    commit: v0.1.0
+    output: build/app/outputs/flutter-apk/app-arm64-v8a-fdroid-release.apk
+    srclibs:
+      - flutter@3.47.7
+    prebuild:
+      - export PUB_CACHE=$(pwd)/.pub-cache
+      - $$flutter$$/bin/flutter config --no-analytics
+      - $$flutter$$/bin/flutter pub get --enforce-lockfile
+      - sed -i -e 's/-Wl,/-Wl,--build-id=none,/' "$PUB_CACHE"/hosted/pub.dev/jni-*/src/CMakeLists.txt
+    scandelete:
+      - .pub-cache
+    build:
+      - export PUB_CACHE=$(pwd)/.pub-cache
+      - $$flutter$$/bin/flutter build apk --release --flavor fdroid --split-per-abi --split-debug-info=build/symbols
+
+AllowedAPKSigningKeys: <release key fingerprint, Story 1.15>
+```
+
+One build entry per ABI, with `output` set to
+`app-<abi>-fdroid-release.apk` and versionCodes that Story 1.15 picks
+(Flutter's `--split-per-abi` adds an ABI-specific offset).
+
+## Story 1.15 must
+
+- [ ] Keep the build command, `PUB_CACHE` and workspace path exactly as above.
+- [ ] Apply the jni `sed` patch before building the release APKs, and only to the
+      workspace pub cache.
+- [ ] Keep `hooks.user_defines.sqlite3` in `pubspec.yaml`, and keep the
+      no-download and build-id checks from `repro-build`.
+- [ ] When `package:sqlite3` is upgraded, replace `third_party/sqlite/` with the
+      amalgamation of the SQLite version it bundles and update its README hashes.
+- [ ] When `package:jni` is upgraded, check that the `sed` still matches its
+      `CMakeLists.txt` (the `grep` in `repro-build` fails otherwise).
+- [ ] Sign with the release key from GitHub Secrets, and publish the
+      `AllowedAPKSigningKeys` fingerprint in the recipe.
+- [ ] Keep `repro-compare` passing on every release commit; with one release key,
+      a direct `apksigcopier compare` against F-Droid's unsigned build is the check.
+- [ ] Set the per-ABI versionCodes and `output` entries in the final recipe.

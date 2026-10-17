@@ -26,9 +26,26 @@ dependencies:
 dev_dependencies:
   flutter_test:
     sdk: flutter
+  integration_test:
+    sdk: flutter
   drift_dev: ^2.35.1
   build_runner: ^2.16.1
   flutter_lints: ^6.0.0
+
+# F-Droid rejects prebuilt binaries (AD-13). On Android the sqlite3 build hook
+# compiles the vendored amalgamation instead of downloading libsqlite3.so; other
+# targets (host `flutter test`) keep the default prebuilt library, which never
+# ships. `--build-id=none` keeps the linked library reproducible.
+# See docs/spikes/fdroid-repro.md.
+hooks:
+  user_defines:
+    sqlite3:
+      source:
+        android: source
+        default: sqlite3
+      path: third_party/sqlite/sqlite3.c
+      additional_flags:
+        - -Wl,--build-id=none
 
 flutter:
   uses-material-design: true
