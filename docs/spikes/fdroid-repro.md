@@ -136,7 +136,8 @@ paths differ from F-Droid's, and this machine has no Docker or WSL distro.
 flutter drive --profile --driver=test_driver/integration_test.dart --target=integration_test/sqlite_source_test.dart
 ```
 
-It opens `AppDatabase.open()` and checks that `SELECT sqlite_version()`
+It opens a throwaway `sqlite_source_test` database (never the real
+`budgetmane` ledger) through the same native library and checks that `SELECT sqlite_version()`
 returns `3.54.0`, so the hook-built library loads at runtime. The version
 alone cannot tell the source build from the prebuilt one (both are 3.54.0);
 the hash checks above do that.
@@ -171,24 +172,29 @@ run yet; Story 1.15 does that with the final recipe.
 
 ## Draft F-Droid recipe
 
-For `metadata/com.budgetmane.app.yml` in `fdroiddata` (Story 1.15 finalizes
-it, with the real version, commit and signer):
+For `metadata/com.budgetmane.app.yml` in `fdroiddata`. Story 1.15 finalizes
+it, with the real version, commit and signer. `versionName`, `versionCode`
+and `commit` below are placeholders: `--split-per-abi` adds an ABI-specific
+offset to the `pubspec.yaml` build number, so the arm64 APK's versionCode is
+not `1`, and Story 1.15 sets each entry's value from its APK.
 
 ```yaml
 Builds:
-  - versionName: 0.1.0
-    versionCode: 1
-    commit: v0.1.0
+  - versionName: <placeholder, Story 1.15>
+    versionCode: <placeholder: the arm64-v8a APK's ABI-offset versionCode>
+    commit: <placeholder, Story 1.15>
     output: build/app/outputs/flutter-apk/app-arm64-v8a-fdroid-release.apk
     srclibs:
       - flutter@3.47.7
+    ndk: 28.2.13676358
     prebuild:
+      # TODO(Story 1.15): relocate the source to /home/runner/work/budgetmane/budgetmane
+      # before anything else runs, so every embedded path matches the CI builds.
+      # Every later step, and the build, must run from that directory.
       - export PUB_CACHE=$(pwd)/.pub-cache
       - $$flutter$$/bin/flutter config --no-analytics
       - $$flutter$$/bin/flutter pub get --enforce-lockfile
       - sed -i -e 's/-Wl,/-Wl,--build-id=none,/' "$PUB_CACHE"/hosted/pub.dev/jni-*/src/CMakeLists.txt
-    scandelete:
-      - .pub-cache
     build:
       - export PUB_CACHE=$(pwd)/.pub-cache
       - $$flutter$$/bin/flutter build apk --release --flavor fdroid --split-per-abi --split-debug-info=build/symbols
@@ -197,12 +203,17 @@ AllowedAPKSigningKeys: <release key fingerprint, Story 1.15>
 ```
 
 One build entry per ABI, with `output` set to
-`app-<abi>-fdroid-release.apk` and versionCodes that Story 1.15 picks
-(Flutter's `--split-per-abi` adds an ABI-specific offset).
+`app-<abi>-fdroid-release.apk` and that APK's versionCode. The recipe has no
+`scandelete` for `.pub-cache`: the build needs the pub cache that `prebuild`
+fills. Story 1.15 settles any scanner exceptions the pub cache needs.
 
 ## Story 1.15 must
 
 - [ ] Keep the build command, `PUB_CACHE` and workspace path exactly as above.
+- [ ] Relocate the source to `/home/runner/work/budgetmane/budgetmane` in the
+      recipe's `prebuild`, before `pub get`, and run every later step from there.
+- [ ] Keep the NDK pinned to 28.2.13676358: the `ndk:` key in the recipe, and
+      `flutter.ndkVersion` (or an explicit `ndkVersion`) in the app build.
 - [ ] Apply the jni `sed` patch before building the release APKs, and only to the
       workspace pub cache.
 - [ ] Keep `hooks.user_defines.sqlite3` in `pubspec.yaml`, and keep the
@@ -215,4 +226,10 @@ One build entry per ABI, with `output` set to
       `AllowedAPKSigningKeys` fingerprint in the recipe.
 - [ ] Keep `repro-compare` passing on every release commit; with one release key,
       a direct `apksigcopier compare` against F-Droid's unsigned build is the check.
-- [ ] Set the per-ABI versionCodes and `output` entries in the final recipe.
+- [ ] Set the per-ABI versionName, versionCode, commit and `output` entries in the
+      final recipe.
+- [ ] Settle any F-Droid scanner exceptions for `.pub-cache` without deleting it
+      before the build.
+- [ ] Run `integration_test/sqlite_source_test.dart` on an emulator in CI (for
+      example with `reactivecircus/android-emulator-runner`), on each ABI the
+      runners can emulate.

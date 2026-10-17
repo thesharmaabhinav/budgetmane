@@ -41,6 +41,17 @@ jobs:
       - name: Show versions
         run: flutter --version
 
+      # The vendored amalgamation must match the SHA3-256 values in its README (AD-13).
+      - name: Verify vendored SQLite hashes
+        run: |
+          for file in third_party/sqlite/sqlite3.c third_party/sqlite/sqlite3.h; do
+            sum=$(openssl dgst -sha3-256 -r "$file" | cut -d' ' -f1)
+            if ! grep -q "$sum" third_party/sqlite/README.md; then
+              echo "::error::$file SHA3-256 $sum is not in third_party/sqlite/README.md"
+              exit 1
+            fi
+          done
+
       - name: Install dependencies
         run: flutter pub get --enforce-lockfile
 

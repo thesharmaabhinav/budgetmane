@@ -4,6 +4,7 @@
 // --driver=test_driver/integration_test.dart
 // --target=integration_test/sqlite_source_test.dart`.
 import 'package:budgetmane/data/db/app_database.dart';
+import 'package:drift_flutter/drift_flutter.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 
@@ -16,7 +17,9 @@ void main() {
   testWidgets('the bundled SQLite is the vendored amalgamation', (
     tester,
   ) async {
-    final db = AppDatabase.open();
+    // A throwaway database through the same native library, so a run on a
+    // phone never touches the user's real `budgetmane` ledger.
+    final db = AppDatabase(driftDatabase(name: 'sqlite_source_test'));
     try {
       final row = await db
           .customSelect('SELECT sqlite_version() AS version')
