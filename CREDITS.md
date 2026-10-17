@@ -10,6 +10,23 @@ licensed under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/),
 and BudgetMane's copy stays under that same license. Each reused asset is
 listed here when it is added, with any changes made.
 
+## GymMane code (GPLv3)
+
+Code ported from [GymMane](https://github.com/EliteOneDev/GymMane) under the
+GNU GPLv3, the same license as BudgetMane:
+
+- `lib/ui/theme/app_colors.dart`: the `GymColors` theme extension pattern
+  (three instances, `copyWith`, `lerp`, a `BuildContext` getter), renamed
+  `AppColors` and rebuilt on DESIGN.md's tokens.
+- `lib/ui/theme/app_theme.dart` and `lib/ui/theme/app_typography.dart`:
+  `AppTheme._build` and the `d` / `f` / `s` text helpers; the time-picker
+  theme was dropped.
+- `lib/ui/widgets/sheets/app_sheet.dart`: `showAppSheet`, the glass sheet
+  route and its blur barrier; dialogs, the glass hand-off counter and
+  `EdgeBlur` were left out.
+- `lib/ui/widgets/buttons/add_fab.dart`: the `emberShadow` geometry (blur 10,
+  offset 0,3) from `lib/screens/nutrition_screen.dart`.
+
 ## Kharcha code
 
 Code ported from [Kharcha](https://github.com/EliteOneDev/kharcha), including
