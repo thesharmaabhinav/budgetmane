@@ -4,8 +4,30 @@
   "@appTitle": {
     "description": "The application name, shown as the window and task-switcher title."
   },
-  "appPlaceholder": "Your ledger is on its way.",
-  "@appPlaceholder": {
-    "description": "Temporary home-screen text shown until the app shell lands."
+  "appTabHome": "Home",
+  "@appTabHome": {
+    "description": "Nav pill label for the Home tab."
+  },
+  "appTabYou": "You",
+  "@appTabYou": {
+    "description": "Nav pill label for the You tab (settings, awards, backup)."
+  },
+  "appNavBadgeOverflow": "99+",
+  "@appNavBadgeOverflow": {
+    "description": "Nav badge text when more than 99 items are waiting."
+  },
+  "appNavBadgeSemantics": "{tab}, {count, plural, =1{1 message needs review} other{{count} messages need review}}",
+  "@appNavBadgeSemantics": {
+    "description": "TalkBack label for a nav tab that carries a review badge.",
+    "placeholders": {
+      "tab": {
+        "type": "String",
+        "example": "Inbox"
+      },
+      "count": {
+        "type": "int",
+        "example": "5"
+      }
+    }
   }
 }

@@ -13,5 +13,22 @@ class AppLocalizationsEn extends AppLocalizations {
   String get appTitle => 'BudgetMane';
 
   @override
-  String get appPlaceholder => 'Your ledger is on its way.';
+  String get appTabHome => 'Home';
+
+  @override
+  String get appTabYou => 'You';
+
+  @override
+  String get appNavBadgeOverflow => '99+';
+
+  @override
+  String appNavBadgeSemantics(String tab, int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count messages need review',
+      one: '1 message needs review',
+    );
+    return '$tab, $_temp0';
+  }
 }

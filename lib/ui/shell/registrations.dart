@@ -1,0 +1,57 @@
+import 'package:phosphoricons_flutter/phosphoricons_flutter.dart';
+
+import '../screens/home/home_screen.dart';
+import '../screens/you/you_screen.dart';
+import 'shell_entries.dart';
+
+/// Nav pill positions. Gaps of ten leave room between tabs.
+abstract final class TabOrder {
+  static const int home = 0;
+  static const int budgets = 10;
+  static const int inbox = 20;
+  static const int insights = 30;
+  static const int you = 40;
+}
+
+/// Stable tab ids.
+abstract final class TabId {
+  static const String home = 'home';
+  static const String you = 'you';
+}
+
+/// The composition root: the only place tabs, Home slots, You sections and
+/// onboarding steps are registered.
+///
+/// Later epics add one `registerX(r)` call here (for example
+/// `registerInbox(r)`), defined in their own files, and never edit the
+/// shell itself.
+AppRegistrations buildRegistrations() {
+  final r = AppRegistrations();
+  registerHome(r);
+  registerYou(r);
+  return r;
+}
+
+/// The Home tab, rendering [AppRegistrations.homeSlots].
+void registerHome(AppRegistrations r) => r.addTab(
+  TabOrder.home,
+  TabEntry(
+    id: TabId.home,
+    label: (l10n) => l10n.appTabHome,
+    regular: PhosphorIconsRegular.house,
+    fill: PhosphorIconsFill.house,
+    root: (_) => HomeScreen(slots: r.homeSlots),
+  ),
+);
+
+/// The You tab, rendering [AppRegistrations.youSections].
+void registerYou(AppRegistrations r) => r.addTab(
+  TabOrder.you,
+  TabEntry(
+    id: TabId.you,
+    label: (l10n) => l10n.appTabYou,
+    regular: PhosphorIconsRegular.user,
+    fill: PhosphorIconsFill.user,
+    root: (_) => YouScreen(sections: r.youSections),
+  ),
+);
