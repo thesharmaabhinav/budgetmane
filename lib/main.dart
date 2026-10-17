@@ -1,12 +1,14 @@
 import 'package:flutter/material.dart';
 
 import 'l10n/app_localizations.dart';
+import 'ui/theme/app_theme.dart';
 
 void main() {
   runApp(const BudgetManeApp());
 }
 
-/// Root widget. Theme tokens arrive in Story 1.5 and the shell in Story 1.6.
+/// Root widget. The theme follows the system until Settings (Story 1.8);
+/// the shell arrives in Story 1.6.
 class BudgetManeApp extends StatelessWidget {
   const BudgetManeApp({super.key});
 
@@ -16,7 +18,9 @@ class BudgetManeApp extends StatelessWidget {
       onGenerateTitle: (context) => AppLocalizations.of(context).appTitle,
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
-      theme: ThemeData(fontFamily: 'Nunito'),
+      theme: AppTheme.light,
+      darkTheme: AppTheme.dark,
+      themeMode: ThemeMode.system,
       home: const _PlaceholderHome(),
     );
   }
