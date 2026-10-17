@@ -43,10 +43,14 @@ jobs:
       - name: Install dependencies
         run: flutter pub get --enforce-lockfile
 
-      # Committed generated files (*.g.dart, gen-l10n output) must match a fresh regeneration.
+      # Committed generated files (*.g.dart, the drift schema snapshots, the
+      # drift schema test helpers in test/drift/default/generated/, gen-l10n
+      # output) must match a fresh regeneration (AD-12).
       - name: Regenerate generated code
         run: |
           dart run build_runner build --delete-conflicting-outputs
+          dart run drift_dev make-migrations
+          dart run drift_dev schema generate --data-classes --companions drift_schemas/default/ test/drift/default/generated/
           flutter gen-l10n
 
       - name: Fail on stale or uncommitted generated code

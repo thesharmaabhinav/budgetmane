@@ -92,7 +92,13 @@ abstract class CheckReleaseManifestTask : DefaultTask() {
                     .getAttributeNS("http://schemas.android.com/apk/res/android", "name")
             }
         }
+        val application = document.getElementsByTagName("application").item(0) as Element?
+        val allowBackup = application
+            ?.getAttributeNS("http://schemas.android.com/apk/res/android", "allowBackup")
         val forbidden = buildList {
+            if (allowBackup != "false") {
+                add("<application> without android:allowBackup=\"false\" (Auto Backup must stay off)")
+            }
             if ("android.permission.INTERNET" in permissions) {
                 add("android.permission.INTERNET (AD-10: no release build may use the network)")
             }
