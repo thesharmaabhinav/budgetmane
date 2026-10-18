@@ -383,5 +383,33 @@
         "example": "Food"
       }
     }
+  },
+  "ledgerEditTitle": "Edit transaction",
+  "@ledgerEditTitle": {
+    "description": "Title of the transaction sheet when it edits an existing transaction."
+  },
+  "ledgerDelete": "Delete",
+  "@ledgerDelete": {
+    "description": "Button that deletes a transaction, in the sheet and behind a swiped row; also the TalkBack custom action on a row."
+  },
+  "ledgerDeleted": "Deleted.",
+  "@ledgerDeleted": {
+    "description": "Snackbar after a transaction is deleted; it offers Undo."
+  },
+  "ledgerUndo": "Undo",
+  "@ledgerUndo": {
+    "description": "Snackbar action that restores the transaction just deleted."
+  },
+  "ledgerDeleteFailed": "Couldn’t delete that. Try again.",
+  "@ledgerDeleteFailed": {
+    "description": "Message when deleting a transaction fails in storage; the transaction stays."
+  },
+  "ledgerUndoFailed": "Couldn’t bring that back.",
+  "@ledgerUndoFailed": {
+    "description": "Snackbar when Undo fails to restore a deleted transaction; it stays deleted."
+  },
+  "ledgerSwipeHint": "Swipe a row left to delete it.",
+  "@ledgerSwipeHint": {
+    "description": "One-time hint under the Recent header teaching swipe to delete."
   }
 }

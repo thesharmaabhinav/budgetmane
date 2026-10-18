@@ -501,6 +501,48 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{date} · {category}'**
   String ledgerRowMeta(String date, String category);
+
+  /// Title of the transaction sheet when it edits an existing transaction.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit transaction'**
+  String get ledgerEditTitle;
+
+  /// Button that deletes a transaction, in the sheet and behind a swiped row; also the TalkBack custom action on a row.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete'**
+  String get ledgerDelete;
+
+  /// Snackbar after a transaction is deleted; it offers Undo.
+  ///
+  /// In en, this message translates to:
+  /// **'Deleted.'**
+  String get ledgerDeleted;
+
+  /// Snackbar action that restores the transaction just deleted.
+  ///
+  /// In en, this message translates to:
+  /// **'Undo'**
+  String get ledgerUndo;
+
+  /// Message when deleting a transaction fails in storage; the transaction stays.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn’t delete that. Try again.'**
+  String get ledgerDeleteFailed;
+
+  /// Snackbar when Undo fails to restore a deleted transaction; it stays deleted.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn’t bring that back.'**
+  String get ledgerUndoFailed;
+
+  /// One-time hint under the Recent header teaching swipe to delete.
+  ///
+  /// In en, this message translates to:
+  /// **'Swipe a row left to delete it.'**
+  String get ledgerSwipeHint;
 }
 
 class _AppLocalizationsDelegate

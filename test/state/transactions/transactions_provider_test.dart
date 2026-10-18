@@ -4,6 +4,7 @@ import 'package:budgetmane/domain/errors/model/empty_merchant_error.dart';
 import 'package:budgetmane/domain/errors/model/invalid_amount_error.dart';
 import 'package:budgetmane/domain/errors/model/invalid_rate_error.dart';
 import 'package:budgetmane/domain/errors/model/too_many_decimals_error.dart';
+import 'package:budgetmane/domain/ledger/model/transaction.dart';
 import 'package:budgetmane/domain/ledger/model/transaction_direction.dart';
 import 'package:budgetmane/domain/money/model/money.dart';
 import 'package:budgetmane/state/categories/categories_provider.dart';
@@ -14,7 +15,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../data/repositories/transaction_repository_test.dart'
-    show failTransactionWrites;
+    show failTransactionDeletes, failTransactionWrites;
 import '../../support/fixed_clock.dart';
 import '../../support/test_database.dart';
 
@@ -230,4 +231,151 @@ void main() {
       );
     },
   );
+
+  group('edit', () {
+    /// Adds ₹450 at Swiggy on [date] and returns it as stored.
+    Future<Transaction> stored({DateTime? date}) async {
+      await add(date: date);
+      return container
+          .read(transactionRepositoryProvider)
+          .watchRecent(1)
+          .first
+          .then((l) => l.single);
+    }
+
+    Future<Transaction> edit(
+      Transaction original, {
+      String amount = '450',
+      String currency = 'INR',
+      String merchant = 'Swiggy',
+      String? categoryId = '',
+      DateTime? date,
+      ConvertedEntryMode mode = ConvertedEntryMode.rate,
+      String converted = '',
+      TransactionDirection direction = TransactionDirection.debit,
+    }) => notifier().edit(
+      original,
+      direction: direction,
+      amountText: amount,
+      currency: currency,
+      merchant: merchant,
+      categoryId: categoryId == '' ? food : categoryId,
+      date: date ?? DateTime(2026, 10, 18),
+      convertedMode: mode,
+      convertedText: converted,
+    );
+
+    test('₹450 → 500 keeps id, createdAt, origin and status', () async {
+      final original = await stored();
+      final edited = await edit(original, amount: '500');
+      expect(edited.amount, Money(50000, 'INR'));
+      final row = (await rows()).single;
+      expect(row.id, original.id);
+      expect(row.amountMinor, 50000);
+      expect(row.createdAt, original.createdAt);
+      expect(row.origin, 'manual');
+      expect(row.status, 'manual');
+      expect(row.sourceHash, isNull);
+    });
+
+    test('a blank merchant writes nothing', () async {
+      final original = await stored();
+      await expectLater(
+        edit(original, merchant: '  ', amount: '999'),
+        refused((e) => e.merchant is EmptyMerchantError),
+      );
+      expect((await rows()).single.amountMinor, 45000);
+    });
+
+    test('to USD at rate 83 stores converted Money(41500, INR)', () async {
+      final original = await stored();
+      await edit(original, amount: '5', currency: 'USD', converted: '83');
+      final row = (await rows()).single;
+      expect(row.amountMinor, 500);
+      expect(row.currency, 'USD');
+      expect(row.convertedAmountMinor, 41500);
+      expect(row.convertedCurrency, 'INR');
+    });
+
+    test('to USD with an empty rate is refused', () async {
+      final original = await stored();
+      await expectLater(
+        edit(original, amount: '5', currency: 'USD'),
+        refused((e) => e.converted is InvalidRateError),
+      );
+      expect((await rows()).single.currency, 'INR');
+    });
+
+    test('an untouched date keeps occurredAt', () async {
+      final original = await stored(date: DateTime(2026, 10, 15));
+      expect(original.occurredAt, localMs(ist, 2026, 10, 15, 14, 35));
+      final edited = await edit(
+        original,
+        amount: '500',
+        date: DateTime(2026, 10, 15),
+      );
+      expect(edited.occurredAt, original.occurredAt);
+      expect((await rows()).single.occurredAt, original.occurredAt);
+    });
+
+    test('another day is dated like add', () async {
+      final original = await stored();
+      await edit(original, date: DateTime(2026, 10, 12));
+      expect(
+        (await rows()).single.occurredAt,
+        localMs(ist, 2026, 10, 12, 14, 35),
+      );
+    });
+
+    test('a row deleted elsewhere throws DataError', () async {
+      final original = await stored();
+      await notifier().delete(original.id);
+      await expectLater(
+        edit(original, amount: '500'),
+        throwsA(isA<DataError>()),
+      );
+      expect(await rows(), isEmpty);
+    });
+  });
+
+  group('delete and restore', () {
+    test('restore after delete gives back the identical row', () async {
+      await add();
+      final before = (await rows()).single;
+      final deleted = await notifier().delete(before.id);
+      expect(await rows(), isEmpty);
+      await notifier().restore(deleted);
+      expect((await rows()).single, before);
+    });
+
+    test('two deletes each restore their own row', () async {
+      await add(merchant: 'A');
+      await add(merchant: 'B');
+      final all = await rows();
+      final a = await notifier().delete(all[0].id);
+      final b = await notifier().delete(all[1].id);
+      await notifier().restore(b);
+      expect([for (final r in await rows()) r.merchant], [b.merchant]);
+      await notifier().restore(a);
+      expect(await rows(), unorderedEquals(all));
+    });
+
+    test('a drift failure on delete throws DataError; the row stays', () async {
+      await add();
+      await failTransactionDeletes(db);
+      await expectLater(
+        notifier().delete((await rows()).single.id),
+        throwsA(isA<DataError>()),
+      );
+      expect(await rows(), hasLength(1));
+    });
+
+    test('a failed restore throws DataError; the row stays gone', () async {
+      await add();
+      final deleted = await notifier().delete((await rows()).single.id);
+      await failTransactionWrites(db);
+      await expectLater(notifier().restore(deleted), throwsA(isA<DataError>()));
+      expect(await rows(), isEmpty);
+    });
+  });
 }

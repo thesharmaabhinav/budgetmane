@@ -475,4 +475,25 @@ class AppLocalizationsEn extends AppLocalizations {
   String ledgerRowMeta(String date, String category) {
     return '$date · $category';
   }
+
+  @override
+  String get ledgerEditTitle => 'Edit transaction';
+
+  @override
+  String get ledgerDelete => 'Delete';
+
+  @override
+  String get ledgerDeleted => 'Deleted.';
+
+  @override
+  String get ledgerUndo => 'Undo';
+
+  @override
+  String get ledgerDeleteFailed => 'Couldn’t delete that. Try again.';
+
+  @override
+  String get ledgerUndoFailed => 'Couldn’t bring that back.';
+
+  @override
+  String get ledgerSwipeHint => 'Swipe a row left to delete it.';
 }

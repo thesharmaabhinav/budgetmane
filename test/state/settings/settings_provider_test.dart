@@ -136,4 +136,15 @@ void main() {
     expect(await db.select(db.budgets).get(), isEmpty);
     expect(await db.select(db.budgetLimits).get(), isEmpty);
   });
+
+  test('markSwipeHintSeen persists across a reload', () async {
+    final first = container();
+    expect(first.read(settingsProvider).swipeHintSeen, isFalse);
+    await first.read(settingsProvider.notifier).markSwipeHintSeen();
+    expect(first.read(settingsProvider).swipeHintSeen, isTrue);
+
+    final second = container();
+    await second.read(settingsProvider.notifier).load();
+    expect(second.read(settingsProvider).swipeHintSeen, isTrue);
+  });
 }

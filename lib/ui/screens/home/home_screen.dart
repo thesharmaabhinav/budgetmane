@@ -1,4 +1,4 @@
-import 'package:flutter/widgets.dart';
+import 'package:flutter/material.dart';
 
 import '../../../l10n/app_localizations.dart';
 import '../../../state/registries/ordered_registry.dart';
@@ -10,6 +10,9 @@ import '../transaction_sheet/transaction_sheet.dart';
 
 /// The Home tab: each filled [HomeSlot] in enum order (empty slots add
 /// nothing), with the add FAB bottom-right above the nav pill.
+///
+/// A transparent [Scaffold] hosts the ledger snackbars (Undo after a
+/// delete); it never resizes for the keyboard.
 class HomeScreen extends StatelessWidget {
   const HomeScreen({super.key, required this.slots});
 
@@ -24,28 +27,32 @@ class HomeScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final inset = MediaQuery.viewPaddingOf(context).bottom;
-    return Stack(
-      children: [
-        Positioned.fill(
-          child: ListView(
-            padding: ShellInsets.scroll(context)
-                .copyWith(bottom: AppSpacing.fabClearance + inset),
-            children: [
-              for (final slot in HomeSlot.values)
-                if (slots[slot] case final builder?) builder(context),
-            ],
+    return Scaffold(
+      backgroundColor: Colors.transparent,
+      resizeToAvoidBottomInset: false,
+      body: Stack(
+        children: [
+          Positioned.fill(
+            child: ListView(
+              padding: ShellInsets.scroll(context)
+                  .copyWith(bottom: AppSpacing.fabClearance + inset),
+              children: [
+                for (final slot in HomeSlot.values)
+                  if (slots[slot] case final builder?) builder(context),
+              ],
+            ),
           ),
-        ),
-        Positioned(
-          right: fabRight,
-          bottom: AppSpacing.navClearance + inset,
-          child: AddFab(
-            key: fabKey,
-            semanticLabel: AppLocalizations.of(context).ledgerAdd,
-            onPressed: () => showTransactionSheet(context),
+          Positioned(
+            right: fabRight,
+            bottom: AppSpacing.navClearance + inset,
+            child: AddFab(
+              key: fabKey,
+              semanticLabel: AppLocalizations.of(context).ledgerAdd,
+              onPressed: () => showTransactionSheet(context),
+            ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }
