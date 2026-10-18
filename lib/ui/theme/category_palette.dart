@@ -51,4 +51,57 @@ abstract final class CategoryPalette {
     CategoryColor(Color(0xFFB054B8), Color(0xFFD894DD)), // plum
     CategoryColor(Color(0xFF6E7F8E), Color(0xFFA3B1BD)), // slate
   ];
+
+  /// The `colorToken` names of [extraSwatches], in order.
+  static const List<String> extraNames = [
+    'rose',
+    'amber',
+    'olive',
+    'emerald',
+    'cyan',
+    'indigo',
+    'plum',
+    'slate',
+  ];
+
+  /// The `transfers` token, used for an unknown one.
+  static const String fallbackToken = 'cat-transfers';
+
+  /// Every `colorToken` a category can pick, in picker order: the eight
+  /// seed colors, then the extra swatches.
+  static const List<String> tokens = [
+    'cat-food',
+    'cat-groceries',
+    'cat-travel',
+    'cat-bills',
+    'cat-shopping',
+    'cat-health',
+    'cat-entertainment',
+    'cat-transfers',
+    'cat-rose',
+    'cat-amber',
+    'cat-olive',
+    'cat-emerald',
+    'cat-cyan',
+    'cat-indigo',
+    'cat-plum',
+    'cat-slate',
+  ];
+
+  /// The token [resolve] actually renders for [colorToken].
+  static String effectiveToken(String colorToken) =>
+      _lookup(colorToken) == null ? fallbackToken : colorToken;
+
+  /// The color for [colorToken] (`cat-<name>`), or the `transfers` color
+  /// when it is unknown.
+  static CategoryColor resolve(String colorToken) =>
+      _lookup(colorToken) ?? seed['transfers']!;
+
+  static CategoryColor? _lookup(String colorToken) {
+    const prefix = 'cat-';
+    if (!colorToken.startsWith(prefix)) return null;
+    final name = colorToken.substring(prefix.length);
+    final extra = extraNames.indexOf(name);
+    return seed[name] ?? (extra < 0 ? null : extraSwatches[extra]);
+  }
 }

@@ -1,9 +1,12 @@
 import 'package:budgetmane/data/db/app_database.dart';
 import 'package:budgetmane/data/repositories/settings_repository.dart';
+import 'package:budgetmane/domain/ledger/model/category_seed.dart';
 import 'package:budgetmane/domain/settings/model/app_settings.dart';
 import 'package:budgetmane/main.dart';
 import 'package:budgetmane/state/settings/settings_provider.dart';
 import 'package:budgetmane/ui/shell/registrations.dart';
+import 'package:budgetmane/ui/theme/category_icons.dart';
+import 'package:budgetmane/ui/theme/category_palette.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -45,5 +48,34 @@ void main() {
     final container = await bootstrap(db);
     addTearDown(container.dispose);
     expect(container.read(settingsProvider), AppSettings());
+  });
+
+  test('bootstrap seeds the eight categories once', () async {
+    for (var run = 0; run < 2; run++) {
+      final container = await bootstrap(db);
+      container.dispose();
+    }
+    final rows = await db.select(db.categories).get();
+    expect(rows, hasLength(kCategorySeeds.length));
+    expect(rows.map((r) => r.slug).toSet(), {
+      for (final s in kCategorySeeds) s.slug,
+    });
+    for (final row in rows) {
+      expect(
+        CategoryPalette.tokens,
+        contains(row.colorToken),
+        reason: row.slug,
+      );
+      expect(CategoryIcons.all, contains(row.iconKey), reason: row.slug);
+    }
+  });
+
+  test('bootstrap still loads settings when seeding fails', () async {
+    // Fault injection on the throwaway in-memory test database only.
+    await db.customStatement('DROP TABLE categories');
+    await SettingsRepository(db).save(AppSettings(theme: ThemeChoice.dark));
+    final container = await bootstrap(db);
+    addTearDown(container.dispose);
+    expect(container.read(settingsProvider).theme, ThemeChoice.dark);
   });
 }

@@ -36,6 +36,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get appYouSettings => 'Settings';
 
   @override
+  String get appYouCategories => 'Categories';
+
+  @override
   String get settingsTitle => 'Settings';
 
   @override
@@ -243,6 +246,114 @@ class AppLocalizationsEn extends AppLocalizations {
       'ZMW': 'Zambian Kwacha',
       'ZWG': 'Zimbabwe Gold',
       'other': '$code',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String get categoriesTitle => 'Categories';
+
+  @override
+  String get categoriesAdd => 'Add category';
+
+  @override
+  String get categoriesArchivedGroup => 'Archived';
+
+  @override
+  String get categoriesName => 'Name';
+
+  @override
+  String get categoriesIcon => 'Icon';
+
+  @override
+  String get categoriesColor => 'Color';
+
+  @override
+  String get categoriesSave => 'Save';
+
+  @override
+  String get categoriesArchive => 'Archive';
+
+  @override
+  String get categoriesRestore => 'Restore';
+
+  @override
+  String get categoriesDelete => 'Delete';
+
+  @override
+  String categoriesDeleteConfirm(String name) {
+    return 'Delete $name? This can’t be undone.';
+  }
+
+  @override
+  String get categoriesNameEmpty => 'Give it a name.';
+
+  @override
+  String get categoriesNameDuplicate =>
+      'You already have a category with that name.';
+
+  @override
+  String get categoriesRefusedTransfers =>
+      'Transfers stays. Imports fall back to it.';
+
+  @override
+  String get categoriesRefusedLast => 'Keep at least one category active.';
+
+  @override
+  String get categoriesSaveFailed => 'Couldn’t save that change. Try again.';
+
+  @override
+  String categoriesIconName(String key) {
+    String _temp0 = intl.Intl.selectLogic(key, {
+      'forkKnife': 'Fork and knife',
+      'shoppingCart': 'Shopping cart',
+      'airplaneTilt': 'Airplane',
+      'receipt': 'Receipt',
+      'shoppingBag': 'Shopping bag',
+      'heartbeat': 'Heartbeat',
+      'filmSlate': 'Film slate',
+      'arrowsLeftRight': 'Arrows',
+      'house': 'House',
+      'car': 'Car',
+      'gasPump': 'Fuel pump',
+      'coffee': 'Coffee cup',
+      'gift': 'Gift',
+      'graduationCap': 'Graduation cap',
+      'pawPrint': 'Paw print',
+      'barbell': 'Barbell',
+      'wrench': 'Wrench',
+      'lightning': 'Lightning',
+      'phone': 'Phone',
+      'tShirt': 'T-shirt',
+      'bus': 'Bus',
+      'book': 'Book',
+      'gameController': 'Game controller',
+      'piggyBank': 'Piggy bank',
+      'other': 'Icon',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String categoriesColorName(String name) {
+    String _temp0 = intl.Intl.selectLogic(name, {
+      'food': 'Orange',
+      'groceries': 'Green',
+      'travel': 'Blue',
+      'bills': 'Purple',
+      'shopping': 'Pink',
+      'health': 'Teal',
+      'entertainment': 'Gold',
+      'transfers': 'Taupe',
+      'rose': 'Rose',
+      'amber': 'Amber',
+      'olive': 'Olive',
+      'emerald': 'Emerald',
+      'cyan': 'Cyan',
+      'indigo': 'Indigo',
+      'plum': 'Plum',
+      'slate': 'Slate',
+      'other': 'Color',
     });
     return '$_temp0';
   }

@@ -1,5 +1,6 @@
 import 'package:phosphoricons_flutter/phosphoricons_flutter.dart';
 
+import '../screens/categories/register_categories.dart';
 import '../screens/home/home_screen.dart';
 import '../screens/settings/register_settings.dart';
 import '../screens/you/you_screen.dart';
@@ -41,6 +42,7 @@ AppRegistrations buildRegistrations() {
   final r = AppRegistrations();
   registerHome(r);
   registerYou(r);
+  registerCategories(r);
   registerSettings(r);
   return r;
 }

@@ -129,4 +129,31 @@ void main() {
       closeTo(4.48, 0.01),
     );
   });
+
+  test('tokens lists the sixteen cat-* tokens and each resolves', () {
+    expect(CategoryPalette.tokens, hasLength(16));
+    expect(CategoryPalette.tokens.toSet(), hasLength(16));
+    for (final slug in CategoryPalette.seed.keys) {
+      expect(CategoryPalette.resolve('cat-$slug'), CategoryPalette.seed[slug]);
+    }
+    for (var i = 0; i < CategoryPalette.extraNames.length; i++) {
+      final token = 'cat-${CategoryPalette.extraNames[i]}';
+      expect(CategoryPalette.tokens, contains(token));
+      expect(CategoryPalette.resolve(token), CategoryPalette.extraSwatches[i]);
+    }
+    expect(CategoryPalette.extraNames.first, 'rose');
+    expect(CategoryPalette.extraNames.last, 'slate');
+  });
+
+  test('an unknown token resolves to the transfers color', () {
+    for (final token in ['', 'rose', 'cat-', 'cat-mauve', 'food']) {
+      expect(
+        CategoryPalette.resolve(token),
+        CategoryPalette.seed['transfers'],
+        reason: token,
+      );
+      expect(CategoryPalette.effectiveToken(token), 'cat-transfers');
+    }
+    expect(CategoryPalette.effectiveToken('cat-plum'), 'cat-plum');
+  });
 }

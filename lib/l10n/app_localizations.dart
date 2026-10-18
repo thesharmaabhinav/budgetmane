@@ -130,6 +130,12 @@ abstract class AppLocalizations {
   /// **'Settings'**
   String get appYouSettings;
 
+  /// You tab link that opens the Categories screen.
+  ///
+  /// In en, this message translates to:
+  /// **'Categories'**
+  String get appYouCategories;
+
   /// Title of the Settings screen.
   ///
   /// In en, this message translates to:
@@ -213,6 +219,114 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{code, select, AED{UAE Dirham} AFN{Afghani} ALL{Lek} AMD{Armenian Dram} AOA{Kwanza} ARS{Argentine Peso} AUD{Australian Dollar} AWG{Aruban Florin} AZN{Azerbaijan Manat} BAM{Convertible Mark} BBD{Barbados Dollar} BDT{Taka} BHD{Bahraini Dinar} BIF{Burundi Franc} BMD{Bermudian Dollar} BND{Brunei Dollar} BOB{Boliviano} BOV{Mvdol} BRL{Brazilian Real} BSD{Bahamian Dollar} BTN{Ngultrum} BWP{Pula} BYN{Belarusian Ruble} BZD{Belize Dollar} CAD{Canadian Dollar} CDF{Congolese Franc} CHE{WIR Euro} CHF{Swiss Franc} CHW{WIR Franc} CLF{Unidad de Fomento} CLP{Chilean Peso} CNY{Yuan Renminbi} COP{Colombian Peso} COU{Unidad de Valor Real} CRC{Costa Rican Colon} CUP{Cuban Peso} CVE{Cabo Verde Escudo} CZK{Czech Koruna} DJF{Djibouti Franc} DKK{Danish Krone} DOP{Dominican Peso} DZD{Algerian Dinar} EGP{Egyptian Pound} ERN{Nakfa} ETB{Ethiopian Birr} EUR{Euro} FJD{Fiji Dollar} FKP{Falkland Islands Pound} GBP{Pound Sterling} GEL{Lari} GHS{Ghana Cedi} GIP{Gibraltar Pound} GMD{Dalasi} GNF{Guinean Franc} GTQ{Quetzal} GYD{Guyana Dollar} HKD{Hong Kong Dollar} HNL{Lempira} HTG{Gourde} HUF{Forint} IDR{Rupiah} ILS{New Israeli Sheqel} INR{Indian Rupee} IQD{Iraqi Dinar} IRR{Iranian Rial} ISK{Iceland Krona} JMD{Jamaican Dollar} JOD{Jordanian Dinar} JPY{Yen} KES{Kenyan Shilling} KGS{Som} KHR{Riel} KMF{Comorian Franc} KPW{North Korean Won} KRW{Won} KWD{Kuwaiti Dinar} KYD{Cayman Islands Dollar} KZT{Tenge} LAK{Lao Kip} LBP{Lebanese Pound} LKR{Sri Lanka Rupee} LRD{Liberian Dollar} LSL{Loti} LYD{Libyan Dinar} MAD{Moroccan Dirham} MDL{Moldovan Leu} MGA{Malagasy Ariary} MKD{Denar} MMK{Kyat} MNT{Tugrik} MOP{Pataca} MRU{Ouguiya} MUR{Mauritius Rupee} MVR{Rufiyaa} MWK{Malawi Kwacha} MXN{Mexican Peso} MXV{Mexican Unidad de Inversion (UDI)} MYR{Malaysian Ringgit} MZN{Mozambique Metical} NAD{Namibia Dollar} NGN{Naira} NIO{Cordoba Oro} NOK{Norwegian Krone} NPR{Nepalese Rupee} NZD{New Zealand Dollar} OMR{Rial Omani} PAB{Balboa} PEN{Sol} PGK{Kina} PHP{Philippine Peso} PKR{Pakistan Rupee} PLN{Zloty} PYG{Guarani} QAR{Qatari Rial} RON{Romanian Leu} RSD{Serbian Dinar} RUB{Russian Ruble} RWF{Rwanda Franc} SAR{Saudi Riyal} SBD{Solomon Islands Dollar} SCR{Seychelles Rupee} SDG{Sudanese Pound} SEK{Swedish Krona} SGD{Singapore Dollar} SHP{Saint Helena Pound} SLE{Leone} SOS{Somali Shilling} SRD{Surinam Dollar} SSP{South Sudanese Pound} STN{Dobra} SVC{El Salvador Colon} SYP{Syrian Pound} SZL{Lilangeni} THB{Baht} TJS{Somoni} TMT{Turkmenistan New Manat} TND{Tunisian Dinar} TOP{Pa’anga} TRY{Turkish Lira} TTD{Trinidad and Tobago Dollar} TWD{New Taiwan Dollar} TZS{Tanzanian Shilling} UAH{Hryvnia} UGX{Uganda Shilling} USD{US Dollar} USN{US Dollar (Next day)} UYI{Uruguay Peso en Unidades Indexadas (UI)} UYU{Peso Uruguayo} UYW{Unidad Previsional} UZS{Uzbekistan Sum} VED{Bolívar Soberano (VED)} VES{Bolívar Soberano} VND{Dong} VUV{Vatu} WST{Tala} XAF{CFA Franc BEAC} XCD{East Caribbean Dollar} XCG{Caribbean Guilder} XOF{CFA Franc BCEAO} XPF{CFP Franc} YER{Yemeni Rial} ZAR{Rand} ZMW{Zambian Kwacha} ZWG{Zimbabwe Gold} other{{code}}}'**
   String settingsCurrencyName(String code);
+
+  /// Title of the Categories screen.
+  ///
+  /// In en, this message translates to:
+  /// **'Categories'**
+  String get categoriesTitle;
+
+  /// Categories row and sheet title for adding a new category.
+  ///
+  /// In en, this message translates to:
+  /// **'Add category'**
+  String get categoriesAdd;
+
+  /// Categories group label for archived categories; shown in capitals.
+  ///
+  /// In en, this message translates to:
+  /// **'Archived'**
+  String get categoriesArchivedGroup;
+
+  /// Label of the category name field.
+  ///
+  /// In en, this message translates to:
+  /// **'Name'**
+  String get categoriesName;
+
+  /// Label above the category icon grid; shown in capitals.
+  ///
+  /// In en, this message translates to:
+  /// **'Icon'**
+  String get categoriesIcon;
+
+  /// Label above the category color swatches; shown in capitals.
+  ///
+  /// In en, this message translates to:
+  /// **'Color'**
+  String get categoriesColor;
+
+  /// Button that saves the category sheet.
+  ///
+  /// In en, this message translates to:
+  /// **'Save'**
+  String get categoriesSave;
+
+  /// Button that archives a category; it leaves pickers but keeps its history.
+  ///
+  /// In en, this message translates to:
+  /// **'Archive'**
+  String get categoriesArchive;
+
+  /// Button that brings an archived category back.
+  ///
+  /// In en, this message translates to:
+  /// **'Restore'**
+  String get categoriesRestore;
+
+  /// Button that deletes an unused category, and the confirm action of its dialog.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete'**
+  String get categoriesDelete;
+
+  /// Confirm dialog text before deleting an unused category.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete {name}? This can’t be undone.'**
+  String categoriesDeleteConfirm(String name);
+
+  /// Inline error when the category name is blank.
+  ///
+  /// In en, this message translates to:
+  /// **'Give it a name.'**
+  String get categoriesNameEmpty;
+
+  /// Inline error when another category (archived ones too) has the same name, ignoring case.
+  ///
+  /// In en, this message translates to:
+  /// **'You already have a category with that name.'**
+  String get categoriesNameDuplicate;
+
+  /// Inline message when the user tries to archive or delete Transfers.
+  ///
+  /// In en, this message translates to:
+  /// **'Transfers stays. Imports fall back to it.'**
+  String get categoriesRefusedTransfers;
+
+  /// Inline message when the user tries to archive or delete the last active category.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep at least one category active.'**
+  String get categoriesRefusedLast;
+
+  /// Snackbar shown when a category change fails to save; nothing changes.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn’t save that change. Try again.'**
+  String get categoriesSaveFailed;
+
+  /// TalkBack name of a category icon in the picker.
+  ///
+  /// In en, this message translates to:
+  /// **'{key, select, forkKnife{Fork and knife} shoppingCart{Shopping cart} airplaneTilt{Airplane} receipt{Receipt} shoppingBag{Shopping bag} heartbeat{Heartbeat} filmSlate{Film slate} arrowsLeftRight{Arrows} house{House} car{Car} gasPump{Fuel pump} coffee{Coffee cup} gift{Gift} graduationCap{Graduation cap} pawPrint{Paw print} barbell{Barbell} wrench{Wrench} lightning{Lightning} phone{Phone} tShirt{T-shirt} bus{Bus} book{Book} gameController{Game controller} piggyBank{Piggy bank} other{Icon}}'**
+  String categoriesIconName(String key);
+
+  /// TalkBack name of a category color swatch; name is the part of the cat-* token after "cat-".
+  ///
+  /// In en, this message translates to:
+  /// **'{name, select, food{Orange} groceries{Green} travel{Blue} bills{Purple} shopping{Pink} health{Teal} entertainment{Gold} transfers{Taupe} rose{Rose} amber{Amber} olive{Olive} emerald{Emerald} cyan{Cyan} indigo{Indigo} plum{Plum} slate{Slate} other{Color}}'**
+  String categoriesColorName(String name);
 }
 
 class _AppLocalizationsDelegate
