@@ -5,7 +5,10 @@ import 'package:phosphoricons_flutter/phosphoricons_flutter.dart';
 
 import '../../../domain/errors/model/domain_error.dart';
 import '../../../domain/errors/model/too_many_decimals_error.dart';
+import '../../../domain/ledger/model/category.dart';
+import '../../../domain/ledger/model/transaction.dart';
 import '../../../domain/ledger/model/transaction_direction.dart';
+import '../../../domain/ledger/model/transaction_origin.dart';
 import '../../../domain/money/model/iso4217.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../state/categories/categories_provider.dart';
@@ -15,28 +18,54 @@ import '../../theme/app_colors.dart';
 import '../../theme/app_tokens.dart';
 import '../../theme/app_typography.dart';
 import '../../widgets/buttons/primary_button.dart';
+import '../../widgets/buttons/secondary_button.dart';
 import '../../widgets/sheets/app_sheet.dart';
 import '../settings/currency_sheet.dart';
 import '../settings/settings_sheet_parts.dart';
 import 'transaction_sheet_parts.dart';
 
-/// Opens the sheet that adds a transaction. Completes with `true` once one
-/// is saved, or `null` when dismissed.
-Future<bool?> showTransactionSheet(BuildContext context) => showAppSheet<bool>(
+/// How the transaction sheet closed, when it did not just get dismissed.
+sealed class TransactionSheetOutcome {
+  const TransactionSheetOutcome();
+}
+
+/// The entry was added or edited.
+final class TransactionSaved extends TransactionSheetOutcome {
+  const TransactionSaved();
+}
+
+/// The edited entry was deleted; [transaction] is what was stored, for Undo.
+final class TransactionDeleted extends TransactionSheetOutcome {
+  const TransactionDeleted(this.transaction);
+
+  final Transaction transaction;
+}
+
+/// Opens the sheet that adds a transaction, or edits [editing] when given.
+/// Completes with the outcome, or `null` when dismissed.
+Future<TransactionSheetOutcome?> showTransactionSheet(
+  BuildContext context, {
+  TransactionListItem? editing,
+}) => showAppSheet<TransactionSheetOutcome>(
   context: context,
   isScrollControlled: true,
   useSafeArea: true,
-  builder: (_) => const TransactionSheet(),
+  builder: (_) => TransactionSheet(editing: editing),
 );
 
 /// Direction, amount, currency, a converted amount for a foreign currency,
 /// merchant, category and date, then Save.
 ///
-/// It starts on Debit, the default currency, today and no category, with
-/// focus on the amount. Validation runs on Save: each refusal shows under
-/// its field and the sheet stays open with nothing written.
+/// Adding, it starts on Debit, the default currency, today and no category,
+/// with focus on the amount. Editing, every field starts from [editing]
+/// (a converted amount as the charged amount), nothing is focused, and a
+/// manual entry also gets Delete. Validation runs on Save: each refusal
+/// shows under its field and the sheet stays open with nothing written.
 class TransactionSheet extends ConsumerStatefulWidget {
-  const TransactionSheet({super.key});
+  const TransactionSheet({super.key, this.editing});
+
+  /// The entry being edited, or null to add one.
+  final TransactionListItem? editing;
 
   /// Keys, for tests.
   static const Key debitKey = ValueKey('txDebit');
@@ -52,6 +81,8 @@ class TransactionSheet extends ConsumerStatefulWidget {
   static const Key dateKey = ValueKey('txDate');
   static const Key saveFailedKey = ValueKey('txSaveFailed');
   static const Key saveKey = ValueKey('txSave');
+  static const Key deleteKey = ValueKey('txDelete');
+  static const Key deleteFailedKey = ValueKey('txDeleteFailed');
   static Key categoryKey(String id) => ValueKey('txCategory$id');
 
   @override
@@ -74,9 +105,31 @@ class _TransactionSheetState extends ConsumerState<TransactionSheet> {
   String? _merchantError;
   bool _categoryMissing = false;
   bool _saveFailed = false;
+  bool _deleteFailed = false;
   bool _busy = false;
 
   TransactionsNotifier get _notifier => ref.read(transactionsProvider.notifier);
+
+  @override
+  void initState() {
+    super.initState();
+    final editing = widget.editing;
+    if (editing == null) return;
+    final t = editing.transaction;
+    final local = editing.localOccurredAt;
+    _direction = t.direction;
+    _currency = t.amount.currency;
+    _amount.text = moneyInputText(t.amount);
+    _merchant.text = t.merchant;
+    _categoryId = t.categoryId;
+    _date = DateTime(local.year, local.month, local.day);
+    final converted = t.converted;
+    if (converted != null &&
+        converted.currency == ref.read(settingsProvider).defaultCurrency) {
+      _mode = ConvertedEntryMode.charged;
+      _converted.text = moneyInputText(converted);
+    }
+  }
 
   @override
   void dispose() {
@@ -135,19 +188,35 @@ class _TransactionSheetState extends ConsumerState<TransactionSheet> {
       _merchantError = null;
       _categoryMissing = false;
       _saveFailed = false;
+      _deleteFailed = false;
     });
     try {
-      await _notifier.add(
-        direction: _direction,
-        amountText: _amount.text,
-        currency: _currency,
-        merchant: _merchant.text,
-        categoryId: _categoryId,
-        date: _date,
-        convertedMode: _mode,
-        convertedText: _converted.text,
-      );
-      if (mounted) Navigator.of(context).pop(true);
+      final editing = widget.editing;
+      if (editing == null) {
+        await _notifier.add(
+          direction: _direction,
+          amountText: _amount.text,
+          currency: _currency,
+          merchant: _merchant.text,
+          categoryId: _categoryId,
+          date: _date,
+          convertedMode: _mode,
+          convertedText: _converted.text,
+        );
+      } else {
+        await _notifier.edit(
+          editing.transaction,
+          direction: _direction,
+          amountText: _amount.text,
+          currency: _currency,
+          merchant: _merchant.text,
+          categoryId: _categoryId,
+          date: _date,
+          convertedMode: _mode,
+          convertedText: _converted.text,
+        );
+      }
+      if (mounted) Navigator.of(context).pop(const TransactionSaved());
     } on TransactionInputError catch (error) {
       if (!mounted) return;
       final amount = error.amount;
@@ -171,6 +240,28 @@ class _TransactionSheetState extends ConsumerState<TransactionSheet> {
     }
   }
 
+  /// Deletes the edited entry and closes with [TransactionDeleted]; a
+  /// failure keeps the sheet open with `ledgerDeleteFailed`.
+  Future<void> _delete() async {
+    final editing = widget.editing;
+    if (_busy || editing == null) return;
+    setState(() {
+      _busy = true;
+      _saveFailed = false;
+      _deleteFailed = false;
+    });
+    try {
+      final deleted = await _notifier.delete(editing.transaction.id);
+      if (mounted) Navigator.of(context).pop(TransactionDeleted(deleted));
+    } on Exception {
+      if (!mounted) return;
+      setState(() {
+        _busy = false;
+        _deleteFailed = true;
+      });
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
@@ -179,7 +270,17 @@ class _TransactionSheetState extends ConsumerState<TransactionSheet> {
       settingsProvider.select((s) => s.defaultCurrency),
     );
     final foreign = _currency != defaultCurrency;
-    final categories = ref.watch(activeCategoriesProvider).value ?? const [];
+    final editing = widget.editing;
+    final categories = [
+      ...?ref.watch(activeCategoriesProvider).value,
+      // An edited entry's archived category stays visible and selected.
+      if (editing != null)
+        for (final Category c in ref.watch(categoriesProvider).value ?? [])
+          if (c.isArchived && c.id == editing.transaction.categoryId) c,
+    ];
+    final canDelete =
+        editing != null &&
+        editing.transaction.origin == TransactionOrigin.manual;
     final dateText = DateFormat.yMMMd(l10n.localeName).format(_date);
     final currencyName = l10n.settingsCurrencyName(_currency);
 
@@ -191,7 +292,9 @@ class _TransactionSheetState extends ConsumerState<TransactionSheet> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            SettingsSheetTitle(l10n.ledgerSheetTitle),
+            SettingsSheetTitle(
+              editing == null ? l10n.ledgerSheetTitle : l10n.ledgerEditTitle,
+            ),
             const SizedBox(height: AppSpacing.s4),
             TransactionSegments<TransactionDirection>(
               options: [
@@ -213,7 +316,7 @@ class _TransactionSheetState extends ConsumerState<TransactionSheet> {
             TextField(
               key: TransactionSheet.amountFieldKey,
               controller: _amount,
-              autofocus: true,
+              autofocus: editing == null,
               keyboardType: const TextInputType.numberWithOptions(
                 decimal: true,
               ),
@@ -338,38 +441,31 @@ class _TransactionSheetState extends ConsumerState<TransactionSheet> {
               semanticLabel: l10n.ledgerDateSemantics(dateText),
               onTap: _pickDate,
             ),
-            if (_saveFailed) ...[
-              const SizedBox(height: AppSpacing.s4),
-              Semantics(
-                liveRegion: true,
-                child: Row(
-                  key: TransactionSheet.saveFailedKey,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Icon(
-                      PhosphorIconsRegular.warningCircle,
-                      size: AppIconSize.small.value,
-                      color: colors.hpDebt,
-                    ),
-                    const SizedBox(width: AppSpacing.s2),
-                    Expanded(
-                      child: Text(
-                        l10n.ledgerSaveFailed,
-                        style: AppTypography.body.copyWith(
-                          color: colors.inkPrimary,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
+            if (_saveFailed)
+              TransactionFailure(
+                l10n.ledgerSaveFailed,
+                key: TransactionSheet.saveFailedKey,
               ),
-            ],
+            if (_deleteFailed)
+              TransactionFailure(
+                l10n.ledgerDeleteFailed,
+                key: TransactionSheet.deleteFailedKey,
+              ),
             const SizedBox(height: AppSpacing.s6),
             PrimaryButton(
               key: TransactionSheet.saveKey,
               label: l10n.ledgerSave,
               onPressed: _busy ? null : _save,
             ),
+            if (canDelete) ...[
+              const SizedBox(height: AppSpacing.s3),
+              SecondaryButton(
+                key: TransactionSheet.deleteKey,
+                label: l10n.ledgerDelete,
+                foregroundColor: colors.debit,
+                onPressed: _busy ? null : _delete,
+              ),
+            ],
           ],
         ),
       ),

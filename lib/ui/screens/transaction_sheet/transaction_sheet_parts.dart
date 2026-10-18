@@ -2,11 +2,28 @@ import 'package:flutter/material.dart';
 import 'package:phosphoricons_flutter/phosphoricons_flutter.dart';
 
 import '../../../domain/ledger/model/category.dart';
+import '../../../domain/money/model/money.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_tokens.dart';
 import '../../theme/app_typography.dart';
 import '../../theme/category_icons.dart';
 import '../../theme/category_palette.dart';
+
+/// [money] as the sheet's amount fields take it, exactly from its minor
+/// units and never through `double`: "450" when whole, else every minor
+/// digit ("831.50").
+String moneyInputText(Money money) {
+  final exponent = money.exponent;
+  final minor = money.amountMinor.abs();
+  var unit = 1;
+  for (var i = 0; i < exponent; i++) {
+    unit *= 10;
+  }
+  final whole = minor ~/ unit;
+  final fraction = minor % unit;
+  if (fraction == 0) return '$whole';
+  return '$whole.${'$fraction'.padLeft(exponent, '0')}';
+}
 
 /// The filled, borderless field style of the sheet's text inputs.
 InputDecoration transactionFieldDecoration(
@@ -323,6 +340,42 @@ class TransactionPickerField extends StatelessWidget {
               ),
             ),
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// A storage failure under the sheet's fields: a warning icon and [text],
+/// announced by TalkBack.
+class TransactionFailure extends StatelessWidget {
+  const TransactionFailure(this.text, {super.key});
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    return Padding(
+      padding: const EdgeInsets.only(top: AppSpacing.s4),
+      child: Semantics(
+        liveRegion: true,
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Icon(
+              PhosphorIconsRegular.warningCircle,
+              size: AppIconSize.small.value,
+              color: colors.hpDebt,
+            ),
+            const SizedBox(width: AppSpacing.s2),
+            Expanded(
+              child: Text(
+                text,
+                style: AppTypography.body.copyWith(color: colors.inkPrimary),
+              ),
+            ),
+          ],
         ),
       ),
     );

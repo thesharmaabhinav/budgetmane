@@ -65,6 +65,84 @@ class TransactionRepository {
     return transaction;
   });
 
+  /// Edits the transaction [id] and returns it as stored. Only `direction`,
+  /// `amount`, `converted`, `merchant` (trimmed), `categoryId` and
+  /// `occurredAt` are written; `id`, `createdAt`, `origin`, `status` and the
+  /// import fields keep their stored values.
+  ///
+  /// The merged entry is validated by the [Transaction] constructor first, so
+  /// its `DomainError`s write nothing. Throws a [DataError] when no row has
+  /// [id] or the write fails.
+  Future<Transaction> updateManual(
+    String id, {
+    required TransactionDirection direction,
+    required Money amount,
+    Money? converted,
+    required String merchant,
+    required String categoryId,
+    required int occurredAt,
+  }) => _guard(
+    () => _db.transaction(() async {
+      final existing = _toModel(await _rowById(id));
+      final updated = Transaction(
+        id: existing.id,
+        direction: direction,
+        amount: amount,
+        converted: converted,
+        merchant: merchant.trim(),
+        categoryId: categoryId,
+        occurredAt: occurredAt,
+        createdAt: existing.createdAt,
+        origin: existing.origin,
+        status: existing.status,
+        sourceHash: existing.sourceHash,
+        rawBody: existing.rawBody,
+        sender: existing.sender,
+        senderKey: existing.senderKey,
+      );
+      await (_db.update(_db.transactions)..where((t) => t.id.equals(id))).write(
+        TransactionsCompanion(
+          direction: Value(updated.direction.name),
+          amountMinor: Value(updated.amount.amountMinor),
+          currency: Value(updated.amount.currency),
+          convertedAmountMinor: Value(updated.converted?.amountMinor),
+          convertedCurrency: Value(updated.converted?.currency),
+          merchant: Value(updated.merchant),
+          categoryId: Value(updated.categoryId),
+          occurredAt: Value(updated.occurredAt),
+        ),
+      );
+      return updated;
+    }),
+  );
+
+  /// Deletes the transaction [id] and returns it as it was stored, so
+  /// [restore] can put it back. Throws a [DataError] when no row has [id] or
+  /// the write fails.
+  Future<Transaction> delete(String id) => _guard(
+    () => _db.transaction(() async {
+      final existing = _toModel(await _rowById(id));
+      await (_db.delete(_db.transactions)..where((t) => t.id.equals(id))).go();
+      return existing;
+    }),
+  );
+
+  /// Re-inserts [transaction] exactly as given (same id, `createdAt` and
+  /// every other field): the Undo of [delete]. Throws a [DataError] when the
+  /// write fails, for example when the id is already stored.
+  Future<void> restore(Transaction transaction) => _guard(() async {
+    await _db.into(_db.transactions).insert(_toCompanion(transaction));
+  });
+
+  /// The row [id], or a [DataError] when there is none.
+  Future<TransactionRow> _rowById(String id) async {
+    final row = await (_db.select(
+      _db.transactions,
+    )..where((t) => t.id.equals(id))).getSingleOrNull();
+    if (row == null) throw DataError(StateError('No transaction $id'));
+    return row;
+  }
+
   static TransactionsCompanion _toCompanion(Transaction t) =>
       TransactionsCompanion.insert(
         id: t.id,

@@ -1,21 +1,31 @@
 import 'package:budgetmane/data/db/app_database.dart';
+import 'package:budgetmane/domain/ledger/model/transaction.dart';
 import 'package:budgetmane/domain/ledger/model/transaction_direction.dart';
+import 'package:budgetmane/domain/ledger/model/transaction_origin.dart';
+import 'package:budgetmane/domain/ledger/model/transaction_status.dart';
+import 'package:budgetmane/domain/money/model/money.dart';
 import 'package:budgetmane/l10n/app_localizations.dart';
 import 'package:budgetmane/main.dart';
 import 'package:budgetmane/state/categories/categories_provider.dart';
 import 'package:budgetmane/state/clock_provider.dart';
 import 'package:budgetmane/state/database_provider.dart';
+import 'package:budgetmane/state/settings/settings_provider.dart';
 import 'package:budgetmane/state/transactions/transactions_provider.dart';
 import 'package:budgetmane/ui/screens/home/recent_slot.dart';
+import 'package:budgetmane/ui/screens/transaction_sheet/transaction_sheet.dart';
 import 'package:budgetmane/ui/shell/registrations.dart';
 import 'package:budgetmane/ui/theme/app_colors.dart';
 import 'package:budgetmane/ui/theme/app_theme.dart';
 import 'package:budgetmane/ui/theme/category_palette.dart';
+import 'package:budgetmane/ui/widgets/swipe_reveal.dart';
 import 'package:budgetmane/ui/widgets/transaction_row.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../../data/repositories/transaction_repository_test.dart'
+    show failTransactionDeletes, failTransactionWrites;
 import '../../support/fixed_clock.dart';
 import '../../support/test_database.dart';
 import '../shell/shell_harness.dart' show english;
@@ -206,5 +216,375 @@ void main() {
     await pumpHome(tester);
     expect(tester.takeException(), isNull);
     expect(find.text('−₹123,456,789.99'), findsOneWidget);
+  });
+
+  group('edit and delete', () {
+    setUpAll(() => WidgetController.hitTestWarningShouldBeFatal = true);
+    tearDownAll(() => WidgetController.hitTestWarningShouldBeFatal = false);
+
+    /// The id of the only row with [merchant].
+    Future<String> idOf(WidgetTester tester, String merchant) async {
+      final rows = await tester.runAsync(
+        () => db.select(db.transactions).get(),
+      );
+      return rows!.singleWhere((r) => r.merchant == merchant).id;
+    }
+
+    Future<List<TransactionRow>> rows(WidgetTester tester) async =>
+        (await tester.runAsync(() => db.select(db.transactions).get()))!;
+
+    Future<void> swipe(WidgetTester tester, String id, double dx) async {
+      await tester.drag(find.byKey(RecentSlot.rowKey(id)), Offset(dx, 0));
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> swipeDelete(WidgetTester tester, String id) async {
+      await swipe(tester, id, -200);
+      await tester.tap(find.byKey(RecentSlot.deleteKey(id)));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('tapping a row opens the edit sheet', (tester) async {
+      await add(tester);
+      await pumpHome(tester);
+      await tester.tap(find.byType(TransactionTile));
+      await tester.pumpAndSettle();
+      expect(find.byType(TransactionSheet), findsOneWidget);
+      expect(find.text(l10n.ledgerEditTitle), findsOneWidget);
+    });
+
+    testWidgets('a swipe released past half reveals Delete and deletes '
+        'nothing', (tester) async {
+      await add(tester);
+      await pumpHome(tester);
+      final id = await idOf(tester, 'Swiggy');
+      await swipe(tester, id, -200);
+      expect(find.byKey(RecentSlot.deleteKey(id)), findsOneWidget);
+      expect(find.text(l10n.ledgerDelete), findsOneWidget);
+      expect(
+        tester.getSize(find.byKey(RecentSlot.deleteKey(id))).height,
+        greaterThanOrEqualTo(48),
+      );
+      expect(await rows(tester), hasLength(1));
+    });
+
+    testWidgets('a short swipe snaps back closed', (tester) async {
+      await add(tester);
+      await pumpHome(tester);
+      final id = await idOf(tester, 'Swiggy');
+      await swipe(tester, id, -20);
+      expect(find.byKey(RecentSlot.deleteKey(id)), findsNothing);
+    });
+
+    testWidgets('tapping an open row closes it without opening the sheet', (
+      tester,
+    ) async {
+      await add(tester);
+      await pumpHome(tester);
+      final id = await idOf(tester, 'Swiggy');
+      await swipe(tester, id, -200);
+      await tester.tapAt(
+        tester.getTopLeft(find.byKey(RecentSlot.swipeKey(id))) +
+            const Offset(30, 20),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byKey(RecentSlot.deleteKey(id)), findsNothing);
+      expect(find.byType(TransactionSheet), findsNothing);
+    });
+
+    testWidgets('Delete removes the row and shows "Deleted." with Undo for '
+        '8s', (tester) async {
+      await add(tester);
+      await pumpHome(tester);
+      final id = await idOf(tester, 'Swiggy');
+      await swipeDelete(tester, id);
+      expect(find.byKey(RecentSlot.rowKey(id)), findsNothing);
+      expect(await rows(tester), isEmpty);
+      expect(find.text('Deleted.'), findsOneWidget);
+      expect(find.text('Undo'), findsOneWidget);
+
+      await tester.pump(const Duration(seconds: 7));
+      expect(find.text('Deleted.'), findsOneWidget);
+      await tester.pump(const Duration(seconds: 2));
+      await tester.pumpAndSettle();
+      expect(find.text('Deleted.'), findsNothing);
+    });
+
+    testWidgets('Undo restores the identical row', (tester) async {
+      await add(tester);
+      await pumpHome(tester);
+      final before = (await rows(tester)).single;
+      await swipeDelete(tester, before.id);
+      await tester.tap(find.text('Undo'));
+      await tester.pumpAndSettle();
+      expect((await rows(tester)).single, before);
+      expect(find.byKey(RecentSlot.rowKey(before.id)), findsOneWidget);
+    });
+
+    testWidgets('with TalkBack on, the snackbar stays past 10s', (
+      tester,
+    ) async {
+      tester.platformDispatcher.accessibilityFeaturesTestValue =
+          const FakeAccessibilityFeatures(accessibleNavigation: true);
+      addTearDown(
+        tester.platformDispatcher.clearAccessibilityFeaturesTestValue,
+      );
+      await add(tester);
+      await pumpHome(tester);
+      await swipeDelete(tester, await idOf(tester, 'Swiggy'));
+      await tester.pump(const Duration(seconds: 10));
+      await tester.pumpAndSettle();
+      expect(find.text('Deleted.'), findsOneWidget);
+    });
+
+    testWidgets('two deletes queue two snackbars, each restoring its own '
+        'row', (tester) async {
+      await add(tester, merchant: 'A');
+      await add(tester, merchant: 'B');
+      await pumpHome(tester);
+      final a = await idOf(tester, 'A');
+      final b = await idOf(tester, 'B');
+      await swipeDelete(tester, a);
+      await swipeDelete(tester, b);
+      expect(await rows(tester), isEmpty);
+
+      await tester.tap(find.text('Undo'));
+      await tester.pumpAndSettle();
+      expect([for (final r in await rows(tester)) r.id], [a]);
+
+      expect(find.text('Deleted.'), findsOneWidget);
+      await tester.tap(find.text('Undo'));
+      await tester.pumpAndSettle();
+      expect([
+        for (final r in await rows(tester)) r.id,
+      ], unorderedEquals([a, b]));
+    });
+
+    testWidgets('a failed swipe delete keeps the row and says so', (
+      tester,
+    ) async {
+      await add(tester);
+      await pumpHome(tester);
+      final id = await idOf(tester, 'Swiggy');
+      await tester.runAsync(() => failTransactionDeletes(db));
+      await swipeDelete(tester, id);
+      expect(find.text(l10n.ledgerDeleteFailed), findsOneWidget);
+      expect(find.byKey(RecentSlot.rowKey(id)), findsOneWidget);
+      expect(await rows(tester), hasLength(1));
+    });
+
+    testWidgets('a failed Undo leaves the row gone and says so', (
+      tester,
+    ) async {
+      await add(tester);
+      await pumpHome(tester);
+      await swipeDelete(tester, await idOf(tester, 'Swiggy'));
+      await tester.runAsync(() => failTransactionWrites(db));
+      await tester.tap(find.text('Undo'));
+      await tester.pumpAndSettle();
+      expect(find.text(l10n.ledgerUndoFailed), findsOneWidget);
+      expect(await rows(tester), isEmpty);
+    });
+
+    testWidgets('an imported row has no swipe, no Delete action and no '
+        'Delete in the sheet', (tester) async {
+      final handle = tester.ensureSemantics();
+      await tester.runAsync(
+        () => container
+            .read(transactionRepositoryProvider)
+            .restore(
+              Transaction(
+                id: 'sms-1',
+                direction: TransactionDirection.debit,
+                amount: Money(45000, 'INR'),
+                merchant: 'Swiggy',
+                categoryId: ids['food']!,
+                occurredAt: now,
+                createdAt: now,
+                origin: TransactionOrigin.sms,
+                status: TransactionStatus.auto,
+                sourceHash: 'hash',
+              ),
+            ),
+      );
+      await pumpHome(tester);
+      expect(find.byType(TransactionTile), findsOneWidget);
+      expect(find.byType(SwipeReveal), findsNothing);
+      final node = tester.getSemantics(find.byKey(RecentSlot.rowKey('sms-1')));
+      expect(node.getSemanticsData().customSemanticsActionIds, isEmpty);
+
+      await tester.tap(find.byType(TransactionTile));
+      await tester.pumpAndSettle();
+      expect(find.byType(TransactionSheet), findsOneWidget);
+      expect(find.byKey(TransactionSheet.deleteKey), findsNothing);
+      handle.dispose();
+    });
+
+    testWidgets('a second Delete while the first is pending is ignored', (
+      tester,
+    ) async {
+      final handle = tester.ensureSemantics();
+      await add(tester);
+      await pumpHome(tester);
+      final id = await idOf(tester, 'Swiggy');
+      await swipe(tester, id, -200);
+      final node = tester.getSemantics(find.byKey(RecentSlot.rowKey(id)));
+      final delete = CustomSemanticsAction.getIdentifier(
+        CustomSemanticsAction(label: l10n.ledgerDelete),
+      );
+      // Both fire before the first delete completes.
+      node.owner!.performAction(node.id, SemanticsAction.customAction, delete);
+      node.owner!.performAction(node.id, SemanticsAction.customAction, delete);
+      await tester.pumpAndSettle();
+      expect(await rows(tester), isEmpty);
+      expect(find.text('Deleted.'), findsOneWidget);
+      expect(find.text(l10n.ledgerDeleteFailed), findsNothing);
+      // No second snackbar is queued behind the first.
+      await tester.tap(find.text('Undo'));
+      await tester.pumpAndSettle();
+      expect(find.text('Deleted.'), findsNothing);
+      expect(find.text(l10n.ledgerDeleteFailed), findsNothing);
+      handle.dispose();
+    });
+
+    testWidgets('the row offers a "Delete" custom semantics action', (
+      tester,
+    ) async {
+      final handle = tester.ensureSemantics();
+      await add(tester);
+      await pumpHome(tester);
+      final id = await idOf(tester, 'Swiggy');
+      final node = tester.getSemantics(find.byKey(RecentSlot.rowKey(id)));
+      final delete = CustomSemanticsAction.getIdentifier(
+        CustomSemanticsAction(label: l10n.ledgerDelete),
+      );
+      expect(node.getSemanticsData().customSemanticsActionIds, [delete]);
+      node.owner!.performAction(node.id, SemanticsAction.customAction, delete);
+      await tester.pumpAndSettle();
+      expect(await rows(tester), isEmpty);
+      expect(find.text('Deleted.'), findsOneWidget);
+      handle.dispose();
+    });
+  });
+
+  group('swipe hint', () {
+    Future<bool> storedHintSeen(WidgetTester tester) async {
+      final fresh = ProviderContainer(
+        overrides: [databaseProvider.overrideWithValue(db)],
+      );
+      addTearDown(fresh.dispose);
+      await tester.runAsync(() => fresh.read(settingsProvider.notifier).load());
+      return fresh.read(settingsProvider).swipeHintSeen;
+    }
+
+    testWidgets('an empty ledger shows no hint and leaves it unseen', (
+      tester,
+    ) async {
+      await pumpHome(tester);
+      expect(find.byKey(RecentSlot.hintKey), findsNothing);
+      expect(await storedHintSeen(tester), isFalse);
+    });
+
+    testWidgets('shows once, slides the first row, and stays seen after a '
+        'reload', (tester) async {
+      await add(tester);
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: BudgetManeApp(registrations: buildRegistrations()),
+        ),
+      );
+      await tester.pump();
+      final row = find.byType(TransactionTile);
+      final restX = tester.getTopLeft(row).dx;
+      await tester.pump(); // The hint's animation starts on this frame.
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(tester.getTopLeft(row).dx, lessThan(restX));
+      await tester.pumpAndSettle();
+      expect(tester.getTopLeft(row).dx, restX);
+
+      expect(find.text('Swipe a row left to delete it.'), findsOneWidget);
+      expect(container.read(settingsProvider).swipeHintSeen, isTrue);
+      expect(await storedHintSeen(tester), isTrue);
+      // Still shown for this mount.
+      await tester.pump();
+      expect(find.byKey(RecentSlot.hintKey), findsOneWidget);
+
+      // A new app over the same database, with settings reloaded.
+      await tester.pumpWidget(const SizedBox());
+      final reloaded = ProviderContainer(
+        overrides: [
+          databaseProvider.overrideWithValue(db),
+          clockProvider.overrideWithValue(
+            FixedClock(now, offsetAt: fixedZone(ist)),
+          ),
+        ],
+      );
+      addTearDown(reloaded.dispose);
+      await tester.runAsync(
+        () => reloaded.read(settingsProvider.notifier).load(),
+      );
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: reloaded,
+          child: BudgetManeApp(registrations: buildRegistrations()),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byType(TransactionTile), findsOneWidget);
+      expect(find.byKey(RecentSlot.hintKey), findsNothing);
+    });
+
+    testWidgets('with animations disabled the hint shows but the row never '
+        'slides', (tester) async {
+      await add(tester);
+      await tester.pumpWidget(
+        MediaQuery(
+          data: const MediaQueryData(disableAnimations: true),
+          child: UncontrolledProviderScope(
+            container: container,
+            child: BudgetManeApp(registrations: buildRegistrations()),
+          ),
+        ),
+      );
+      await tester.pump();
+      final row = find.byType(TransactionTile);
+      final restX = tester.getTopLeft(row).dx;
+      for (var i = 0; i < 6; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+        expect(tester.getTopLeft(row).dx, restX);
+      }
+      await tester.pumpAndSettle();
+      expect(tester.getTopLeft(row).dx, restX);
+      expect(find.byKey(RecentSlot.hintKey), findsOneWidget);
+    });
+
+    testWidgets('Home with an open swipe passes at a text scale of 2.0', (
+      tester,
+    ) async {
+      final handle = tester.ensureSemantics();
+      tester.view.devicePixelRatio = 3;
+      tester.view.physicalSize = const Size(360 * 3, 740 * 3);
+      addTearDown(tester.view.reset);
+      tester.platformDispatcher.textScaleFactorTestValue = 2.0;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await add(tester, amount: '123456.78');
+      await add(tester, merchant: 'A very long merchant name indeed');
+      await pumpHome(tester);
+      final rows = await tester.runAsync(
+        () => db.select(db.transactions).get(),
+      );
+      final id = rows!.first.id;
+      await tester.drag(
+        find.byKey(RecentSlot.rowKey(id)),
+        const Offset(-300, 0),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byKey(RecentSlot.deleteKey(id)), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+      await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+      handle.dispose();
+    });
   });
 }

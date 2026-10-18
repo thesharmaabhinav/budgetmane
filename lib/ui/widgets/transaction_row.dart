@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
 import 'package:intl/intl.dart';
 
 import '../../domain/ledger/model/category.dart';
@@ -39,13 +40,17 @@ String formatMoney(Money money, String locale) {
 /// date in `meta`, and the signed amount right-aligned in `moneyRow`
 /// ("−₹450" in `debit`, "+₹2,000" in `credit`).
 ///
-/// TalkBack reads it as one sentence, "spent ₹450 at Swiggy".
+/// TalkBack reads it as one sentence, "spent ₹450 at Swiggy". With
+/// [onTap] the row is a button; with [onDelete] it also offers a "Delete"
+/// custom action.
 class TransactionTile extends StatelessWidget {
   const TransactionTile({
     super.key,
     required this.transaction,
     required this.localDate,
     required this.category,
+    this.onTap,
+    this.onDelete,
   });
 
   /// Diameter of the category dot.
@@ -63,6 +68,12 @@ class TransactionTile extends StatelessWidget {
   /// The row's category, archived or not; null when it is unknown, which
   /// draws the fallback color.
   final Category? category;
+
+  /// Opens the row, for editing.
+  final VoidCallback? onTap;
+
+  /// Deletes the row; offered to TalkBack as a custom action.
+  final VoidCallback? onDelete;
 
   @override
   Widget build(BuildContext context) {
@@ -105,72 +116,87 @@ class TransactionTile extends StatelessWidget {
       ],
     );
 
-    return Semantics(
-      container: true,
-      label: l10n.ledgerRowSemantics(t.direction.name, amount, t.merchant),
-      excludeSemantics: true,
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: AppSpacing.touchMin),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: AppSpacing.s2),
-          child: LayoutBuilder(
-            builder: (context, constraints) {
-              final measured = TextPainter(
-                text: TextSpan(text: signed, style: amountStyle),
-                textScaler: MediaQuery.textScalerOf(context),
-                textDirection: Directionality.of(context),
-                maxLines: 1,
-              )..layout();
-              // A long amount at a large text scale moves under the
-              // merchant instead of squeezing it.
-              final stacked =
-                  measured.width > constraints.maxWidth * stackThreshold;
-              measured.dispose();
-              final amountText = Text(
-                signed,
-                textAlign: TextAlign.end,
-                style: amountStyle,
-              );
-              return Row(
-                crossAxisAlignment: stacked
-                    ? CrossAxisAlignment.start
-                    : CrossAxisAlignment.center,
-                children: [
-                  Padding(
-                    padding: EdgeInsets.only(top: stacked ? AppSpacing.s1 : 0),
-                    child: SizedBox.square(
-                      dimension: dotSize,
-                      child: DecoratedBox(
-                        decoration: BoxDecoration(
-                          color: dot,
-                          shape: BoxShape.circle,
-                        ),
+    final onTap = this.onTap;
+    final onDelete = this.onDelete;
+    final row = ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: AppSpacing.touchMin),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: AppSpacing.s2),
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final measured = TextPainter(
+              text: TextSpan(text: signed, style: amountStyle),
+              textScaler: MediaQuery.textScalerOf(context),
+              textDirection: Directionality.of(context),
+              maxLines: 1,
+            )..layout();
+            // A long amount at a large text scale moves under the
+            // merchant instead of squeezing it.
+            final stacked =
+                measured.width > constraints.maxWidth * stackThreshold;
+            measured.dispose();
+            final amountText = Text(
+              signed,
+              textAlign: TextAlign.end,
+              style: amountStyle,
+            );
+            return Row(
+              crossAxisAlignment: stacked
+                  ? CrossAxisAlignment.start
+                  : CrossAxisAlignment.center,
+              children: [
+                Padding(
+                  padding: EdgeInsets.only(top: stacked ? AppSpacing.s1 : 0),
+                  child: SizedBox.square(
+                    dimension: dotSize,
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: dot,
+                        shape: BoxShape.circle,
                       ),
                     ),
                   ),
+                ),
+                const SizedBox(width: AppSpacing.s3),
+                Expanded(
+                  child: stacked
+                      ? Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            details,
+                            const SizedBox(height: AppSpacing.s1),
+                            amountText,
+                          ],
+                        )
+                      : details,
+                ),
+                if (!stacked) ...[
                   const SizedBox(width: AppSpacing.s3),
-                  Expanded(
-                    child: stacked
-                        ? Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              details,
-                              const SizedBox(height: AppSpacing.s1),
-                              amountText,
-                            ],
-                          )
-                        : details,
-                  ),
-                  if (!stacked) ...[
-                    const SizedBox(width: AppSpacing.s3),
-                    amountText,
-                  ],
+                  amountText,
                 ],
-              );
-            },
-          ),
+              ],
+            );
+          },
         ),
       ),
+    );
+
+    return Semantics(
+      container: true,
+      button: onTap != null,
+      label: l10n.ledgerRowSemantics(t.direction.name, amount, t.merchant),
+      excludeSemantics: true,
+      onTap: onTap,
+      customSemanticsActions: onDelete == null
+          ? null
+          : {CustomSemanticsAction(label: l10n.ledgerDelete): onDelete},
+      child: onTap == null
+          ? row
+          : InkWell(
+              onTap: onTap,
+              borderRadius: BorderRadius.circular(AppRadius.sm),
+              child: row,
+            ),
     );
   }
 }

@@ -17,7 +17,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../data/repositories/transaction_repository_test.dart'
-    show failTransactionWrites;
+    show failTransactionDeletes, failTransactionWrites;
 import '../../support/fixed_clock.dart';
 import '../../support/test_database.dart';
 import '../shell/shell_harness.dart' show english;
@@ -479,6 +479,278 @@ void main() {
       await checkGuidelines(tester);
       await scrollSheet(tester);
       await checkGuidelines(tester);
+      handle.dispose();
+    });
+  });
+
+  group('editing', () {
+    /// Adds an entry through the notifier and returns its stored row.
+    Future<TransactionRow> seed(
+      WidgetTester tester, {
+      String amount = '450',
+      String currency = 'INR',
+      String converted = '',
+      ConvertedEntryMode mode = ConvertedEntryMode.rate,
+      DateTime? date,
+      TransactionDirection direction = TransactionDirection.debit,
+    }) async {
+      await tester.runAsync(
+        () => container
+            .read(transactionsProvider.notifier)
+            .add(
+              direction: direction,
+              amountText: amount,
+              currency: currency,
+              merchant: 'Swiggy',
+              categoryId: food,
+              date: date ?? DateTime(2026, 10, 15),
+              convertedMode: mode,
+              convertedText: converted,
+            ),
+      );
+      return (await tester.runAsync(rows))!.single;
+    }
+
+    Future<void> openEdit(WidgetTester tester) async {
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: BudgetManeApp(registrations: buildRegistrations()),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byType(TransactionTile));
+      await tester.pumpAndSettle();
+      expect(find.byType(TransactionSheet), findsOneWidget);
+    }
+
+    String fieldText(WidgetTester tester, Key key) => tester
+        .widget<EditableText>(
+          find.descendant(
+            of: find.byKey(key),
+            matching: find.byType(EditableText),
+          ),
+        )
+        .controller
+        .text;
+
+    testWidgets('a tapped row opens "Edit transaction" prefilled, nothing '
+        'focused', (tester) async {
+      useTallView(tester);
+      final handle = tester.ensureSemantics();
+      await seed(tester);
+      await openEdit(tester);
+
+      expect(find.text('Edit transaction'), findsOneWidget);
+      expect(fieldText(tester, TransactionSheet.amountFieldKey), '450');
+      expect(fieldText(tester, TransactionSheet.merchantFieldKey), 'Swiggy');
+      expect(hasFocus(tester, TransactionSheet.amountFieldKey), isFalse);
+      expect(hasFocus(tester, TransactionSheet.merchantFieldKey), isFalse);
+      expect(
+        tester.getSemantics(find.byKey(TransactionSheet.debitKey)),
+        isSemantics(isSelected: true),
+      );
+      expect(
+        tester.getSemantics(find.byKey(TransactionSheet.categoryKey(food))),
+        isSemantics(isSelected: true),
+      );
+      expect(
+        find.bySemanticsLabel(
+          l10n.ledgerCurrencySemantics('INR', l10n.settingsCurrencyName('INR')),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.bySemanticsLabel(l10n.ledgerDateSemantics('Oct 15, 2026')),
+        findsOneWidget,
+      );
+      expect(find.byKey(TransactionSheet.deleteKey), findsOneWidget);
+      handle.dispose();
+    });
+
+    testWidgets('a foreign entry prefills the charged amount exactly', (
+      tester,
+    ) async {
+      useTallView(tester);
+      await seed(
+        tester,
+        amount: '10',
+        currency: 'USD',
+        converted: '831.5',
+        mode: ConvertedEntryMode.charged,
+      );
+      await openEdit(tester);
+      expect(fieldText(tester, TransactionSheet.amountFieldKey), '10');
+      expect(fieldText(tester, TransactionSheet.convertedFieldKey), '831.50');
+      expect(find.text(l10n.ledgerChargedHint('INR')), findsOneWidget);
+    });
+
+    testWidgets('Save stores the edit and keeps the immutable fields', (
+      tester,
+    ) async {
+      useTallView(tester);
+      final before = await seed(tester);
+      await openEdit(tester);
+      await tester.enterText(
+        find.byKey(TransactionSheet.amountFieldKey),
+        '500',
+      );
+      await tapInSheet(tester, find.byKey(TransactionSheet.saveKey));
+
+      expect(find.byType(TransactionSheet), findsNothing);
+      expect(find.text('−₹500'), findsOneWidget);
+      final after = (await tester.runAsync(rows))!.single;
+      expect(after.id, before.id);
+      expect(after.amountMinor, 50000);
+      expect(after.createdAt, before.createdAt);
+      expect(after.occurredAt, before.occurredAt);
+      expect(after.origin, before.origin);
+      expect(after.status, before.status);
+    });
+
+    testWidgets('a blank merchant keeps the sheet open and writes nothing', (
+      tester,
+    ) async {
+      useTallView(tester);
+      final before = await seed(tester);
+      await openEdit(tester);
+      await tester.enterText(
+        find.byKey(TransactionSheet.merchantFieldKey),
+        '  ',
+      );
+      await tapInSheet(tester, find.byKey(TransactionSheet.saveKey));
+      expect(find.text(l10n.ledgerMerchantEmpty), findsOneWidget);
+      expect(find.byType(TransactionSheet), findsOneWidget);
+      expect((await tester.runAsync(rows))!.single, before);
+    });
+
+    testWidgets('a row deleted elsewhere shows ledgerSaveFailed', (
+      tester,
+    ) async {
+      useTallView(tester);
+      final before = await seed(tester);
+      await openEdit(tester);
+      await tester.runAsync(
+        () => container.read(transactionsProvider.notifier).delete(before.id),
+      );
+      await tapInSheet(tester, find.byKey(TransactionSheet.saveKey));
+      expect(find.byType(TransactionSheet), findsOneWidget);
+      expect(find.byKey(TransactionSheet.saveFailedKey), findsOneWidget);
+    });
+
+    testWidgets('Delete closes the sheet, removes the row and Undo brings it '
+        'back', (tester) async {
+      useTallView(tester);
+      final before = await seed(tester);
+      await openEdit(tester);
+      await tapInSheet(tester, find.byKey(TransactionSheet.deleteKey));
+
+      expect(find.byType(TransactionSheet), findsNothing);
+      expect(find.byType(TransactionTile), findsNothing);
+      expect(await tester.runAsync(rows), isEmpty);
+      expect(find.text(l10n.ledgerDeleted), findsOneWidget);
+
+      await tester.tap(find.text(l10n.ledgerUndo));
+      await tester.pumpAndSettle();
+      expect((await tester.runAsync(rows))!.single, before);
+      expect(find.byType(TransactionTile), findsOneWidget);
+    });
+
+    testWidgets('a failed delete stays in the sheet with ledgerDeleteFailed', (
+      tester,
+    ) async {
+      useTallView(tester);
+      await seed(tester);
+      await openEdit(tester);
+      await tester.runAsync(() => failTransactionDeletes(db));
+      await tapInSheet(tester, find.byKey(TransactionSheet.deleteKey));
+      expect(find.byType(TransactionSheet), findsOneWidget);
+      expect(find.byKey(TransactionSheet.deleteFailedKey), findsOneWidget);
+      expect(find.text(l10n.ledgerDeleteFailed), findsOneWidget);
+      expect(await tester.runAsync(rows), hasLength(1));
+    });
+
+    testWidgets('a credit opens on Credit and saves untouched as a credit', (
+      tester,
+    ) async {
+      useTallView(tester);
+      final handle = tester.ensureSemantics();
+      final before = await seed(tester, direction: TransactionDirection.credit);
+      await openEdit(tester);
+      expect(
+        tester.getSemantics(find.byKey(TransactionSheet.creditKey)),
+        isSemantics(isSelected: true),
+      );
+      await tapInSheet(tester, find.byKey(TransactionSheet.saveKey));
+      expect(find.byType(TransactionSheet), findsNothing);
+      final after = (await tester.runAsync(rows))!.single;
+      expect(after.direction, 'credit');
+      expect(after, before);
+      handle.dispose();
+    });
+
+    testWidgets('an archived category stays a chip after picking another', (
+      tester,
+    ) async {
+      useTallView(tester);
+      final handle = tester.ensureSemantics();
+      await seed(tester);
+      final groceries = (await tester.runAsync(
+        () => db.select(db.categories).get(),
+      ))!.singleWhere((c) => c.slug == 'groceries').id;
+      await tester.runAsync(
+        () => container.read(categoryRepositoryProvider).archive(food, now),
+      );
+      await openEdit(tester);
+      final archived = find.byKey(TransactionSheet.categoryKey(food));
+      expect(archived, findsOneWidget);
+      expect(tester.getSemantics(archived), isSemantics(isSelected: true));
+
+      await tapInSheet(
+        tester,
+        find.byKey(TransactionSheet.categoryKey(groceries)),
+      );
+      expect(archived, findsOneWidget);
+      expect(tester.getSemantics(archived), isSemantics(isSelected: false));
+      handle.dispose();
+    });
+
+    testWidgets('at a text scale of 2.0 the edit sheet passes', (tester) async {
+      TestWidgetsFlutterBinding
+              .instance
+              .platformDispatcher
+              .textScaleFactorTestValue =
+          2.0;
+      addTearDown(
+        TestWidgetsFlutterBinding
+            .instance
+            .platformDispatcher
+            .clearTextScaleFactorTestValue,
+      );
+      tester.view.devicePixelRatio = 3;
+      tester.view.physicalSize = const Size(360 * 3, 740 * 3);
+      addTearDown(tester.view.reset);
+      final handle = tester.ensureSemantics();
+      await seed(
+        tester,
+        amount: '10',
+        currency: 'USD',
+        converted: '831.5',
+        mode: ConvertedEntryMode.charged,
+      );
+      await openEdit(tester);
+      for (var i = 0; i < 2; i++) {
+        expect(tester.takeException(), isNull);
+        await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+        await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+        await tester.drag(
+          find.byType(TransactionSheet),
+          const Offset(0, -3000),
+          warnIfMissed: false,
+        );
+        await tester.pumpAndSettle();
+      }
+      expect(find.byKey(TransactionSheet.deleteKey), findsOneWidget);
       handle.dispose();
     });
   });

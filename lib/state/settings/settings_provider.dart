@@ -51,6 +51,10 @@ class SettingsNotifier extends Notifier<AppSettings> {
   Future<void> setTheme(ThemeChoice theme) =>
       _commit((s) => s.copyWith(theme: theme));
 
+  /// Records that the one-time swipe-to-delete hint was shown.
+  Future<void> markSwipeHintSeen() =>
+      _commit((s) => s.copyWith(swipeHintSeen: true));
+
   /// Loads first if needed (a failed load writes nothing and rethrows), then
   /// applies [change] to the current state, saves, and only then assigns it.
   Future<void> _commit(AppSettings Function(AppSettings) change) async {

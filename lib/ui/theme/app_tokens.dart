@@ -50,6 +50,13 @@ abstract final class AppMotion {
   /// Accelerate: the mirror of [Curves.decelerate], t squared.
   static const Curve sheetExitCurve = FlippedCurve(Curves.decelerate);
 
+  /// A swiped row snapping open or closed.
+  static const Duration reveal = Duration(milliseconds: 200);
+  static const Curve revealCurve = Curves.easeOut;
+
+  /// The one-time swipe hint: the row slides partly open and back.
+  static const Duration swipeHint = Duration(milliseconds: 600);
+
   static const Duration hpFill = Duration(milliseconds: 600);
   static const Curve hpFillCurve = Curves.easeOut;
 

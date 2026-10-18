@@ -61,9 +61,9 @@ enum ConvertedEntryMode {
   charged,
 }
 
-/// Thrown by [TransactionsNotifier.add] when the entry is refused; each
-/// field holds the `DomainError` for that field, or null when it is fine.
-/// Nothing is written.
+/// Thrown by [TransactionsNotifier.add] and [TransactionsNotifier.edit]
+/// when the entry is refused; each field holds the `DomainError` for that
+/// field, or null when it is fine. Nothing is written.
 final class TransactionInputError implements Exception {
   const TransactionInputError({
     this.amount,
@@ -135,8 +135,104 @@ class TransactionsNotifier extends Notifier<void> {
     ConvertedEntryMode convertedMode = ConvertedEntryMode.rate,
     String convertedText = '',
   }) async {
-    final defaultCurrency = ref.read(settingsProvider).defaultCurrency;
     final clock = ref.read(clockProvider);
+    final input = _validate(
+      amountText: amountText,
+      currency: currency,
+      merchant: merchant,
+      categoryId: categoryId,
+      convertedMode: convertedMode,
+      convertedText: convertedText,
+    );
+    return _mapModelErrors(
+      () => ref
+          .read(transactionRepositoryProvider)
+          .addManual(
+            direction: direction,
+            amount: input.amount,
+            converted: input.converted,
+            merchant: merchant,
+            categoryId: input.categoryId,
+            occurredAt: occurredAtFor(date.year, date.month, date.day, clock),
+            createdAtUtcMs: clock.nowUtcMs(),
+          ),
+    );
+  }
+
+  /// Edits [original] with the same inputs and validation as [add] and
+  /// returns the stored result. Its id, `createdAt`, `origin`, `status` and
+  /// import fields never change.
+  ///
+  /// When [date] is the local day [original] already falls on, its
+  /// `occurredAt` is kept; another day is dated like [add].
+  ///
+  /// Throws a [TransactionInputError] listing every refused field, and a
+  /// `DataError` when the write fails or [original] is gone. Either way
+  /// nothing is written.
+  Future<Transaction> edit(
+    Transaction original, {
+    required TransactionDirection direction,
+    required String amountText,
+    required String currency,
+    required String merchant,
+    required String? categoryId,
+    required DateTime date,
+    ConvertedEntryMode convertedMode = ConvertedEntryMode.rate,
+    String convertedText = '',
+  }) async {
+    final clock = ref.read(clockProvider);
+    final input = _validate(
+      amountText: amountText,
+      currency: currency,
+      merchant: merchant,
+      categoryId: categoryId,
+      convertedMode: convertedMode,
+      convertedText: convertedText,
+    );
+    final stored = localWallClock(original.occurredAt, clock);
+    final sameDay =
+        stored.year == date.year &&
+        stored.month == date.month &&
+        stored.day == date.day;
+    return _mapModelErrors(
+      () => ref
+          .read(transactionRepositoryProvider)
+          .updateManual(
+            original.id,
+            direction: direction,
+            amount: input.amount,
+            converted: input.converted,
+            merchant: merchant,
+            categoryId: input.categoryId,
+            occurredAt: sameDay
+                ? original.occurredAt
+                : occurredAtFor(date.year, date.month, date.day, clock),
+          ),
+    );
+  }
+
+  /// Deletes the transaction [id] and returns it as it was, for [restore].
+  /// Throws a `DataError` when it fails.
+  Future<Transaction> delete(String id) =>
+      ref.read(transactionRepositoryProvider).delete(id);
+
+  /// Puts back a [Transaction] returned by [delete], unchanged. Throws a
+  /// `DataError` when it fails.
+  Future<void> restore(Transaction transaction) =>
+      ref.read(transactionRepositoryProvider).restore(transaction);
+
+  /// The parse and validation [add] and [edit] share. Returns the parsed
+  /// amounts and the category, or throws a [TransactionInputError] listing
+  /// every refused field.
+  ({Money amount, Money? converted, String categoryId}) _validate({
+    required String amountText,
+    required String currency,
+    required String merchant,
+    required String? categoryId,
+    required ConvertedEntryMode convertedMode,
+    required String convertedText,
+  }) {
+    final defaultCurrency = ref.read(settingsProvider).defaultCurrency;
 
     Money? amount;
     DomainError? amountError;
@@ -185,19 +281,15 @@ class TransactionsNotifier extends Notifier<void> {
       categoryMissing: categoryId == null,
     );
     if (!input.isEmpty) throw input;
+    return (amount: amount!, converted: converted, categoryId: categoryId!);
+  }
 
+  /// Runs [write], turning a model refusal into a [TransactionInputError].
+  Future<Transaction> _mapModelErrors(
+    Future<Transaction> Function() write,
+  ) async {
     try {
-      return await ref
-          .read(transactionRepositoryProvider)
-          .addManual(
-            direction: direction,
-            amount: amount!,
-            converted: converted,
-            merchant: merchant,
-            categoryId: categoryId!,
-            occurredAt: occurredAtFor(date.year, date.month, date.day, clock),
-            createdAtUtcMs: clock.nowUtcMs(),
-          );
+      return await write();
     } on InvalidAmountError catch (e) {
       throw TransactionInputError(amount: e);
     } on TooManyDecimalsError catch (e) {

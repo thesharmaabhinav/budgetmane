@@ -20,6 +20,18 @@ Future<void> failTransactionWrites(AppDatabase db) => db.customStatement(
   "BEGIN SELECT RAISE(ABORT, 'write refused'); END;",
 );
 
+/// Makes every delete from `transactions` fail.
+Future<void> failTransactionDeletes(AppDatabase db) => db.customStatement(
+  'CREATE TEMP TRIGGER fail_transactions_delete BEFORE DELETE ON transactions '
+  "BEGIN SELECT RAISE(ABORT, 'delete refused'); END;",
+);
+
+/// Makes every update of `transactions` fail.
+Future<void> failTransactionUpdates(AppDatabase db) => db.customStatement(
+  'CREATE TEMP TRIGGER fail_transactions_update BEFORE UPDATE ON transactions '
+  "BEGIN SELECT RAISE(ABORT, 'update refused'); END;",
+);
+
 final _v4 = RegExp(
   r'^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$',
 );
@@ -155,6 +167,176 @@ void main() {
       await pumpEventQueue();
       await sub.cancel();
       expect(seen, [0, 1]);
+    });
+  });
+
+  group('updateManual', () {
+    test(
+      'writes only the editable fields and returns the stored row',
+      () async {
+        final t = await add();
+        final groceries = (await db.select(db.categories).get())
+            .singleWhere((c) => c.slug == 'groceries')
+            .id;
+        final updated = await repository.updateManual(
+          t.id,
+          direction: TransactionDirection.credit,
+          amount: Money(1000, 'USD'),
+          converted: Money(83000, 'INR'),
+          merchant: '  Acme ',
+          categoryId: groceries,
+          occurredAt: 1500,
+        );
+        expect(updated.id, t.id);
+        expect(updated.createdAt, t.createdAt);
+        expect(updated.origin, TransactionOrigin.manual);
+        expect(updated.status, TransactionStatus.manual);
+        expect(updated.merchant, 'Acme');
+        expect(await repository.watchRecent(5).first, [updated]);
+
+        final row = await db.select(db.transactions).getSingle();
+        expect(row.direction, 'credit');
+        expect(row.amountMinor, 1000);
+        expect(row.currency, 'USD');
+        expect(row.convertedAmountMinor, 83000);
+        expect(row.convertedCurrency, 'INR');
+        expect(row.categoryId, groceries);
+        expect(row.occurredAt, 1500);
+        expect(row.createdAt, 2000);
+      },
+    );
+
+    test('clears a converted amount', () async {
+      final t = await add(
+        amount: Money(1000, 'USD'),
+        converted: Money(83000, 'INR'),
+      );
+      await repository.updateManual(
+        t.id,
+        direction: t.direction,
+        amount: Money(45000, 'INR'),
+        merchant: t.merchant,
+        categoryId: t.categoryId,
+        occurredAt: t.occurredAt,
+      );
+      final row = await db.select(db.transactions).getSingle();
+      expect(row.convertedAmountMinor, isNull);
+      expect(row.convertedCurrency, isNull);
+    });
+
+    test('keeps the import fields of an imported row', () async {
+      final imported = Transaction(
+        id: 'sms-1',
+        direction: TransactionDirection.debit,
+        amount: Money(45000, 'INR'),
+        merchant: 'Swiggy',
+        categoryId: food,
+        occurredAt: 1000,
+        createdAt: 2000,
+        origin: TransactionOrigin.sms,
+        status: TransactionStatus.auto,
+        sourceHash: 'hash',
+        rawBody: 'body',
+        sender: 'AX-HDFC',
+        senderKey: 'hdfc',
+      );
+      await repository.restore(imported);
+      final updated = await repository.updateManual(
+        'sms-1',
+        direction: TransactionDirection.debit,
+        amount: Money(50000, 'INR'),
+        merchant: 'Swiggy',
+        categoryId: food,
+        occurredAt: 1000,
+      );
+      expect(updated.origin, TransactionOrigin.sms);
+      expect(updated.status, TransactionStatus.auto);
+      expect(updated.sourceHash, 'hash');
+      expect(updated.rawBody, 'body');
+      expect(updated.sender, 'AX-HDFC');
+      expect(updated.senderKey, 'hdfc');
+      expect(await repository.watchRecent(5).first, [updated]);
+    });
+
+    test('an invalid edit is refused and nothing is written', () async {
+      final t = await add();
+      await expectLater(
+        repository.updateManual(
+          t.id,
+          direction: t.direction,
+          amount: t.amount,
+          merchant: '  ',
+          categoryId: t.categoryId,
+          occurredAt: t.occurredAt,
+        ),
+        throwsA(isA<EmptyMerchantError>()),
+      );
+      expect(await repository.watchRecent(5).first, [t]);
+    });
+
+    test('a missing row throws DataError', () async {
+      await expectLater(
+        repository.updateManual(
+          'gone',
+          direction: TransactionDirection.debit,
+          amount: Money(100, 'INR'),
+          merchant: 'x',
+          categoryId: food,
+          occurredAt: 1,
+        ),
+        throwsA(isA<DataError>()),
+      );
+      expect(await db.select(db.transactions).get(), isEmpty);
+    });
+
+    test('a drift failure throws DataError and changes nothing', () async {
+      final t = await add();
+      await failTransactionUpdates(db);
+      await expectLater(
+        repository.updateManual(
+          t.id,
+          direction: t.direction,
+          amount: Money(50000, 'INR'),
+          merchant: t.merchant,
+          categoryId: t.categoryId,
+          occurredAt: t.occurredAt,
+        ),
+        throwsA(isA<DataError>()),
+      );
+      expect(await repository.watchRecent(5).first, [t]);
+    });
+  });
+
+  group('delete and restore', () {
+    test('delete returns the full row and restore puts it back', () async {
+      final t = await add(
+        amount: Money(1000, 'USD'),
+        converted: Money(83150, 'INR'),
+      );
+      final other = await add(merchant: 'Other', createdAt: 3000);
+      final deleted = await repository.delete(t.id);
+      expect(deleted, t);
+      expect(await repository.watchRecent(5).first, [other]);
+
+      await repository.restore(deleted);
+      expect(await repository.watchRecent(5).first, [other, t]);
+    });
+
+    test('deleting a missing row throws DataError', () async {
+      await expectLater(repository.delete('gone'), throwsA(isA<DataError>()));
+    });
+
+    test('a drift failure on delete throws DataError; the row stays', () async {
+      final t = await add();
+      await failTransactionDeletes(db);
+      await expectLater(repository.delete(t.id), throwsA(isA<DataError>()));
+      expect(await repository.watchRecent(5).first, [t]);
+    });
+
+    test('restoring a row that is still stored throws DataError', () async {
+      final t = await add();
+      await expectLater(repository.restore(t), throwsA(isA<DataError>()));
+      expect(await repository.watchRecent(5).first, [t]);
     });
   });
 }
