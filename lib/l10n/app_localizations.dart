@@ -543,6 +543,60 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Swipe a row left to delete it.'**
   String get ledgerSwipeHint;
+
+  /// Link beside the Recent header on Home that opens All transactions.
+  ///
+  /// In en, this message translates to:
+  /// **'See all'**
+  String get ledgerSeeAll;
+
+  /// Title of the screen listing the whole ledger.
+  ///
+  /// In en, this message translates to:
+  /// **'All transactions'**
+  String get ledgerAllTitle;
+
+  /// Label of the merchant search field on All transactions.
+  ///
+  /// In en, this message translates to:
+  /// **'Search merchants'**
+  String get ledgerSearchHint;
+
+  /// Status filter chip on All transactions: every transaction.
+  ///
+  /// In en, this message translates to:
+  /// **'All'**
+  String get ledgerFilterAll;
+
+  /// Status filter chip on All transactions: transactions that count toward totals.
+  ///
+  /// In en, this message translates to:
+  /// **'Counted'**
+  String get ledgerFilterCounted;
+
+  /// Status filter chip on All transactions: transactions waiting for review.
+  ///
+  /// In en, this message translates to:
+  /// **'Review'**
+  String get ledgerFilterReview;
+
+  /// Status filter chip on All transactions: transactions the user ignored.
+  ///
+  /// In en, this message translates to:
+  /// **'Ignored'**
+  String get ledgerFilterIgnored;
+
+  /// Shown on All transactions when no transaction passes the filter and search.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing matches.'**
+  String get ledgerAllEmpty;
+
+  /// Shown on All transactions when the ledger can't be read.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn’t load your transactions.'**
+  String get ledgerAllLoadFailed;
 }
 
 class _AppLocalizationsDelegate

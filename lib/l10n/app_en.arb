@@ -411,5 +411,41 @@
   "ledgerSwipeHint": "Swipe a row left to delete it.",
   "@ledgerSwipeHint": {
     "description": "One-time hint under the Recent header teaching swipe to delete."
+  },
+  "ledgerSeeAll": "See all",
+  "@ledgerSeeAll": {
+    "description": "Link beside the Recent header on Home that opens All transactions."
+  },
+  "ledgerAllTitle": "All transactions",
+  "@ledgerAllTitle": {
+    "description": "Title of the screen listing the whole ledger."
+  },
+  "ledgerSearchHint": "Search merchants",
+  "@ledgerSearchHint": {
+    "description": "Label of the merchant search field on All transactions."
+  },
+  "ledgerFilterAll": "All",
+  "@ledgerFilterAll": {
+    "description": "Status filter chip on All transactions: every transaction."
+  },
+  "ledgerFilterCounted": "Counted",
+  "@ledgerFilterCounted": {
+    "description": "Status filter chip on All transactions: transactions that count toward totals."
+  },
+  "ledgerFilterReview": "Review",
+  "@ledgerFilterReview": {
+    "description": "Status filter chip on All transactions: transactions waiting for review."
+  },
+  "ledgerFilterIgnored": "Ignored",
+  "@ledgerFilterIgnored": {
+    "description": "Status filter chip on All transactions: transactions the user ignored."
+  },
+  "ledgerAllEmpty": "Nothing matches.",
+  "@ledgerAllEmpty": {
+    "description": "Shown on All transactions when no transaction passes the filter and search."
+  },
+  "ledgerAllLoadFailed": "Couldn’t load your transactions.",
+  "@ledgerAllLoadFailed": {
+    "description": "Shown on All transactions when the ledger can't be read."
   }
 }

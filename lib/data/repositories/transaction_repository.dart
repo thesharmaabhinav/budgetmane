@@ -21,18 +21,28 @@ class TransactionRepository {
   final AppDatabase _db;
   final Uuid _uuid;
 
-  /// The latest [limit] transactions: newest `occurredAt` first, then newest
-  /// `createdAt`.
+  /// The ledger order: newest `occurredAt` first, then newest `createdAt`,
+  /// then id.
+  static final List<OrderClauseGenerator<$TransactionsTable>> _newestFirst = [
+    (t) => OrderingTerm.desc(t.occurredAt),
+    (t) => OrderingTerm.desc(t.createdAt),
+    (t) => OrderingTerm.desc(t.id),
+  ];
+
+  /// The latest [limit] transactions, newest first (see [watchAll]).
   Stream<List<Transaction>> watchRecent(int limit) =>
       (_db.select(_db.transactions)
-            ..orderBy([
-              (t) => OrderingTerm.desc(t.occurredAt),
-              (t) => OrderingTerm.desc(t.createdAt),
-              (t) => OrderingTerm.desc(t.id),
-            ])
+            ..orderBy(_newestFirst)
             ..limit(limit))
           .watch()
           .map((rows) => [for (final r in rows) _toModel(r)]);
+
+  /// Every transaction: newest `occurredAt` first, then newest `createdAt`,
+  /// then id.
+  Stream<List<Transaction>> watchAll() =>
+      (_db.select(_db.transactions)..orderBy(_newestFirst)).watch().map(
+        (rows) => [for (final r in rows) _toModel(r)],
+      );
 
   /// Adds a manual entry and returns it: a UUID v4 id, `origin` and `status`
   /// `manual`, no `sourceHash`, and [merchant] trimmed.
