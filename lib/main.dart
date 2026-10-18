@@ -1,38 +1,70 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'data/db/app_database.dart';
+import 'data/errors/data_error.dart';
+import 'domain/settings/model/app_settings.dart';
 import 'l10n/app_localizations.dart';
+import 'state/database_provider.dart';
+import 'state/settings/settings_provider.dart';
 import 'ui/shell/app_shell.dart';
 import 'ui/shell/registrations.dart';
 import 'ui/shell/shell_entries.dart';
 import 'ui/theme/app_theme.dart';
 
-void main() {
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
   SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+
+  final container = await bootstrap(AppDatabase.open());
+
   runApp(
-    ProviderScope(child: BudgetManeApp(registrations: buildRegistrations())),
+    UncontrolledProviderScope(
+      container: container,
+      child: BudgetManeApp(registrations: buildRegistrations()),
+    ),
   );
 }
 
-/// Root widget. The theme follows the system until Settings (Story 1.8).
-class BudgetManeApp extends StatelessWidget {
+/// Builds the app's [ProviderContainer] over [db] and loads the stored
+/// settings before the first frame, so the stored theme shows without a
+/// flash. A [DataError] while loading leaves the defaults in place.
+Future<ProviderContainer> bootstrap(AppDatabase db) async {
+  final container = ProviderContainer(
+    overrides: [databaseProvider.overrideWithValue(db)],
+  );
+  try {
+    await container.read(settingsProvider.notifier).load();
+  } on DataError catch (error) {
+    if (kDebugMode) debugPrint('Settings failed to load: $error');
+  }
+  return container;
+}
+
+/// Root widget. The theme follows [AppSettings.theme].
+class BudgetManeApp extends ConsumerWidget {
   const BudgetManeApp({super.key, required this.registrations});
 
   /// Built once in [main]; the shell reads them when it starts.
   final AppRegistrations registrations;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final theme = ref.watch(settingsProvider.select((s) => s.theme));
     return MaterialApp(
       onGenerateTitle: (context) => AppLocalizations.of(context).appTitle,
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
       theme: AppTheme.light,
-      darkTheme: AppTheme.dark,
-      themeMode: ThemeMode.system,
+      darkTheme: theme == ThemeChoice.amoled ? AppTheme.amoled : AppTheme.dark,
+      themeMode: switch (theme) {
+        ThemeChoice.system => ThemeMode.system,
+        ThemeChoice.light => ThemeMode.light,
+        ThemeChoice.dark || ThemeChoice.amoled => ThemeMode.dark,
+      },
       home: AppShell(registrations: registrations),
     );
   }

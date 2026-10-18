@@ -1,6 +1,7 @@
 import 'package:phosphoricons_flutter/phosphoricons_flutter.dart';
 
 import '../screens/home/home_screen.dart';
+import '../screens/settings/register_settings.dart';
 import '../screens/you/you_screen.dart';
 import 'shell_entries.dart';
 
@@ -11,6 +12,17 @@ abstract final class TabOrder {
   static const int inbox = 20;
   static const int insights = 30;
   static const int you = 40;
+}
+
+/// You tab section positions. Gaps of ten leave room between sections.
+abstract final class YouOrder {
+  static const int progress = 0;
+  static const int awards = 10;
+  static const int categories = 20;
+  static const int senders = 30;
+  static const int settings = 40;
+  static const int backup = 50;
+  static const int about = 60;
 }
 
 /// Stable tab ids.
@@ -29,6 +41,7 @@ AppRegistrations buildRegistrations() {
   final r = AppRegistrations();
   registerHome(r);
   registerYou(r);
+  registerSettings(r);
   return r;
 }
 

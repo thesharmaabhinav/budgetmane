@@ -1,0 +1,49 @@
+import 'package:budgetmane/data/db/app_database.dart';
+import 'package:budgetmane/data/repositories/settings_repository.dart';
+import 'package:budgetmane/domain/settings/model/app_settings.dart';
+import 'package:budgetmane/main.dart';
+import 'package:budgetmane/state/settings/settings_provider.dart';
+import 'package:budgetmane/ui/shell/registrations.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import 'support/test_database.dart';
+
+void main() {
+  late AppDatabase db;
+
+  setUp(() => db = openTestDatabase());
+  tearDown(() => db.close());
+
+  testWidgets('bootstrap loads the stored theme before the first frame', (
+    tester,
+  ) async {
+    late ProviderContainer container;
+    await tester.runAsync(() async {
+      await SettingsRepository(db)
+          .save(AppSettings(theme: ThemeChoice.dark, onboardingDone: true));
+      container = await bootstrap(db);
+    });
+    addTearDown(container.dispose);
+
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: BudgetManeApp(registrations: buildRegistrations()),
+      ),
+    );
+
+    final app = tester.widget<MaterialApp>(find.byType(MaterialApp));
+    expect(app.themeMode, ThemeMode.dark);
+    expect(container.read(settingsProvider).onboardingDone, isTrue);
+  });
+
+  test('bootstrap falls back to the defaults when loading fails', () async {
+    // Fault injection on the throwaway in-memory test database only.
+    await db.customStatement('DROP TABLE settings');
+    final container = await bootstrap(db);
+    addTearDown(container.dispose);
+    expect(container.read(settingsProvider), AppSettings());
+  });
+}

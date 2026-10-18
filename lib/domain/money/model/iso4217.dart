@@ -14,6 +14,13 @@ abstract final class Iso4217 {
   /// Whether [code] is in the table.
   static bool isValid(String code) => _minorUnits.containsKey(code);
 
+  /// Every code in the table, sorted alphabetically.
+  static Iterable<String> get codes => _sortedCodes;
+
+  static final List<String> _sortedCodes = List.unmodifiable(
+    _minorUnits.keys.toList()..sort(),
+  );
+
   static const Map<String, int> _minorUnits = {
     'AED': 2,
     'AFN': 2,

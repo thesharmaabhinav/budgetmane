@@ -335,15 +335,15 @@ void main() {
       ..homeSlots.register(HomeSlot.totals, (_) => const Text('totals'))
       ..addYouSection(
         10,
-        YouSection(id: 'settings', builder: (_) => const Text('settings')),
+        YouSection(id: 'probe', builder: (_) => const Text('probe')),
       );
     await pumpShell(tester, registrations: r);
     expect(find.text('totals'), findsOneWidget);
-    expect(find.text('settings'), findsNothing);
+    expect(find.text('probe'), findsNothing);
 
     await tester.tap(find.text(l10n.appTabYou));
     await tester.pumpAndSettle();
-    expect(find.text('settings'), findsOneWidget);
+    expect(find.text('probe'), findsOneWidget);
     expect(find.text('totals'), findsNothing);
   });
 

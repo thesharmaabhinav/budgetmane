@@ -123,6 +123,96 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{tab}, {count, plural, =1{1 message needs review} other{{count} messages need review}}'**
   String appNavBadgeSemantics(String tab, int count);
+
+  /// You tab link that opens the Settings screen.
+  ///
+  /// In en, this message translates to:
+  /// **'Settings'**
+  String get appYouSettings;
+
+  /// Title of the Settings screen.
+  ///
+  /// In en, this message translates to:
+  /// **'Settings'**
+  String get settingsTitle;
+
+  /// Settings group label for the core preferences; shown in capitals.
+  ///
+  /// In en, this message translates to:
+  /// **'General'**
+  String get settingsGroupGeneral;
+
+  /// Settings row and sheet title: the day of the month each budget period starts.
+  ///
+  /// In en, this message translates to:
+  /// **'Period start day'**
+  String get settingsPeriodStartDay;
+
+  /// Hint under the period start day grid, for days like 31 that some months lack.
+  ///
+  /// In en, this message translates to:
+  /// **'Short months use their last day.'**
+  String get settingsPeriodStartDayHint;
+
+  /// Settings row and sheet title: the currency new entries start in.
+  ///
+  /// In en, this message translates to:
+  /// **'Default currency'**
+  String get settingsDefaultCurrency;
+
+  /// Placeholder of the search field in the currency picker.
+  ///
+  /// In en, this message translates to:
+  /// **'Search code or name'**
+  String get settingsCurrencySearch;
+
+  /// Notice at the top of the currency picker: changing the default never converts stored amounts.
+  ///
+  /// In en, this message translates to:
+  /// **'Existing budgets and transactions keep their currency.'**
+  String get settingsCurrencyKeepNotice;
+
+  /// Settings row and sheet title for the app theme.
+  ///
+  /// In en, this message translates to:
+  /// **'Theme'**
+  String get settingsTheme;
+
+  /// Theme option that follows the device setting.
+  ///
+  /// In en, this message translates to:
+  /// **'System'**
+  String get settingsThemeSystem;
+
+  /// Theme option: always light.
+  ///
+  /// In en, this message translates to:
+  /// **'Light'**
+  String get settingsThemeLight;
+
+  /// Theme option: always dark.
+  ///
+  /// In en, this message translates to:
+  /// **'Dark'**
+  String get settingsThemeDark;
+
+  /// Theme option: dark with pure-black surfaces.
+  ///
+  /// In en, this message translates to:
+  /// **'AMOLED'**
+  String get settingsThemeAmoled;
+
+  /// Snackbar shown when a setting fails to save; the old value stays.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn’t save that setting. Try again.'**
+  String get settingsSaveFailed;
+
+  /// English name of an ISO-4217 currency code; falls back to the code itself.
+  ///
+  /// In en, this message translates to:
+  /// **'{code, select, AED{UAE Dirham} AFN{Afghani} ALL{Lek} AMD{Armenian Dram} AOA{Kwanza} ARS{Argentine Peso} AUD{Australian Dollar} AWG{Aruban Florin} AZN{Azerbaijan Manat} BAM{Convertible Mark} BBD{Barbados Dollar} BDT{Taka} BHD{Bahraini Dinar} BIF{Burundi Franc} BMD{Bermudian Dollar} BND{Brunei Dollar} BOB{Boliviano} BOV{Mvdol} BRL{Brazilian Real} BSD{Bahamian Dollar} BTN{Ngultrum} BWP{Pula} BYN{Belarusian Ruble} BZD{Belize Dollar} CAD{Canadian Dollar} CDF{Congolese Franc} CHE{WIR Euro} CHF{Swiss Franc} CHW{WIR Franc} CLF{Unidad de Fomento} CLP{Chilean Peso} CNY{Yuan Renminbi} COP{Colombian Peso} COU{Unidad de Valor Real} CRC{Costa Rican Colon} CUP{Cuban Peso} CVE{Cabo Verde Escudo} CZK{Czech Koruna} DJF{Djibouti Franc} DKK{Danish Krone} DOP{Dominican Peso} DZD{Algerian Dinar} EGP{Egyptian Pound} ERN{Nakfa} ETB{Ethiopian Birr} EUR{Euro} FJD{Fiji Dollar} FKP{Falkland Islands Pound} GBP{Pound Sterling} GEL{Lari} GHS{Ghana Cedi} GIP{Gibraltar Pound} GMD{Dalasi} GNF{Guinean Franc} GTQ{Quetzal} GYD{Guyana Dollar} HKD{Hong Kong Dollar} HNL{Lempira} HTG{Gourde} HUF{Forint} IDR{Rupiah} ILS{New Israeli Sheqel} INR{Indian Rupee} IQD{Iraqi Dinar} IRR{Iranian Rial} ISK{Iceland Krona} JMD{Jamaican Dollar} JOD{Jordanian Dinar} JPY{Yen} KES{Kenyan Shilling} KGS{Som} KHR{Riel} KMF{Comorian Franc} KPW{North Korean Won} KRW{Won} KWD{Kuwaiti Dinar} KYD{Cayman Islands Dollar} KZT{Tenge} LAK{Lao Kip} LBP{Lebanese Pound} LKR{Sri Lanka Rupee} LRD{Liberian Dollar} LSL{Loti} LYD{Libyan Dinar} MAD{Moroccan Dirham} MDL{Moldovan Leu} MGA{Malagasy Ariary} MKD{Denar} MMK{Kyat} MNT{Tugrik} MOP{Pataca} MRU{Ouguiya} MUR{Mauritius Rupee} MVR{Rufiyaa} MWK{Malawi Kwacha} MXN{Mexican Peso} MXV{Mexican Unidad de Inversion (UDI)} MYR{Malaysian Ringgit} MZN{Mozambique Metical} NAD{Namibia Dollar} NGN{Naira} NIO{Cordoba Oro} NOK{Norwegian Krone} NPR{Nepalese Rupee} NZD{New Zealand Dollar} OMR{Rial Omani} PAB{Balboa} PEN{Sol} PGK{Kina} PHP{Philippine Peso} PKR{Pakistan Rupee} PLN{Zloty} PYG{Guarani} QAR{Qatari Rial} RON{Romanian Leu} RSD{Serbian Dinar} RUB{Russian Ruble} RWF{Rwanda Franc} SAR{Saudi Riyal} SBD{Solomon Islands Dollar} SCR{Seychelles Rupee} SDG{Sudanese Pound} SEK{Swedish Krona} SGD{Singapore Dollar} SHP{Saint Helena Pound} SLE{Leone} SOS{Somali Shilling} SRD{Surinam Dollar} SSP{South Sudanese Pound} STN{Dobra} SVC{El Salvador Colon} SYP{Syrian Pound} SZL{Lilangeni} THB{Baht} TJS{Somoni} TMT{Turkmenistan New Manat} TND{Tunisian Dinar} TOP{Pa’anga} TRY{Turkish Lira} TTD{Trinidad and Tobago Dollar} TWD{New Taiwan Dollar} TZS{Tanzanian Shilling} UAH{Hryvnia} UGX{Uganda Shilling} USD{US Dollar} USN{US Dollar (Next day)} UYI{Uruguay Peso en Unidades Indexadas (UI)} UYU{Peso Uruguayo} UYW{Unidad Previsional} UZS{Uzbekistan Sum} VED{Bolívar Soberano (VED)} VES{Bolívar Soberano} VND{Dong} VUV{Vatu} WST{Tala} XAF{CFA Franc BEAC} XCD{East Caribbean Dollar} XCG{Caribbean Guilder} XOF{CFA Franc BCEAO} XPF{CFP Franc} YER{Yemeni Rial} ZAR{Rand} ZMW{Zambian Kwacha} ZWG{Zimbabwe Gold} other{{code}}}'**
+  String settingsCurrencyName(String code);
 }
 
 class _AppLocalizationsDelegate
