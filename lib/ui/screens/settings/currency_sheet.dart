@@ -9,25 +9,32 @@ import '../../theme/app_typography.dart';
 import '../../widgets/sheets/app_sheet.dart';
 import 'settings_sheet_parts.dart';
 
-/// Opens the default currency picker; completes with the tapped code, or
-/// `null` when dismissed.
+/// Opens a currency picker; completes with the tapped code, or `null` when
+/// dismissed. Without [title] it is the default currency picker, with the
+/// keep-their-currency notice; with one it is a plain picker under [title].
 Future<String?> showCurrencySheet(
   BuildContext context, {
   required String current,
+  String? title,
 }) => showAppSheet<String>(
   context: context,
   isScrollControlled: true,
-  builder: (_) => CurrencySheet(current: current),
+  builder: (_) => CurrencySheet(current: current, title: title),
 );
 
 /// Every ISO-4217 code sorted by code, filtered by a search over code and
-/// name. The notice that existing budgets and transactions keep their
-/// currency stays pinned at the top while the list scrolls.
+/// name. For the default currency (no [title]), the notice that existing
+/// budgets and transactions keep their currency stays pinned at the top
+/// while the list scrolls.
 class CurrencySheet extends StatefulWidget {
-  const CurrencySheet({super.key, required this.current});
+  const CurrencySheet({super.key, required this.current, this.title});
 
-  /// The current default, shown selected.
+  /// The current choice, shown selected.
   final String current;
+
+  /// The sheet's title. When null the sheet is the default currency picker
+  /// and shows the keep-their-currency notice.
+  final String? title;
 
   /// Share of the screen height the sheet takes.
   static const double heightFactor = 0.85;
@@ -95,31 +102,37 @@ class _CurrencySheetState extends State<CurrencySheet> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  SettingsSheetTitle(l10n.settingsDefaultCurrency),
-                  const SizedBox(height: AppSpacing.s3),
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Padding(
-                        padding: const EdgeInsets.only(top: AppSpacing.s1 / 2),
-                        child: Icon(
-                          PhosphorIconsRegular.info,
-                          size: AppIconSize.small.value,
-                          color: colors.info,
-                        ),
-                      ),
-                      const SizedBox(width: AppSpacing.s2),
-                      Expanded(
-                        child: Text(
-                          l10n.settingsCurrencyKeepNotice,
-                          key: CurrencySheet.noticeKey,
-                          style: AppTypography.meta.copyWith(
-                            color: colors.inkSecondary,
+                  SettingsSheetTitle(
+                    widget.title ?? l10n.settingsDefaultCurrency,
+                  ),
+                  if (widget.title == null) ...[
+                    const SizedBox(height: AppSpacing.s3),
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Padding(
+                          padding: const EdgeInsets.only(
+                            top: AppSpacing.s1 / 2,
+                          ),
+                          child: Icon(
+                            PhosphorIconsRegular.info,
+                            size: AppIconSize.small.value,
+                            color: colors.info,
                           ),
                         ),
-                      ),
-                    ],
-                  ),
+                        const SizedBox(width: AppSpacing.s2),
+                        Expanded(
+                          child: Text(
+                            l10n.settingsCurrencyKeepNotice,
+                            key: CurrencySheet.noticeKey,
+                            style: AppTypography.meta.copyWith(
+                              color: colors.inkSecondary,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
                   const SizedBox(height: AppSpacing.s4),
                   TextField(
                     controller: _search,

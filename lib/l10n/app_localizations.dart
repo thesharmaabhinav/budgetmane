@@ -327,6 +327,180 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{name, select, food{Orange} groceries{Green} travel{Blue} bills{Purple} shopping{Pink} health{Teal} entertainment{Gold} transfers{Taupe} rose{Rose} amber{Amber} olive{Olive} emerald{Emerald} cyan{Cyan} indigo{Indigo} plum{Plum} slate{Slate} other{Color}}'**
   String categoriesColorName(String name);
+
+  /// TalkBack label of the Home add button, which opens the transaction sheet.
+  ///
+  /// In en, this message translates to:
+  /// **'Add transaction'**
+  String get ledgerAdd;
+
+  /// Title of the sheet that adds a transaction.
+  ///
+  /// In en, this message translates to:
+  /// **'Add transaction'**
+  String get ledgerSheetTitle;
+
+  /// Direction option: money spent.
+  ///
+  /// In en, this message translates to:
+  /// **'Debit'**
+  String get ledgerDebit;
+
+  /// Direction option: money received.
+  ///
+  /// In en, this message translates to:
+  /// **'Credit'**
+  String get ledgerCredit;
+
+  /// Label of the amount field.
+  ///
+  /// In en, this message translates to:
+  /// **'Amount'**
+  String get ledgerAmount;
+
+  /// Title of the transaction currency picker.
+  ///
+  /// In en, this message translates to:
+  /// **'Currency'**
+  String get ledgerCurrency;
+
+  /// TalkBack label of the currency button in the transaction sheet.
+  ///
+  /// In en, this message translates to:
+  /// **'Currency, {code}, {name}'**
+  String ledgerCurrencySemantics(String code, String name);
+
+  /// Label of the merchant field: who was paid or who paid.
+  ///
+  /// In en, this message translates to:
+  /// **'Merchant'**
+  String get ledgerMerchant;
+
+  /// Label above the category choices; shown in capitals.
+  ///
+  /// In en, this message translates to:
+  /// **'Category'**
+  String get ledgerCategory;
+
+  /// Label of the date row.
+  ///
+  /// In en, this message translates to:
+  /// **'Date'**
+  String get ledgerDate;
+
+  /// TalkBack label of the date row, which opens the date picker.
+  ///
+  /// In en, this message translates to:
+  /// **'Date, {date}'**
+  String ledgerDateSemantics(String date);
+
+  /// Label above the converted amount, shown when the currency is not the default.
+  ///
+  /// In en, this message translates to:
+  /// **'Converted amount'**
+  String get ledgerConverted;
+
+  /// Converted amount option: type the exchange rate.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter rate'**
+  String get ledgerEnterRate;
+
+  /// Converted amount option: type what was charged in the default currency.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter charged amount'**
+  String get ledgerEnterCharged;
+
+  /// Label of the rate field: how many units of the default currency one unit of the entry currency is worth.
+  ///
+  /// In en, this message translates to:
+  /// **'1 {from} = ? {to}'**
+  String ledgerRateHint(String from, String to);
+
+  /// Label of the charged amount field.
+  ///
+  /// In en, this message translates to:
+  /// **'Charged in {currency}'**
+  String ledgerChargedHint(String currency);
+
+  /// Button that saves the transaction.
+  ///
+  /// In en, this message translates to:
+  /// **'Save'**
+  String get ledgerSave;
+
+  /// Inline error when the amount is empty, malformed or zero.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter an amount above 0.'**
+  String get ledgerAmountInvalid;
+
+  /// Inline error when the amount has more decimal places than its currency allows.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =0{{currency} has no decimal places.} =1{{currency} has 1 decimal place.} other{{currency} has {count} decimal places.}}'**
+  String ledgerAmountTooManyDecimals(String currency, int count);
+
+  /// Inline error when the merchant is blank.
+  ///
+  /// In en, this message translates to:
+  /// **'Add who you paid or who paid you.'**
+  String get ledgerMerchantEmpty;
+
+  /// Inline error when no category is chosen.
+  ///
+  /// In en, this message translates to:
+  /// **'Pick a category.'**
+  String get ledgerCategoryEmpty;
+
+  /// Inline error when the converted amount is missing, malformed or zero.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a rate or charged amount above 0.'**
+  String get ledgerConvertedInvalid;
+
+  /// Inline message when saving the transaction fails in storage; the sheet stays open.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn’t save that. Try again.'**
+  String get ledgerSaveFailed;
+
+  /// Home section label above the latest transactions; shown in capitals.
+  ///
+  /// In en, this message translates to:
+  /// **'Recent'**
+  String get ledgerRecent;
+
+  /// Home recent section when the ledger is empty.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing logged yet. Add one.'**
+  String get ledgerRecentEmpty;
+
+  /// A debit amount in a row, with a minus sign.
+  ///
+  /// In en, this message translates to:
+  /// **'−{amount}'**
+  String ledgerAmountDebit(String amount);
+
+  /// A credit amount in a row, with a plus sign.
+  ///
+  /// In en, this message translates to:
+  /// **'+{amount}'**
+  String ledgerAmountCredit(String amount);
+
+  /// TalkBack label of a transaction row; direction is debit or credit.
+  ///
+  /// In en, this message translates to:
+  /// **'{direction, select, debit{spent {amount} at {merchant}} credit{received {amount} from {merchant}} other{{amount}, {merchant}}}'**
+  String ledgerRowSemantics(String direction, String amount, String merchant);
+
+  /// Second line of a transaction row: the local date, then the category name.
+  ///
+  /// In en, this message translates to:
+  /// **'{date} · {category}'**
+  String ledgerRowMeta(String date, String category);
 }
 
 class _AppLocalizationsDelegate

@@ -29,7 +29,7 @@
 # - Dev moves story to 'review', then runs code-review (fresh context, different LLM recommended)
 # - Retrospective appends its action items to action_items; the status view surfaces open ones
 generated: 10-16-2026 17:30
-last_updated: 10-18-2026 14:17
+last_updated: 10-18-2026 15:38
 project: BudgetMane
 project_key: NOKEY
 tracking_system: file-system
@@ -45,7 +45,7 @@ development_status:
   1-7-f-droid-reproducibility-spike: review
   1-8-settings-and-the-you-tab: review
   1-9-categories: review
-  1-10-add-a-transaction: backlog
+  1-10-add-a-transaction: review
   1-11-edit-and-delete-a-transaction: backlog
   1-12-all-transactions: backlog
   1-13-this-period-s-totals-on-home: backlog

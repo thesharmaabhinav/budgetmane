@@ -357,4 +357,122 @@ class AppLocalizationsEn extends AppLocalizations {
     });
     return '$_temp0';
   }
+
+  @override
+  String get ledgerAdd => 'Add transaction';
+
+  @override
+  String get ledgerSheetTitle => 'Add transaction';
+
+  @override
+  String get ledgerDebit => 'Debit';
+
+  @override
+  String get ledgerCredit => 'Credit';
+
+  @override
+  String get ledgerAmount => 'Amount';
+
+  @override
+  String get ledgerCurrency => 'Currency';
+
+  @override
+  String ledgerCurrencySemantics(String code, String name) {
+    return 'Currency, $code, $name';
+  }
+
+  @override
+  String get ledgerMerchant => 'Merchant';
+
+  @override
+  String get ledgerCategory => 'Category';
+
+  @override
+  String get ledgerDate => 'Date';
+
+  @override
+  String ledgerDateSemantics(String date) {
+    return 'Date, $date';
+  }
+
+  @override
+  String get ledgerConverted => 'Converted amount';
+
+  @override
+  String get ledgerEnterRate => 'Enter rate';
+
+  @override
+  String get ledgerEnterCharged => 'Enter charged amount';
+
+  @override
+  String ledgerRateHint(String from, String to) {
+    return '1 $from = ? $to';
+  }
+
+  @override
+  String ledgerChargedHint(String currency) {
+    return 'Charged in $currency';
+  }
+
+  @override
+  String get ledgerSave => 'Save';
+
+  @override
+  String get ledgerAmountInvalid => 'Enter an amount above 0.';
+
+  @override
+  String ledgerAmountTooManyDecimals(String currency, int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$currency has $count decimal places.',
+      one: '$currency has 1 decimal place.',
+      zero: '$currency has no decimal places.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get ledgerMerchantEmpty => 'Add who you paid or who paid you.';
+
+  @override
+  String get ledgerCategoryEmpty => 'Pick a category.';
+
+  @override
+  String get ledgerConvertedInvalid =>
+      'Enter a rate or charged amount above 0.';
+
+  @override
+  String get ledgerSaveFailed => 'Couldn’t save that. Try again.';
+
+  @override
+  String get ledgerRecent => 'Recent';
+
+  @override
+  String get ledgerRecentEmpty => 'Nothing logged yet. Add one.';
+
+  @override
+  String ledgerAmountDebit(String amount) {
+    return '−$amount';
+  }
+
+  @override
+  String ledgerAmountCredit(String amount) {
+    return '+$amount';
+  }
+
+  @override
+  String ledgerRowSemantics(String direction, String amount, String merchant) {
+    String _temp0 = intl.Intl.selectLogic(direction, {
+      'debit': 'spent $amount at $merchant',
+      'credit': 'received $amount from $merchant',
+      'other': '$amount, $merchant',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String ledgerRowMeta(String date, String category) {
+    return '$date · $category';
+  }
 }

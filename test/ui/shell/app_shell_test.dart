@@ -198,9 +198,10 @@ void main() {
         matching: find.byType(ListView),
       ),
     );
+    // Home carries the FAB, so it reserves fabClearance instead.
     expect(
       (list.padding! as EdgeInsets).bottom,
-      AppSpacing.navClearance + inset,
+      AppSpacing.fabClearance + inset,
     );
     expect(
       ShellInsets.scrollBottom(tester.element(find.byType(HomeScreen))),
@@ -211,6 +212,8 @@ void main() {
     expect(pill.bottom, lessThanOrEqualTo(screenHeight - inset));
     expect(pill.bottom, screenHeight - inset - kNavPillMargin);
     expect(pill.height, kNavPillHeight);
+    final fab = tester.getRect(find.byKey(HomeScreen.fabKey));
+    expect(fab.bottom, lessThanOrEqualTo(pill.top));
     expect(
       screenHeight - pill.top,
       lessThanOrEqualTo(AppSpacing.navClearance + inset),

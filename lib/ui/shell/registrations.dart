@@ -2,6 +2,7 @@ import 'package:phosphoricons_flutter/phosphoricons_flutter.dart';
 
 import '../screens/categories/register_categories.dart';
 import '../screens/home/home_screen.dart';
+import '../screens/home/register_transactions.dart';
 import '../screens/settings/register_settings.dart';
 import '../screens/you/you_screen.dart';
 import 'shell_entries.dart';
@@ -44,6 +45,7 @@ AppRegistrations buildRegistrations() {
   registerYou(r);
   registerCategories(r);
   registerSettings(r);
+  registerTransactions(r);
   return r;
 }
 
