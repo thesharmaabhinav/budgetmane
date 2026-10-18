@@ -328,7 +328,7 @@ abstract class AppLocalizations {
   /// **'{name, select, food{Orange} groceries{Green} travel{Blue} bills{Purple} shopping{Pink} health{Teal} entertainment{Gold} transfers{Taupe} rose{Rose} amber{Amber} olive{Olive} emerald{Emerald} cyan{Cyan} indigo{Indigo} plum{Plum} slate{Slate} other{Color}}'**
   String categoriesColorName(String name);
 
-  /// TalkBack label of the Home add button, which opens the transaction sheet.
+  /// Opens the transaction sheet: the TalkBack label of the Home add button, and the visible label of the button under the empty-ledger message on Home.
   ///
   /// In en, this message translates to:
   /// **'Add transaction'**
@@ -597,6 +597,42 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Couldn’t load your transactions.'**
   String get ledgerAllLoadFailed;
+
+  /// Header of the totals section on Home, shown in capitals.
+  ///
+  /// In en, this message translates to:
+  /// **'This period'**
+  String get ledgerThisPeriod;
+
+  /// Heading of the column of this period's debit totals on Home, one line per currency.
+  ///
+  /// In en, this message translates to:
+  /// **'Spent'**
+  String get ledgerSpent;
+
+  /// Heading of the column of this period's credit totals on Home, one line per currency.
+  ///
+  /// In en, this message translates to:
+  /// **'Received'**
+  String get ledgerReceived;
+
+  /// Home totals section when the ledger has rows but none counts toward this period.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing counted this period.'**
+  String get ledgerTotalsEmpty;
+
+  /// Home totals section when the totals can't be read or computed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn’t work out this period’s totals.'**
+  String get ledgerTotalsLoadFailed;
+
+  /// TalkBack label of a totals column on Home, for example 'Spent this period: ₹450, $12.99'.
+  ///
+  /// In en, this message translates to:
+  /// **'{label} this period: {amounts}'**
+  String ledgerTotalsSemantics(String label, String amounts);
 }
 
 class _AppLocalizationsDelegate

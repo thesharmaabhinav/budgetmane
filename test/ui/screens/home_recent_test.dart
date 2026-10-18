@@ -94,8 +94,12 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  /// [text] inside the recent slot (the totals slot shows amounts too).
+  Finder inRecent(String text) =>
+      find.descendant(of: find.byType(RecentSlot), matching: find.text(text));
+
   Color textColor(WidgetTester tester, String text) =>
-      tester.widget<Text>(find.text(text)).style!.color!;
+      tester.widget<Text>(inRecent(text)).style!.color!;
 
   testWidgets('an empty ledger shows ledgerRecentEmpty under RECENT', (
     tester,
@@ -107,6 +111,47 @@ void main() {
     expect(find.byType(TransactionTile), findsNothing);
   });
 
+  testWidgets('an empty ledger offers Add transaction, which opens the sheet', (
+    tester,
+  ) async {
+    final handle = tester.ensureSemantics();
+    await pumpHome(tester);
+    final add = find.byKey(RecentSlot.addKey);
+    expect(add, findsOneWidget);
+    expect(
+      find.descendant(of: add, matching: find.text(l10n.ledgerAdd)),
+      findsOneWidget,
+    );
+    expect(tester.getSize(add).height, greaterThanOrEqualTo(48));
+    // Left-aligned with the message above it.
+    expect(
+      tester.getTopLeft(add).dx,
+      tester.getTopLeft(find.byKey(RecentSlot.emptyKey)).dx,
+    );
+    await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+    await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+
+    await tester.tap(add);
+    await tester.pumpAndSettle();
+    expect(find.byType(TransactionSheet), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(TransactionSheet),
+        matching: find.text(l10n.ledgerSheetTitle),
+      ),
+      findsOneWidget,
+    );
+    handle.dispose();
+  });
+
+  testWidgets('the Add transaction button goes once the ledger has rows', (
+    tester,
+  ) async {
+    await add(tester);
+    await pumpHome(tester);
+    expect(find.byKey(RecentSlot.addKey), findsNothing);
+  });
+
   testWidgets('a debit reads "spent ₹450 at Swiggy" and shows −₹450 in debit '
       'with tabular figures', (tester) async {
     final handle = tester.ensureSemantics();
@@ -115,8 +160,8 @@ void main() {
 
     expect(find.byKey(RecentSlot.emptyKey), findsNothing);
     expect(find.bySemanticsLabel('spent ₹450 at Swiggy'), findsOneWidget);
-    expect(find.text('−₹450'), findsOneWidget);
-    final style = tester.widget<Text>(find.text('−₹450')).style!;
+    expect(inRecent('−₹450'), findsOneWidget);
+    final style = tester.widget<Text>(inRecent('−₹450')).style!;
     expect(style.color, AppTheme.light.extension<AppColors>()!.debit);
     expect(style.fontFeatures, contains(const FontFeature.tabularFigures()));
     expect(find.text('Swiggy'), findsOneWidget);
@@ -150,7 +195,7 @@ void main() {
   testWidgets('fractional amounts show every minor digit', (tester) async {
     await add(tester, amount: '831.5');
     await pumpHome(tester);
-    expect(find.text('−₹831.50'), findsOneWidget);
+    expect(inRecent('−₹831.50'), findsOneWidget);
   });
 
   testWidgets('shows the latest 5, newest first', (tester) async {

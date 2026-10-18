@@ -523,4 +523,25 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get ledgerAllLoadFailed => 'Couldn’t load your transactions.';
+
+  @override
+  String get ledgerThisPeriod => 'This period';
+
+  @override
+  String get ledgerSpent => 'Spent';
+
+  @override
+  String get ledgerReceived => 'Received';
+
+  @override
+  String get ledgerTotalsEmpty => 'Nothing counted this period.';
+
+  @override
+  String get ledgerTotalsLoadFailed =>
+      'Couldn’t work out this period’s totals.';
+
+  @override
+  String ledgerTotalsSemantics(String label, String amounts) {
+    return '$label this period: $amounts';
+  }
 }
