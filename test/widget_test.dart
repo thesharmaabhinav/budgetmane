@@ -7,12 +7,17 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'support/onboarded.dart';
+
 void main() {
   testWidgets('title comes from AppLocalizations and the shell shows Home', (
     tester,
   ) async {
     await tester.pumpWidget(
-      ProviderScope(child: BudgetManeApp(registrations: buildRegistrations())),
+      ProviderScope(
+        overrides: [onboardedSettingsOverride()],
+        child: BudgetManeApp(registrations: buildRegistrations()),
+      ),
     );
     await tester.pumpAndSettle();
 

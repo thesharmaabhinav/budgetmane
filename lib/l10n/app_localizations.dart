@@ -633,6 +633,72 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{label} this period: {amounts}'**
   String ledgerTotalsSemantics(String label, String amounts);
+
+  /// Progress label at the top of first-run onboarding.
+  ///
+  /// In en, this message translates to:
+  /// **'Step {current} of {total}'**
+  String onboardingProgress(int current, int total);
+
+  /// Onboarding button that moves to the next step.
+  ///
+  /// In en, this message translates to:
+  /// **'Next'**
+  String get onboardingNext;
+
+  /// Onboarding button that returns to the previous step.
+  ///
+  /// In en, this message translates to:
+  /// **'Back'**
+  String get onboardingBack;
+
+  /// Onboarding button on the last step; saves the choices and opens Home.
+  ///
+  /// In en, this message translates to:
+  /// **'Finish'**
+  String get onboardingFinish;
+
+  /// Inline error above the onboarding buttons when saving the choices fails.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn’t finish setup. Try again.'**
+  String get onboardingFinishFailed;
+
+  /// Title of the onboarding step that picks the period start day.
+  ///
+  /// In en, this message translates to:
+  /// **'When does your month start?'**
+  String get onboardingPeriodTitle;
+
+  /// One-line explanation under the period start day step title.
+  ///
+  /// In en, this message translates to:
+  /// **'Totals and budgets reset on this day.'**
+  String get onboardingPeriodBody;
+
+  /// Title of the onboarding step that picks the default currency.
+  ///
+  /// In en, this message translates to:
+  /// **'What currency do you spend in?'**
+  String get onboardingCurrencyTitle;
+
+  /// One-line explanation under the default currency step title.
+  ///
+  /// In en, this message translates to:
+  /// **'New entries start in this currency. You can log others too.'**
+  String get onboardingCurrencyBody;
+
+  /// Title of the onboarding step that picks the theme.
+  ///
+  /// In en, this message translates to:
+  /// **'Pick a look'**
+  String get onboardingThemeTitle;
+
+  /// One-line explanation under the theme step title.
+  ///
+  /// In en, this message translates to:
+  /// **'You can change this later in Settings.'**
+  String get onboardingThemeBody;
 }
 
 class _AppLocalizationsDelegate

@@ -19,6 +19,7 @@ import 'package:flutter_test/flutter_test.dart';
 import '../../data/repositories/transaction_repository_test.dart'
     show failTransactionDeletes, failTransactionWrites;
 import '../../support/fixed_clock.dart';
+import '../../support/onboarded.dart';
 import '../../support/test_database.dart';
 import '../shell/shell_harness.dart' show english;
 
@@ -50,6 +51,7 @@ void main() {
       ],
     );
     await container.read(categoryRepositoryProvider).seedIfEmpty();
+    await markOnboarded(container);
     food = (await db.select(db.categories).get())
         .singleWhere((c) => c.slug == 'food')
         .id;

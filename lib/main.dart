@@ -9,7 +9,9 @@ import 'domain/settings/model/app_settings.dart';
 import 'l10n/app_localizations.dart';
 import 'state/categories/categories_provider.dart';
 import 'state/database_provider.dart';
+import 'state/onboarding/onboarding_draft_provider.dart';
 import 'state/settings/settings_provider.dart';
+import 'ui/screens/onboarding/onboarding_screen.dart';
 import 'ui/shell/app_shell.dart';
 import 'ui/shell/registrations.dart';
 import 'ui/shell/shell_entries.dart';
@@ -51,7 +53,9 @@ Future<ProviderContainer> bootstrap(AppDatabase db) async {
   return container;
 }
 
-/// Root widget. The theme follows [AppSettings.theme].
+/// Root widget. Until [AppSettings.onboardingDone] it shows the onboarding
+/// steps, with the theme previewing the onboarding draft; after it, Home,
+/// with the theme following the stored [AppSettings.theme].
 class BudgetManeApp extends ConsumerWidget {
   const BudgetManeApp({super.key, required this.registrations});
 
@@ -60,7 +64,12 @@ class BudgetManeApp extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final theme = ref.watch(settingsProvider.select((s) => s.theme));
+    final onboarded = ref.watch(
+      settingsProvider.select((s) => s.onboardingDone),
+    );
+    final theme = onboarded
+        ? ref.watch(settingsProvider.select((s) => s.theme))
+        : ref.watch(onboardingDraftProvider.select((s) => s.theme));
     return MaterialApp(
       onGenerateTitle: (context) => AppLocalizations.of(context).appTitle,
       localizationsDelegates: AppLocalizations.localizationsDelegates,
@@ -72,7 +81,9 @@ class BudgetManeApp extends ConsumerWidget {
         ThemeChoice.light => ThemeMode.light,
         ThemeChoice.dark || ThemeChoice.amoled => ThemeMode.dark,
       },
-      home: AppShell(registrations: registrations),
+      home: onboarded
+          ? AppShell(registrations: registrations)
+          : OnboardingScreen(steps: registrations.onboarding.steps),
     );
   }
 }

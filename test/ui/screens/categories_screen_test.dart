@@ -15,6 +15,7 @@ import 'package:flutter_test/flutter_test.dart';
 import '../../data/repositories/category_repository_test.dart'
     show failCategoryWrites, insertTransaction;
 import '../../support/fixed_clock.dart';
+import '../../support/onboarded.dart';
 import '../../support/test_database.dart';
 import '../shell/shell_harness.dart' show english;
 
@@ -38,6 +39,7 @@ void main() {
       ],
     );
     await container.read(categoryRepositoryProvider).seedIfEmpty();
+    await markOnboarded(container);
   });
 
   tearDown(() async {

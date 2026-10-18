@@ -38,6 +38,13 @@ class SettingsNotifier extends Notifier<AppSettings> {
     _loaded = true;
   }
 
+  /// Replaces the state with [settings] that a command has already saved
+  /// (the onboarding command), without writing, and marks them loaded.
+  void adopt(AppSettings settings) {
+    state = settings;
+    _loaded = true;
+  }
+
   /// Throws `InvalidPeriodStartDayError` outside 1–31.
   Future<void> setPeriodStartDay(int day) =>
       _commit((s) => s.copyWith(periodStartDay: day));

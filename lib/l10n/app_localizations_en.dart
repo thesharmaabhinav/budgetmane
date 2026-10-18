@@ -544,4 +544,40 @@ class AppLocalizationsEn extends AppLocalizations {
   String ledgerTotalsSemantics(String label, String amounts) {
     return '$label this period: $amounts';
   }
+
+  @override
+  String onboardingProgress(int current, int total) {
+    return 'Step $current of $total';
+  }
+
+  @override
+  String get onboardingNext => 'Next';
+
+  @override
+  String get onboardingBack => 'Back';
+
+  @override
+  String get onboardingFinish => 'Finish';
+
+  @override
+  String get onboardingFinishFailed => 'Couldn’t finish setup. Try again.';
+
+  @override
+  String get onboardingPeriodTitle => 'When does your month start?';
+
+  @override
+  String get onboardingPeriodBody => 'Totals and budgets reset on this day.';
+
+  @override
+  String get onboardingCurrencyTitle => 'What currency do you spend in?';
+
+  @override
+  String get onboardingCurrencyBody =>
+      'New entries start in this currency. You can log others too.';
+
+  @override
+  String get onboardingThemeTitle => 'Pick a look';
+
+  @override
+  String get onboardingThemeBody => 'You can change this later in Settings.';
 }

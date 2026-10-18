@@ -3,6 +3,7 @@ import 'package:phosphoricons_flutter/phosphoricons_flutter.dart';
 import '../screens/categories/register_categories.dart';
 import '../screens/home/home_screen.dart';
 import '../screens/home/register_transactions.dart';
+import '../screens/onboarding/register_onboarding.dart';
 import '../screens/settings/register_settings.dart';
 import '../screens/you/you_screen.dart';
 import 'shell_entries.dart';
@@ -27,6 +28,18 @@ abstract final class YouOrder {
   static const int about = 60;
 }
 
+/// Onboarding step positions. Gaps of ten leave room between steps. The
+/// gaps `restore` (Epic 6), `sms` and `autoAdd` (Epic 3) are reserved and
+/// not registered yet.
+abstract final class OnboardingOrder {
+  static const int restore = 0;
+  static const int periodStartDay = 10;
+  static const int defaultCurrency = 20;
+  static const int sms = 30;
+  static const int autoAdd = 40;
+  static const int theme = 50;
+}
+
 /// Stable tab ids.
 abstract final class TabId {
   static const String home = 'home';
@@ -46,6 +59,7 @@ AppRegistrations buildRegistrations() {
   registerCategories(r);
   registerSettings(r);
   registerTransactions(r);
+  registerOnboarding(r);
   return r;
 }
 

@@ -7,6 +7,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../../support/onboarded.dart';
+
 void main() {
   final themes = {
     'light': (AppTheme.light, AppColors.light, Brightness.light),
@@ -53,7 +55,10 @@ void main() {
     tester,
   ) async {
     await tester.pumpWidget(
-      ProviderScope(child: BudgetManeApp(registrations: buildRegistrations())),
+      ProviderScope(
+        overrides: [onboardedSettingsOverride()],
+        child: BudgetManeApp(registrations: buildRegistrations()),
+      ),
     );
     final app = tester.widget<MaterialApp>(find.byType(MaterialApp));
     expect(app.themeMode, ThemeMode.system);
@@ -67,7 +72,10 @@ void main() {
     tester.platformDispatcher.platformBrightnessTestValue = Brightness.dark;
     addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
     await tester.pumpWidget(
-      ProviderScope(child: BudgetManeApp(registrations: buildRegistrations())),
+      ProviderScope(
+        overrides: [onboardedSettingsOverride()],
+        child: BudgetManeApp(registrations: buildRegistrations()),
+      ),
     );
     await tester.pumpAndSettle();
     final context = tester.element(find.byType(AppShell));
