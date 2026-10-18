@@ -34,6 +34,16 @@ GNU GPLv3, the same license as BudgetMane:
   handling, overlay style and keyboard hiding from `lib/app/app_shell.dart`
   (`_NavBar`, `_LiquidPill`), rebuilt on per-tab navigators and registries;
   the play FAB, drop shadows and edge blur were left out.
+- `.github/workflows/build.yml` (`repro-build`): the `sed` patch that adds
+  `--build-id=none` to the `-Wl,` link options in `jni`'s `CMakeLists.txt`,
+  from GymMane's `.github/workflows/build-apk.yml`, so `libdartjni.so` builds
+  reproducibly.
+
+## SQLite
+
+The Android build compiles the [SQLite](https://sqlite.org) 3.54.0
+amalgamation vendored unchanged in `third_party/sqlite/` (see its README).
+SQLite is in the [public domain](https://sqlite.org/copyright.html).
 
 ## Kharcha code
 
