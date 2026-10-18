@@ -18,3 +18,6 @@
 - source_spec: `spec-1-7-f-droid-reproducibility-spike.md`
   summary: Run `integration_test/sqlite_source_test.dart` on an Android emulator in CI (for example with `android-emulator-runner`) against a profile or release build, so a hook-built `libsqlite3.so` that fails to load can't pass CI.
   evidence: No workflow runs `integration_test/`, and the test ran once by hand on an x86_64 `api36` emulator. The hash, build-id and repro checks show the library is bundled, not that it loads. This fits Story 1.15's release workflow.
+- source_spec: `spec-1-10-add-a-transaction.md`
+  summary: Accept a `,` decimal separator in the transaction sheet's amount and converted fields when the keyboard emits one (unverified, medium if true).
+  evidence: `parseMoney` and `convert` accept only `.`, and `TextInputType.numberWithOptions(decimal: true)` may show `,` on some Android keyboards in comma-decimal locales, which would make every fractional entry fail as `ledgerAmountInvalid`. Settle by typing a fraction on Gboard and Samsung Keyboard with a German system locale; a fix must also decide how `1,000` grouping is read.

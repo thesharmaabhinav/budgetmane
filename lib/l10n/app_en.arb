@@ -189,5 +189,199 @@
         "example": "rose"
       }
     }
+  },
+  "ledgerAdd": "Add transaction",
+  "@ledgerAdd": {
+    "description": "TalkBack label of the Home add button, which opens the transaction sheet."
+  },
+  "ledgerSheetTitle": "Add transaction",
+  "@ledgerSheetTitle": {
+    "description": "Title of the sheet that adds a transaction."
+  },
+  "ledgerDebit": "Debit",
+  "@ledgerDebit": {
+    "description": "Direction option: money spent."
+  },
+  "ledgerCredit": "Credit",
+  "@ledgerCredit": {
+    "description": "Direction option: money received."
+  },
+  "ledgerAmount": "Amount",
+  "@ledgerAmount": {
+    "description": "Label of the amount field."
+  },
+  "ledgerCurrency": "Currency",
+  "@ledgerCurrency": {
+    "description": "Title of the transaction currency picker."
+  },
+  "ledgerCurrencySemantics": "Currency, {code}, {name}",
+  "@ledgerCurrencySemantics": {
+    "description": "TalkBack label of the currency button in the transaction sheet.",
+    "placeholders": {
+      "code": {
+        "type": "String",
+        "example": "USD"
+      },
+      "name": {
+        "type": "String",
+        "example": "US Dollar"
+      }
+    }
+  },
+  "ledgerMerchant": "Merchant",
+  "@ledgerMerchant": {
+    "description": "Label of the merchant field: who was paid or who paid."
+  },
+  "ledgerCategory": "Category",
+  "@ledgerCategory": {
+    "description": "Label above the category choices; shown in capitals."
+  },
+  "ledgerDate": "Date",
+  "@ledgerDate": {
+    "description": "Label of the date row."
+  },
+  "ledgerDateSemantics": "Date, {date}",
+  "@ledgerDateSemantics": {
+    "description": "TalkBack label of the date row, which opens the date picker.",
+    "placeholders": {
+      "date": {
+        "type": "String",
+        "example": "Oct 18, 2026"
+      }
+    }
+  },
+  "ledgerConverted": "Converted amount",
+  "@ledgerConverted": {
+    "description": "Label above the converted amount, shown when the currency is not the default."
+  },
+  "ledgerEnterRate": "Enter rate",
+  "@ledgerEnterRate": {
+    "description": "Converted amount option: type the exchange rate."
+  },
+  "ledgerEnterCharged": "Enter charged amount",
+  "@ledgerEnterCharged": {
+    "description": "Converted amount option: type what was charged in the default currency."
+  },
+  "ledgerRateHint": "1 {from} = ? {to}",
+  "@ledgerRateHint": {
+    "description": "Label of the rate field: how many units of the default currency one unit of the entry currency is worth.",
+    "placeholders": {
+      "from": {
+        "type": "String",
+        "example": "USD"
+      },
+      "to": {
+        "type": "String",
+        "example": "INR"
+      }
+    }
+  },
+  "ledgerChargedHint": "Charged in {currency}",
+  "@ledgerChargedHint": {
+    "description": "Label of the charged amount field.",
+    "placeholders": {
+      "currency": {
+        "type": "String",
+        "example": "INR"
+      }
+    }
+  },
+  "ledgerSave": "Save",
+  "@ledgerSave": {
+    "description": "Button that saves the transaction."
+  },
+  "ledgerAmountInvalid": "Enter an amount above 0.",
+  "@ledgerAmountInvalid": {
+    "description": "Inline error when the amount is empty, malformed or zero."
+  },
+  "ledgerAmountTooManyDecimals": "{count, plural, =0{{currency} has no decimal places.} =1{{currency} has 1 decimal place.} other{{currency} has {count} decimal places.}}",
+  "@ledgerAmountTooManyDecimals": {
+    "description": "Inline error when the amount has more decimal places than its currency allows.",
+    "placeholders": {
+      "currency": {
+        "type": "String",
+        "example": "JPY"
+      },
+      "count": {
+        "type": "int",
+        "example": "0"
+      }
+    }
+  },
+  "ledgerMerchantEmpty": "Add who you paid or who paid you.",
+  "@ledgerMerchantEmpty": {
+    "description": "Inline error when the merchant is blank."
+  },
+  "ledgerCategoryEmpty": "Pick a category.",
+  "@ledgerCategoryEmpty": {
+    "description": "Inline error when no category is chosen."
+  },
+  "ledgerConvertedInvalid": "Enter a rate or charged amount above 0.",
+  "@ledgerConvertedInvalid": {
+    "description": "Inline error when the converted amount is missing, malformed or zero."
+  },
+  "ledgerSaveFailed": "Couldn’t save that. Try again.",
+  "@ledgerSaveFailed": {
+    "description": "Inline message when saving the transaction fails in storage; the sheet stays open."
+  },
+  "ledgerRecent": "Recent",
+  "@ledgerRecent": {
+    "description": "Home section label above the latest transactions; shown in capitals."
+  },
+  "ledgerRecentEmpty": "Nothing logged yet. Add one.",
+  "@ledgerRecentEmpty": {
+    "description": "Home recent section when the ledger is empty."
+  },
+  "ledgerAmountDebit": "−{amount}",
+  "@ledgerAmountDebit": {
+    "description": "A debit amount in a row, with a minus sign.",
+    "placeholders": {
+      "amount": {
+        "type": "String",
+        "example": "₹450"
+      }
+    }
+  },
+  "ledgerAmountCredit": "+{amount}",
+  "@ledgerAmountCredit": {
+    "description": "A credit amount in a row, with a plus sign.",
+    "placeholders": {
+      "amount": {
+        "type": "String",
+        "example": "₹2,000"
+      }
+    }
+  },
+  "ledgerRowSemantics": "{direction, select, debit{spent {amount} at {merchant}} credit{received {amount} from {merchant}} other{{amount}, {merchant}}}",
+  "@ledgerRowSemantics": {
+    "description": "TalkBack label of a transaction row; direction is debit or credit.",
+    "placeholders": {
+      "direction": {
+        "type": "String",
+        "example": "debit"
+      },
+      "amount": {
+        "type": "String",
+        "example": "₹450"
+      },
+      "merchant": {
+        "type": "String",
+        "example": "Swiggy"
+      }
+    }
+  },
+  "ledgerRowMeta": "{date} · {category}",
+  "@ledgerRowMeta": {
+    "description": "Second line of a transaction row: the local date, then the category name.",
+    "placeholders": {
+      "date": {
+        "type": "String",
+        "example": "Oct 18, 2026"
+      },
+      "category": {
+        "type": "String",
+        "example": "Food"
+      }
+    }
   }
 }

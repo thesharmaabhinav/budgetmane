@@ -1,0 +1,176 @@
+import 'dart:math' as math;
+
+import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
+
+import '../../domain/ledger/model/category.dart';
+import '../../domain/ledger/model/transaction.dart';
+import '../../domain/ledger/model/transaction_direction.dart';
+import '../../domain/money/model/money.dart';
+import '../../l10n/app_localizations.dart';
+import '../theme/app_colors.dart';
+import '../theme/app_tokens.dart';
+import '../theme/app_typography.dart';
+import '../theme/category_palette.dart';
+
+/// [money] unsigned, through `NumberFormat.currency(name: currency)` with the
+/// currency's symbol. Whole amounts drop the fraction ("₹450"); others show
+/// every minor digit ("$10.50").
+String formatMoney(Money money, String locale) {
+  final whole = money.amountMinor % math.pow(10, money.exponent).toInt() == 0;
+  final format = NumberFormat.currency(
+    locale: locale,
+    name: money.currency,
+    symbol: NumberFormat.simpleCurrency(
+      locale: locale,
+      name: money.currency,
+    ).currencySymbol,
+    decimalDigits: whole ? 0 : money.exponent,
+  );
+  final unit = math.pow(10, money.exponent).toInt();
+  final magnitude = money.amountMinor.abs();
+  // Display only: the stored value stays the exact minor-unit integer.
+  return whole
+      ? format.format(magnitude ~/ unit)
+      : format.format(magnitude / unit);
+}
+
+/// One ledger row: a category dot, the merchant in `headline`, the local
+/// date in `meta`, and the signed amount right-aligned in `moneyRow`
+/// ("−₹450" in `debit`, "+₹2,000" in `credit`).
+///
+/// TalkBack reads it as one sentence, "spent ₹450 at Swiggy".
+class TransactionTile extends StatelessWidget {
+  const TransactionTile({
+    super.key,
+    required this.transaction,
+    required this.localDate,
+    required this.category,
+  });
+
+  /// Diameter of the category dot.
+  static const double dotSize = 12;
+
+  /// Above this share of the row's width, the amount moves under the
+  /// merchant.
+  static const double stackThreshold = 0.45;
+
+  final Transaction transaction;
+
+  /// `occurredAt` as a local wall-clock time; only its fields are read.
+  final DateTime localDate;
+
+  /// The row's category, archived or not; null when it is unknown, which
+  /// draws the fallback color.
+  final Category? category;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final colors = context.colors;
+    final brightness = Theme.of(context).brightness;
+    final t = transaction;
+    final amount = formatMoney(t.amount, l10n.localeName);
+    final date = DateFormat.yMMMd(l10n.localeName).format(localDate);
+    final debit = t.direction == TransactionDirection.debit;
+    final dot = CategoryPalette.resolve(
+      category?.colorToken ?? CategoryPalette.fallbackToken,
+    ).resolve(brightness);
+
+    final signed = debit
+        ? l10n.ledgerAmountDebit(amount)
+        : l10n.ledgerAmountCredit(amount);
+    final amountStyle = AppTypography.moneyRow.copyWith(
+      color: debit ? colors.debit : colors.credit,
+    );
+    final details = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          t.merchant,
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+          style: AppTypography.headline.copyWith(color: colors.inkPrimary),
+        ),
+        const SizedBox(height: AppSpacing.s1 / 2),
+        Text(
+          switch (category) {
+            final c? => l10n.ledgerRowMeta(date, c.name),
+            null => date,
+          },
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+          style: AppTypography.meta.copyWith(color: colors.inkSecondary),
+        ),
+      ],
+    );
+
+    return Semantics(
+      container: true,
+      label: l10n.ledgerRowSemantics(t.direction.name, amount, t.merchant),
+      excludeSemantics: true,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: AppSpacing.touchMin),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: AppSpacing.s2),
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final measured = TextPainter(
+                text: TextSpan(text: signed, style: amountStyle),
+                textScaler: MediaQuery.textScalerOf(context),
+                textDirection: Directionality.of(context),
+                maxLines: 1,
+              )..layout();
+              // A long amount at a large text scale moves under the
+              // merchant instead of squeezing it.
+              final stacked =
+                  measured.width > constraints.maxWidth * stackThreshold;
+              measured.dispose();
+              final amountText = Text(
+                signed,
+                textAlign: TextAlign.end,
+                style: amountStyle,
+              );
+              return Row(
+                crossAxisAlignment: stacked
+                    ? CrossAxisAlignment.start
+                    : CrossAxisAlignment.center,
+                children: [
+                  Padding(
+                    padding: EdgeInsets.only(top: stacked ? AppSpacing.s1 : 0),
+                    child: SizedBox.square(
+                      dimension: dotSize,
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          color: dot,
+                          shape: BoxShape.circle,
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: AppSpacing.s3),
+                  Expanded(
+                    child: stacked
+                        ? Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              details,
+                              const SizedBox(height: AppSpacing.s1),
+                              amountText,
+                            ],
+                          )
+                        : details,
+                  ),
+                  if (!stacked) ...[
+                    const SizedBox(width: AppSpacing.s3),
+                    amountText,
+                  ],
+                ],
+              );
+            },
+          ),
+        ),
+      ),
+    );
+  }
+}
