@@ -19,6 +19,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import '../../data/repositories/settings_repository_test.dart'
     show failSettingsWrites;
+import '../../support/onboarded.dart';
 import '../../support/test_database.dart';
 import '../shell/shell_harness.dart' show english;
 
@@ -27,16 +28,24 @@ void main() {
   late AppDatabase db;
   late ProviderContainer container;
 
+  /// Settings rows stored by [markOnboarded] before each test.
+  late int onboardedRows;
+
   setUpAll(() async {
     l10n = await english();
     WidgetController.hitTestWarningShouldBeFatal = true;
   });
 
-  setUp(() {
+  Future<int> settingsRows() async =>
+      (await db.select(db.settings).get()).length;
+
+  setUp(() async {
     db = openTestDatabase();
     container = ProviderContainer(
       overrides: [databaseProvider.overrideWithValue(db)],
     );
+    await markOnboarded(container);
+    onboardedRows = await settingsRows();
   });
 
   tearDown(() async {
@@ -73,9 +82,6 @@ void main() {
     await fresh.read(settingsProvider.notifier).load();
     return fresh.read(settingsProvider);
   }
-
-  Future<int> settingsRows() async =>
-      (await db.select(db.settings).get()).length;
 
   testWidgets('You shows Settings; it pushes the screen and Back returns', (
     tester,
@@ -196,7 +202,7 @@ void main() {
 
     expect(find.byType(CurrencySheet), findsNothing);
     expect(find.byType(AlertDialog), findsNothing);
-    expect(await settingsRows(), 0);
+    expect(await settingsRows(), onboardedRows);
   });
 
   testWidgets('Dark, AMOLED and System switch MaterialApp at once', (

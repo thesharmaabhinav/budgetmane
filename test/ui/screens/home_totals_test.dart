@@ -24,6 +24,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../support/fixed_clock.dart';
+import '../../support/onboarded.dart';
 import '../../support/test_database.dart';
 import '../shell/shell_harness.dart' show english;
 
@@ -49,6 +50,7 @@ void main() {
       ],
     );
     await container.read(categoryRepositoryProvider).seedIfEmpty();
+    await markOnboarded(container);
     ids = {for (final c in await db.select(db.categories).get()) c.slug: c.id};
   });
 
@@ -227,6 +229,8 @@ void main() {
       ],
     );
     addTearDown(failing.dispose);
+    // The stored onboardingDone row, so the app opens on Home.
+    await tester.runAsync(() => failing.read(settingsProvider.notifier).load());
     await pumpHome(tester, scope: failing);
     expect(find.byKey(TotalsSlot.errorKey), findsOneWidget);
     expect(

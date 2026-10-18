@@ -481,5 +481,59 @@
         "example": "₹450, $12.99"
       }
     }
+  },
+  "onboardingProgress": "Step {current} of {total}",
+  "@onboardingProgress": {
+    "description": "Progress label at the top of first-run onboarding.",
+    "placeholders": {
+      "current": {
+        "type": "int",
+        "example": "1"
+      },
+      "total": {
+        "type": "int",
+        "example": "3"
+      }
+    }
+  },
+  "onboardingNext": "Next",
+  "@onboardingNext": {
+    "description": "Onboarding button that moves to the next step."
+  },
+  "onboardingBack": "Back",
+  "@onboardingBack": {
+    "description": "Onboarding button that returns to the previous step."
+  },
+  "onboardingFinish": "Finish",
+  "@onboardingFinish": {
+    "description": "Onboarding button on the last step; saves the choices and opens Home."
+  },
+  "onboardingFinishFailed": "Couldn’t finish setup. Try again.",
+  "@onboardingFinishFailed": {
+    "description": "Inline error above the onboarding buttons when saving the choices fails."
+  },
+  "onboardingPeriodTitle": "When does your month start?",
+  "@onboardingPeriodTitle": {
+    "description": "Title of the onboarding step that picks the period start day."
+  },
+  "onboardingPeriodBody": "Totals and budgets reset on this day.",
+  "@onboardingPeriodBody": {
+    "description": "One-line explanation under the period start day step title."
+  },
+  "onboardingCurrencyTitle": "What currency do you spend in?",
+  "@onboardingCurrencyTitle": {
+    "description": "Title of the onboarding step that picks the default currency."
+  },
+  "onboardingCurrencyBody": "New entries start in this currency. You can log others too.",
+  "@onboardingCurrencyBody": {
+    "description": "One-line explanation under the default currency step title."
+  },
+  "onboardingThemeTitle": "Pick a look",
+  "@onboardingThemeTitle": {
+    "description": "Title of the onboarding step that picks the theme."
+  },
+  "onboardingThemeBody": "You can change this later in Settings.",
+  "@onboardingThemeBody": {
+    "description": "One-line explanation under the theme step title."
   }
 }

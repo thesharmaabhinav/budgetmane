@@ -29,6 +29,7 @@ import 'package:flutter_test/flutter_test.dart';
 import '../../data/repositories/transaction_repository_test.dart'
     show failTransactionDeletes;
 import '../../support/fixed_clock.dart';
+import '../../support/onboarded.dart';
 import '../../support/test_database.dart';
 import '../shell/shell_harness.dart' show english;
 
@@ -58,6 +59,7 @@ void main() {
       ],
     );
     await container.read(categoryRepositoryProvider).seedIfEmpty();
+    await markOnboarded(container);
     final categories = await db.select(db.categories).get();
     ids = {for (final c in categories) c.slug: c.id};
     names = {for (final c in categories) c.slug: c.name};
