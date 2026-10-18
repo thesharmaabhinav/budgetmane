@@ -1,0 +1,63 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../data/repositories/settings_repository.dart';
+import '../../domain/settings/model/app_settings.dart';
+import '../database_provider.dart';
+
+/// The [SettingsRepository] over [databaseProvider].
+final settingsRepositoryProvider = Provider<SettingsRepository>(
+  (ref) => SettingsRepository(ref.watch(databaseProvider)),
+);
+
+/// The current [AppSettings]. It starts at the defaults; `main()` awaits
+/// [SettingsNotifier.load] before `runApp`.
+final settingsProvider = NotifierProvider<SettingsNotifier, AppSettings>(
+  SettingsNotifier.new,
+);
+
+/// Holds [AppSettings] and is the only way the UI changes them.
+///
+/// Each setter validates through the [AppSettings] constructor, saves, and
+/// only then updates the state, so a failed save (a `DataError`) leaves the
+/// state unchanged.
+class SettingsNotifier extends Notifier<AppSettings> {
+  @override
+  AppSettings build() => AppSettings();
+
+  SettingsRepository get _repository => ref.read(settingsRepositoryProvider);
+
+  /// Whether [load] has succeeded. Until it has, a setter loads first so it
+  /// never writes defaults over stored rows.
+  bool _loaded = false;
+
+  /// Replaces the state with the stored settings.
+  Future<void> load() async {
+    final loaded = await _repository.load();
+    if (!ref.mounted) return;
+    state = loaded;
+    _loaded = true;
+  }
+
+  /// Throws `InvalidPeriodStartDayError` outside 1–31.
+  Future<void> setPeriodStartDay(int day) =>
+      _commit((s) => s.copyWith(periodStartDay: day));
+
+  /// Changes only the default for new entries; stored transactions and
+  /// budgets keep their currency. Throws `InvalidCurrencyError` for a code
+  /// not in the ISO-4217 table.
+  Future<void> setDefaultCurrency(String code) =>
+      _commit((s) => s.copyWith(defaultCurrency: code));
+
+  Future<void> setTheme(ThemeChoice theme) =>
+      _commit((s) => s.copyWith(theme: theme));
+
+  /// Loads first if needed (a failed load writes nothing and rethrows), then
+  /// applies [change] to the current state, saves, and only then assigns it.
+  Future<void> _commit(AppSettings Function(AppSettings) change) async {
+    if (!_loaded) await load();
+    final next = change(state);
+    if (next == state) return;
+    await _repository.save(next);
+    if (ref.mounted) state = next;
+  }
+}

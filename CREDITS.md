@@ -34,6 +34,13 @@ GNU GPLv3, the same license as BudgetMane:
   handling, overlay style and keyboard hiding from `lib/app/app_shell.dart`
   (`_NavBar`, `_LiquidPill`), rebuilt on per-tab navigators and registries;
   the play FAB, drop shadows and edge blur were left out.
+- `lib/ui/widgets/rows/pref_row.dart`,
+  `lib/ui/screens/settings/settings_screen.dart` and
+  `lib/ui/screens/settings/settings_sheet_parts.dart`: the
+  settings layout from `lib/screens/settings_screen.dart` (`_group`,
+  `_prefRow` and `_choiceSheet`: a `label-caps` header over a rounded card,
+  icon / label / value / caret rows at least 52 high, and a choice sheet with
+  the current option checked), re-styled with BudgetMane's tokens.
 - `.github/workflows/build.yml` (`repro-build`): the `sed` patch that adds
   `--build-id=none` to the `-Wl,` link options in `jni`'s `CMakeLists.txt`,
   from GymMane's `.github/workflows/build-apk.yml`, so `libdartjni.so` builds
