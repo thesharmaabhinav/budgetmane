@@ -35,6 +35,7 @@ GNU GPLv3, the same license as BudgetMane:
   (`_NavBar`, `_LiquidPill`), rebuilt on per-tab navigators and registries;
   the play FAB, drop shadows and edge blur were left out.
 - `lib/ui/widgets/rows/pref_row.dart`,
+  `lib/ui/widgets/headers/back_header.dart`,
   `lib/ui/screens/settings/settings_screen.dart` and
   `lib/ui/screens/settings/settings_sheet_parts.dart`: the
   settings layout from `lib/screens/settings_screen.dart` (`_group`,

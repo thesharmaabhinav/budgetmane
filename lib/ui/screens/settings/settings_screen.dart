@@ -9,7 +9,7 @@ import '../../../state/settings/settings_provider.dart';
 import '../../shell/shell_insets.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_tokens.dart';
-import '../../theme/app_typography.dart';
+import '../../widgets/headers/back_header.dart';
 import '../../widgets/rows/pref_row.dart';
 import 'currency_sheet.dart';
 import 'period_day_sheet.dart';
@@ -61,7 +61,7 @@ class SettingsScreen extends ConsumerWidget {
       body: ListView(
         padding: ShellInsets.scroll(context),
         children: [
-          _BackHeader(title: l10n.settingsTitle),
+          BackHeader(title: l10n.settingsTitle),
           const SizedBox(height: AppSpacing.s4),
           PrefGroup(
             label: l10n.settingsGroupGeneral,
@@ -112,41 +112,6 @@ class SettingsScreen extends ConsumerWidget {
           ),
         ],
       ),
-    );
-  }
-}
-
-/// A back button and the screen title.
-class _BackHeader extends StatelessWidget {
-  const _BackHeader({required this.title});
-
-  final String title;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.colors;
-    return Row(
-      children: [
-        IconButton(
-          onPressed: () => Navigator.of(context).maybePop(),
-          tooltip: MaterialLocalizations.of(context).backButtonTooltip,
-          icon: Icon(
-            PhosphorIconsRegular.caretLeft,
-            size: AppIconSize.medium.value,
-            color: colors.inkPrimary,
-          ),
-        ),
-        const SizedBox(width: AppSpacing.s1),
-        Expanded(
-          child: Semantics(
-            header: true,
-            child: Text(
-              title,
-              style: AppTypography.title.copyWith(color: colors.inkPrimary),
-            ),
-          ),
-        ),
-      ],
     );
   }
 }

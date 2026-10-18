@@ -7,6 +7,7 @@ import 'data/db/app_database.dart';
 import 'data/errors/data_error.dart';
 import 'domain/settings/model/app_settings.dart';
 import 'l10n/app_localizations.dart';
+import 'state/categories/categories_provider.dart';
 import 'state/database_provider.dart';
 import 'state/settings/settings_provider.dart';
 import 'ui/shell/app_shell.dart';
@@ -29,13 +30,19 @@ Future<void> main() async {
   );
 }
 
-/// Builds the app's [ProviderContainer] over [db] and loads the stored
-/// settings before the first frame, so the stored theme shows without a
-/// flash. A [DataError] while loading leaves the defaults in place.
+/// Builds the app's [ProviderContainer] over [db], seeds the categories when
+/// the table is empty, and loads the stored settings before the first frame,
+/// so the stored theme shows without a flash. A [DataError] while seeding or
+/// loading is logged in debug builds only and leaves the defaults in place.
 Future<ProviderContainer> bootstrap(AppDatabase db) async {
   final container = ProviderContainer(
     overrides: [databaseProvider.overrideWithValue(db)],
   );
+  try {
+    await container.read(categoryRepositoryProvider).seedIfEmpty();
+  } on DataError catch (error) {
+    if (kDebugMode) debugPrint('Categories failed to seed: $error');
+  }
   try {
     await container.read(settingsProvider.notifier).load();
   } on DataError catch (error) {

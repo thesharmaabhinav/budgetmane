@@ -34,6 +34,10 @@
   "@appYouSettings": {
     "description": "You tab link that opens the Settings screen."
   },
+  "appYouCategories": "Categories",
+  "@appYouCategories": {
+    "description": "You tab link that opens the Categories screen."
+  },
   "settingsTitle": "Settings",
   "@settingsTitle": {
     "description": "Title of the Settings screen."
@@ -93,6 +97,96 @@
       "code": {
         "type": "String",
         "example": "EUR"
+      }
+    }
+  },
+  "categoriesTitle": "Categories",
+  "@categoriesTitle": {
+    "description": "Title of the Categories screen."
+  },
+  "categoriesAdd": "Add category",
+  "@categoriesAdd": {
+    "description": "Categories row and sheet title for adding a new category."
+  },
+  "categoriesArchivedGroup": "Archived",
+  "@categoriesArchivedGroup": {
+    "description": "Categories group label for archived categories; shown in capitals."
+  },
+  "categoriesName": "Name",
+  "@categoriesName": {
+    "description": "Label of the category name field."
+  },
+  "categoriesIcon": "Icon",
+  "@categoriesIcon": {
+    "description": "Label above the category icon grid; shown in capitals."
+  },
+  "categoriesColor": "Color",
+  "@categoriesColor": {
+    "description": "Label above the category color swatches; shown in capitals."
+  },
+  "categoriesSave": "Save",
+  "@categoriesSave": {
+    "description": "Button that saves the category sheet."
+  },
+  "categoriesArchive": "Archive",
+  "@categoriesArchive": {
+    "description": "Button that archives a category; it leaves pickers but keeps its history."
+  },
+  "categoriesRestore": "Restore",
+  "@categoriesRestore": {
+    "description": "Button that brings an archived category back."
+  },
+  "categoriesDelete": "Delete",
+  "@categoriesDelete": {
+    "description": "Button that deletes an unused category, and the confirm action of its dialog."
+  },
+  "categoriesDeleteConfirm": "Delete {name}? This can’t be undone.",
+  "@categoriesDeleteConfirm": {
+    "description": "Confirm dialog text before deleting an unused category.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Coffee"
+      }
+    }
+  },
+  "categoriesNameEmpty": "Give it a name.",
+  "@categoriesNameEmpty": {
+    "description": "Inline error when the category name is blank."
+  },
+  "categoriesNameDuplicate": "You already have a category with that name.",
+  "@categoriesNameDuplicate": {
+    "description": "Inline error when another category (archived ones too) has the same name, ignoring case."
+  },
+  "categoriesRefusedTransfers": "Transfers stays. Imports fall back to it.",
+  "@categoriesRefusedTransfers": {
+    "description": "Inline message when the user tries to archive or delete Transfers."
+  },
+  "categoriesRefusedLast": "Keep at least one category active.",
+  "@categoriesRefusedLast": {
+    "description": "Inline message when the user tries to archive or delete the last active category."
+  },
+  "categoriesSaveFailed": "Couldn’t save that change. Try again.",
+  "@categoriesSaveFailed": {
+    "description": "Snackbar shown when a category change fails to save; nothing changes."
+  },
+  "categoriesIconName": "{key, select, forkKnife{Fork and knife} shoppingCart{Shopping cart} airplaneTilt{Airplane} receipt{Receipt} shoppingBag{Shopping bag} heartbeat{Heartbeat} filmSlate{Film slate} arrowsLeftRight{Arrows} house{House} car{Car} gasPump{Fuel pump} coffee{Coffee cup} gift{Gift} graduationCap{Graduation cap} pawPrint{Paw print} barbell{Barbell} wrench{Wrench} lightning{Lightning} phone{Phone} tShirt{T-shirt} bus{Bus} book{Book} gameController{Game controller} piggyBank{Piggy bank} other{Icon}}",
+  "@categoriesIconName": {
+    "description": "TalkBack name of a category icon in the picker.",
+    "placeholders": {
+      "key": {
+        "type": "String",
+        "example": "coffee"
+      }
+    }
+  },
+  "categoriesColorName": "{name, select, food{Orange} groceries{Green} travel{Blue} bills{Purple} shopping{Pink} health{Teal} entertainment{Gold} transfers{Taupe} rose{Rose} amber{Amber} olive{Olive} emerald{Emerald} cyan{Cyan} indigo{Indigo} plum{Plum} slate{Slate} other{Color}}",
+  "@categoriesColorName": {
+    "description": "TalkBack name of a category color swatch; name is the part of the cat-* token after \"cat-\".",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "rose"
       }
     }
   }
