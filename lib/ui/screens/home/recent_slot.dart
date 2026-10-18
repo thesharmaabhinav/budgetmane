@@ -15,11 +15,13 @@ import '../../theme/app_tokens.dart';
 import '../../theme/app_typography.dart';
 import '../../widgets/swipe_reveal.dart';
 import '../../widgets/transaction_row.dart';
+import '../all_transactions/all_transactions_screen.dart';
 import '../transaction_sheet/deleted_snackbar.dart';
 import '../transaction_sheet/transaction_sheet.dart';
 
 /// Home's `recent` slot: a "RECENT" label over the latest transactions, or
-/// the empty-ledger message.
+/// the empty-ledger message. While the ledger has rows, "See all" beside the
+/// label pushes [AllTransactionsScreen] onto the Home tab's navigator.
 ///
 /// Tapping a row opens it in the transaction sheet. Swiping a manual row
 /// reveals Delete, which deletes it with Undo. The first time rows show, a
@@ -31,6 +33,7 @@ class RecentSlot extends ConsumerStatefulWidget {
   /// Keys, for tests.
   static const Key emptyKey = ValueKey('recentEmpty');
   static const Key hintKey = ValueKey('recentSwipeHint');
+  static const Key seeAllKey = ValueKey('recentSeeAll');
   static Key rowKey(String id) => ValueKey('recentRow$id');
   static Key swipeKey(String id) => ValueKey('recentSwipe$id');
   static Key deleteKey(String id) => ValueKey('recentDelete$id');
@@ -133,15 +136,38 @@ class _RecentSlotState extends ConsumerState<RecentSlot> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Semantics(
-            container: true,
-            header: true,
-            child: Text(
-              l10n.ledgerRecent.toUpperCase(),
-              style: AppTypography.labelCaps.copyWith(
-                color: colors.inkSecondary,
+          Row(
+            children: [
+              Expanded(
+                child: Semantics(
+                  container: true,
+                  header: true,
+                  child: Text(
+                    l10n.ledgerRecent.toUpperCase(),
+                    style: AppTypography.labelCaps.copyWith(
+                      color: colors.inkSecondary,
+                    ),
+                  ),
+                ),
               ),
-            ),
+              if (items != null && items.isNotEmpty)
+                TextButton(
+                  key: RecentSlot.seeAllKey,
+                  onPressed: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => const AllTransactionsScreen(),
+                    ),
+                  ),
+                  style: TextButton.styleFrom(
+                    minimumSize: const Size.square(AppSpacing.touchMin),
+                    foregroundColor: colors.inkPrimary,
+                    textStyle: AppTypography.body.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  child: Text(l10n.ledgerSeeAll),
+                ),
+            ],
           ),
           if (_hint) ...[
             const SizedBox(height: AppSpacing.s1),

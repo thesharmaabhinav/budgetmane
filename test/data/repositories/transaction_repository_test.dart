@@ -170,6 +170,37 @@ void main() {
     });
   });
 
+  group('watchAll', () {
+    test('is empty for an empty ledger', () async {
+      expect(await repository.watchAll().first, isEmpty);
+    });
+
+    test('every row, in the same order as watchRecent, no limit', () async {
+      final a = await add(merchant: 'a', occurredAt: 100, createdAt: 1);
+      final b = await add(merchant: 'b', occurredAt: 300, createdAt: 2);
+      final c = await add(merchant: 'c', occurredAt: 200, createdAt: 3);
+      final d = await add(merchant: 'd', occurredAt: 200, createdAt: 4);
+      for (var i = 0; i < 6; i++) {
+        await add(merchant: 'old$i', occurredAt: 10, createdAt: 10 + i);
+      }
+      final all = await repository.watchAll().first;
+      expect(all, hasLength(10));
+      expect(all.take(4), [b, d, c, a]);
+      expect(all, await repository.watchRecent(100).first);
+    });
+
+    test('re-emits after a delete', () async {
+      final t = await add();
+      final seen = <int>[];
+      final sub = repository.watchAll().listen((l) => seen.add(l.length));
+      await pumpEventQueue();
+      await repository.delete(t.id);
+      await pumpEventQueue();
+      await sub.cancel();
+      expect(seen, [1, 0]);
+    });
+  });
+
   group('updateManual', () {
     test(
       'writes only the editable fields and returns the stored row',

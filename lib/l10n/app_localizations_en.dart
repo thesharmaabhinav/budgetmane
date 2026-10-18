@@ -496,4 +496,31 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get ledgerSwipeHint => 'Swipe a row left to delete it.';
+
+  @override
+  String get ledgerSeeAll => 'See all';
+
+  @override
+  String get ledgerAllTitle => 'All transactions';
+
+  @override
+  String get ledgerSearchHint => 'Search merchants';
+
+  @override
+  String get ledgerFilterAll => 'All';
+
+  @override
+  String get ledgerFilterCounted => 'Counted';
+
+  @override
+  String get ledgerFilterReview => 'Review';
+
+  @override
+  String get ledgerFilterIgnored => 'Ignored';
+
+  @override
+  String get ledgerAllEmpty => 'Nothing matches.';
+
+  @override
+  String get ledgerAllLoadFailed => 'Couldn’t load your transactions.';
 }
