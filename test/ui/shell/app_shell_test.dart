@@ -335,19 +335,22 @@ void main() {
   testWidgets('content registered through AppRegistrations shows in the '
       'shell', (tester) async {
     final r = buildRegistrations()
-      ..homeSlots.register(HomeSlot.totals, (_) => const Text('totals'))
+      ..homeSlots.register(
+        HomeSlot.reviewPrompt,
+        (_) => const Text('slot probe'),
+      )
       ..addYouSection(
         10,
         YouSection(id: 'probe', builder: (_) => const Text('probe')),
       );
     await pumpShell(tester, registrations: r);
-    expect(find.text('totals'), findsOneWidget);
+    expect(find.text('slot probe'), findsOneWidget);
     expect(find.text('probe'), findsNothing);
 
     await tester.tap(find.text(l10n.appTabYou));
     await tester.pumpAndSettle();
     expect(find.text('probe'), findsOneWidget);
-    expect(find.text('totals'), findsNothing);
+    expect(find.text('slot probe'), findsNothing);
   });
 
   for (final (name, theme, colors, icons) in [

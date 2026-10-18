@@ -192,7 +192,7 @@
   },
   "ledgerAdd": "Add transaction",
   "@ledgerAdd": {
-    "description": "TalkBack label of the Home add button, which opens the transaction sheet."
+    "description": "Opens the transaction sheet: the TalkBack label of the Home add button, and the visible label of the button under the empty-ledger message on Home."
   },
   "ledgerSheetTitle": "Add transaction",
   "@ledgerSheetTitle": {
@@ -447,5 +447,39 @@
   "ledgerAllLoadFailed": "Couldn’t load your transactions.",
   "@ledgerAllLoadFailed": {
     "description": "Shown on All transactions when the ledger can't be read."
+  },
+  "ledgerThisPeriod": "This period",
+  "@ledgerThisPeriod": {
+    "description": "Header of the totals section on Home, shown in capitals."
+  },
+  "ledgerSpent": "Spent",
+  "@ledgerSpent": {
+    "description": "Heading of the column of this period's debit totals on Home, one line per currency."
+  },
+  "ledgerReceived": "Received",
+  "@ledgerReceived": {
+    "description": "Heading of the column of this period's credit totals on Home, one line per currency."
+  },
+  "ledgerTotalsEmpty": "Nothing counted this period.",
+  "@ledgerTotalsEmpty": {
+    "description": "Home totals section when the ledger has rows but none counts toward this period."
+  },
+  "ledgerTotalsLoadFailed": "Couldn’t work out this period’s totals.",
+  "@ledgerTotalsLoadFailed": {
+    "description": "Home totals section when the totals can't be read or computed."
+  },
+  "ledgerTotalsSemantics": "{label} this period: {amounts}",
+  "@ledgerTotalsSemantics": {
+    "description": "TalkBack label of a totals column on Home, for example 'Spent this period: ₹450, $12.99'.",
+    "placeholders": {
+      "label": {
+        "type": "String",
+        "example": "Spent"
+      },
+      "amounts": {
+        "type": "String",
+        "example": "₹450, $12.99"
+      }
+    }
   }
 }

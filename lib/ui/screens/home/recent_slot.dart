@@ -13,6 +13,7 @@ import '../../../state/transactions/transactions_provider.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_tokens.dart';
 import '../../theme/app_typography.dart';
+import '../../widgets/buttons/secondary_button.dart';
 import '../../widgets/swipe_reveal.dart';
 import '../../widgets/transaction_row.dart';
 import '../all_transactions/all_transactions_screen.dart';
@@ -20,7 +21,8 @@ import '../transaction_sheet/deleted_snackbar.dart';
 import '../transaction_sheet/transaction_sheet.dart';
 
 /// Home's `recent` slot: a "RECENT" label over the latest transactions, or
-/// the empty-ledger message. While the ledger has rows, "See all" beside the
+/// the empty-ledger message with an Add transaction button that opens the
+/// transaction sheet. While the ledger has rows, "See all" beside the
 /// label pushes [AllTransactionsScreen] onto the Home tab's navigator.
 ///
 /// Tapping a row opens it in the transaction sheet. Swiping a manual row
@@ -32,6 +34,7 @@ class RecentSlot extends ConsumerStatefulWidget {
 
   /// Keys, for tests.
   static const Key emptyKey = ValueKey('recentEmpty');
+  static const Key addKey = ValueKey('recentAdd');
   static const Key hintKey = ValueKey('recentSwipeHint');
   static const Key seeAllKey = ValueKey('recentSeeAll');
   static Key rowKey(String id) => ValueKey('recentRow$id');
@@ -178,13 +181,22 @@ class _RecentSlotState extends ConsumerState<RecentSlot> {
             ),
           ],
           const SizedBox(height: AppSpacing.s2),
-          if (items != null && items.isEmpty)
+          if (items != null && items.isEmpty) ...[
             Text(
               l10n.ledgerRecentEmpty,
               key: RecentSlot.emptyKey,
               style: AppTypography.body.copyWith(color: colors.inkSecondary),
-            )
-          else if (items != null)
+            ),
+            const SizedBox(height: AppSpacing.s3),
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: SecondaryButton(
+                key: RecentSlot.addKey,
+                label: l10n.ledgerAdd,
+                onPressed: () => showTransactionSheet(context),
+              ),
+            ),
+          ] else if (items != null)
             for (final item in items)
               row(item, peek: item.transaction.id == _peekId),
         ],

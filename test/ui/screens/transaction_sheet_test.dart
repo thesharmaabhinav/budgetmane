@@ -120,6 +120,10 @@ void main() {
     );
   }
 
+  /// [text] inside Home's recent slot (the totals slot shows amounts too).
+  Finder inRecent(String text) =>
+      find.descendant(of: find.byType(RecentSlot), matching: find.text(text));
+
   Future<List<TransactionRow>> rows() => db.select(db.transactions).get();
 
   bool hasFocus(WidgetTester tester, Key field) => tester
@@ -293,7 +297,7 @@ void main() {
       find.byType(TransactionTile),
     );
     expect(rowWidgets.first.transaction.merchant, 'Swiggy');
-    expect(find.text(l10n.ledgerAmountDebit('₹450')), findsOneWidget);
+    expect(inRecent(l10n.ledgerAmountDebit('₹450')), findsOneWidget);
 
     final row = (await tester.runAsync(rows))!.single;
     expect(row.id, matches(_v4));
@@ -314,7 +318,7 @@ void main() {
     await fill(tester, amount: '2000', merchant: 'Acme');
     await tapInSheet(tester, find.byKey(TransactionSheet.saveKey));
     expect((await tester.runAsync(rows))!.single.direction, 'credit');
-    expect(find.text(l10n.ledgerAmountCredit('₹2,000')), findsOneWidget);
+    expect(inRecent(l10n.ledgerAmountCredit('₹2,000')), findsOneWidget);
   });
 
   testWidgets('Save with nothing entered shows each error under its field', (
@@ -598,7 +602,7 @@ void main() {
       await tapInSheet(tester, find.byKey(TransactionSheet.saveKey));
 
       expect(find.byType(TransactionSheet), findsNothing);
-      expect(find.text('−₹500'), findsOneWidget);
+      expect(inRecent('−₹500'), findsOneWidget);
       final after = (await tester.runAsync(rows))!.single;
       expect(after.id, before.id);
       expect(after.amountMinor, 50000);
