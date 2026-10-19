@@ -1,4 +1,6 @@
 import com.android.build.api.artifact.SingleArtifact
+import com.android.build.api.variant.FilterConfiguration
+import java.util.Properties
 import javax.xml.parsers.DocumentBuilderFactory
 import org.w3c.dom.Element
 
@@ -11,6 +13,27 @@ plugins {
 // Flavors that opt into the `src/sms/` source set. Epic 3 adds a flavor here when it
 // wires `src/sms/`; READ_SMS in any other flavor's release manifest fails the build.
 val smsFlavors = setOf<String>()
+
+// Release signing (AD-13, ported from GymMane). The release workflow writes
+// `android/key.properties` from GitHub Secrets, with the keystore outside the workspace;
+// it is gitignored and never committed. Without it, release builds keep the debug key
+// (local builds and build.yml).
+val keystorePropertiesFile = rootProject.file("key.properties")
+val keystoreProperties = Properties().apply {
+    if (keystorePropertiesFile.exists()) {
+        // UTF-8, not the ISO-8859-1 stream default: CI writes the file as UTF-8.
+        keystorePropertiesFile.reader(Charsets.UTF_8).use { load(it) }
+    }
+}
+
+fun keystoreProperty(name: String): String =
+    keystoreProperties.getProperty(name)?.takeIf { it.isNotBlank() }
+        ?: throw GradleException("${keystorePropertiesFile.path} has no $name")
+
+// Per-ABI versionCode = flutter.versionCode * 10 + abi (AD-13, GymMane's codes). Flutter's
+// own `abi * 1000 + code` override is off (`force-version-code-ignoring-abi` in
+// gradle.properties); universal (non-split) outputs keep flutter.versionCode.
+val abiCodes = mapOf("armeabi-v7a" to 1, "arm64-v8a" to 2, "x86_64" to 3)
 
 android {
     namespace = "com.budgetmane.app"
@@ -45,10 +68,31 @@ android {
         includeInBundle = false
     }
 
+    if (keystorePropertiesFile.exists()) {
+        signingConfigs {
+            create("release") {
+                val keystore = file(keystoreProperty("storeFile"))
+                if (!keystore.isFile) {
+                    throw GradleException(
+                        "Release keystore ${keystore.path} (storeFile in " +
+                            "${keystorePropertiesFile.path}) does not exist",
+                    )
+                }
+                storeFile = keystore
+                storePassword = keystoreProperty("storePassword")
+                keyAlias = keystoreProperty("keyAlias")
+                keyPassword = keystoreProperty("keyPassword")
+            }
+        }
+    }
+
     buildTypes {
         release {
-            // Release signing comes from GitHub Secrets in Story 1.15; debug keys until then.
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = if (keystorePropertiesFile.exists()) {
+                signingConfigs.getByName("release")
+            } else {
+                signingConfigs.getByName("debug")
+            }
         }
     }
 }
@@ -133,6 +177,19 @@ androidComponents {
                 CheckReleaseManifestTask::checkedManifest,
             )
             .toTransform(SingleArtifact.MERGED_MANIFEST)
+    }
+
+    // Split APKs (`--split-per-abi`) get flutter.versionCode * 10 + abi.
+    onVariants { variant ->
+        variant.outputs.forEach { output ->
+            val abi = output.filters
+                .find { it.filterType == FilterConfiguration.FilterType.ABI }
+                ?.identifier
+            val abiCode = abiCodes[abi]
+            if (abiCode != null) {
+                output.versionCode.set(flutter.versionCode * 10 + abiCode)
+            }
+        }
     }
 }
 

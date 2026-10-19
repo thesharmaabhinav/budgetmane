@@ -2,8 +2,9 @@
 
 This spike checks AD-13, NFR4 and assumption A6: F-Droid accepts BudgetMane
 only if its release APKs contain no prebuilt binaries and two clean builds of
-one commit give the same APK contents. Story 1.15 builds its release workflow
-and F-Droid recipe on the settings below.
+one commit give the same APK contents. Story 1.15's release workflow
+(`.github/workflows/release.yml`, see `docs/release.md`) is built on the
+settings below; the F-Droid recipe follows in Story 6.3.
 
 ## Toolchain
 
@@ -28,6 +29,10 @@ flutter build apk --release --flavor fdroid --split-per-abi --split-debug-info=b
   `--build-name` or `--build-number`.
 - `--split-debug-info` keeps path-laden debug symbols out of `libapp.so`.
 - Outputs: `build/app/outputs/flutter-apk/app-{armeabi-v7a,arm64-v8a,x86_64}-fdroid-release.apk`.
+- versionCode (Story 1.15): `pubspec build number × 10 + abi`, with `armeabi-v7a`
+  1, `arm64-v8a` 2 and `x86_64` 3, set in `android/app/build.gradle.kts`.
+  `force-version-code-ignoring-abi=true` in `android/gradle.properties` turns
+  off Flutter's own `abi × 1000 + code` override, for F-Droid builds too.
 
 ## SQLite: compiled from source on Android
 
@@ -89,14 +94,15 @@ This turns `-Wl,-z,max-page-size=16384` (the Android branch of
 `repro-build` (matrix `[a, b]`) builds on two independent runners and uploads
 `apks-a` and `apks-b`. `repro-compare` runs `apksigcopier compare` (pinned
 1.1.1, with `apksigner` from the runner's newest build-tools) for each ABI.
-Until Story 1.15 each runner signs with its own debug key, so the APK bytes
-always differ in the signature block. `apksigcopier compare` copies the
+`build.yml` never sees the release key, so each runner signs with its own
+debug key and the APK bytes always differ in the signature block. `apksigcopier compare` copies the
 signature of the first APK onto the second and checks that the result
 verifies, which is how F-Droid checks a reproducible build against upstream.
 On a mismatch the job runs `diffoscope` on that ABI's pair and uploads the
 report as the `diffoscope` artifact.
 
-Each `repro-build` run also fails if:
+Each `repro-build` run, and the release build in `release.yml`, also fails if
+(both call `tool/ci/check_native_libs.sh`):
 
 - any `.dart_tool/hooks_runner/shared/sqlite3/build/download-*` directory
   exists, or the build log mentions `github.com/simolus3`;
@@ -104,8 +110,9 @@ Each `repro-build` run also fails if:
   `asset_hashes.dart` (that is, it is a prebuilt asset);
 - `libsqlite3.so` or `libdartjni.so` has a GNU build-id note.
 
-The repro jobs run on pushes to `main`, on pull requests, on
-`workflow_dispatch`, and on a branch push whose head commit message contains
+The repro jobs run on pushes to `main`, on `v*` tag pushes (so each released
+commit has a repro proof), on pull requests, on `workflow_dispatch`, and on a
+branch push whose head commit message contains
 `[repro]` (since `workflow_dispatch` only works once the workflow is on `main`).
 
 ## Results
@@ -168,27 +175,27 @@ each runner signs with its own debug key:
 
 The two GitHub runners stand in for F-Droid's build server, which builds at
 the same path with the same `PUB_CACHE`. A real `fdroid build` has not been
-run yet; Story 1.15 does that with the final recipe.
+run yet; Story 6.3 does that with the final recipe.
 
 ## Draft F-Droid recipe
 
-For `metadata/com.budgetmane.app.yml` in `fdroiddata`. Story 1.15 finalizes
+For `metadata/com.budgetmane.app.yml` in `fdroiddata`. Story 6.3 finalizes
 it, with the real version, commit and signer. `versionName`, `versionCode`
-and `commit` below are placeholders: `--split-per-abi` adds an ABI-specific
-offset to the `pubspec.yaml` build number, so the arm64 APK's versionCode is
-not `1`, and Story 1.15 sets each entry's value from its APK.
+and `commit` below are placeholders: each split APK's versionCode is the
+`pubspec.yaml` build number × 10 + abi (Story 1.15), so the arm64 APK of build
+`1` has versionCode `12`, and Story 6.3 sets each entry's value from its APK.
 
 ```yaml
 Builds:
-  - versionName: <placeholder, Story 1.15>
-    versionCode: <placeholder: the arm64-v8a APK's ABI-offset versionCode>
-    commit: <placeholder, Story 1.15>
+  - versionName: <placeholder, Story 6.3>
+    versionCode: <placeholder: build × 10 + 2 for arm64-v8a>
+    commit: <placeholder, Story 6.3>
     output: build/app/outputs/flutter-apk/app-arm64-v8a-fdroid-release.apk
     srclibs:
       - flutter@3.47.7
     ndk: 28.2.13676358
     prebuild:
-      # TODO(Story 1.15): relocate the source to /home/runner/work/budgetmane/budgetmane
+      # TODO(Story 6.3): relocate the source to /home/runner/work/budgetmane/budgetmane
       # before anything else runs, so every embedded path matches the CI builds.
       # Every later step, and the build, must run from that directory.
       - export PUB_CACHE=$(pwd)/.pub-cache
@@ -199,37 +206,49 @@ Builds:
       - export PUB_CACHE=$(pwd)/.pub-cache
       - $$flutter$$/bin/flutter build apk --release --flavor fdroid --split-per-abi --split-debug-info=build/symbols
 
-AllowedAPKSigningKeys: <release key fingerprint, Story 1.15>
+AllowedAPKSigningKeys: <release key fingerprint (RELEASE_CERT_SHA256), Story 6.3>
 ```
 
 One build entry per ABI, with `output` set to
 `app-<abi>-fdroid-release.apk` and that APK's versionCode. The recipe has no
 `scandelete` for `.pub-cache`: the build needs the pub cache that `prebuild`
-fills. Story 1.15 settles any scanner exceptions the pub cache needs.
+fills. Story 6.3 settles any scanner exceptions the pub cache needs.
 
 ## Story 1.15 must
 
-- [ ] Keep the build command, `PUB_CACHE` and workspace path exactly as above.
+Story 1.15 did the items ticked below in `.github/workflows/release.yml`,
+`tool/ci/check_native_libs.sh` and `android/`. The F-Droid recipe items move
+to Story 6.3 (F-Droid metadata and recipe, with 6.6 submitting it), and the
+emulator item stays in `deferred-work.md`.
+
+- [x] Keep the build command, `PUB_CACHE` and workspace path exactly as above.
 - [ ] Relocate the source to `/home/runner/work/budgetmane/budgetmane` in the
       recipe's `prebuild`, before `pub get`, and run every later step from there.
+      (Story 6.3)
 - [ ] Keep the NDK pinned to 28.2.13676358: the `ndk:` key in the recipe, and
       `flutter.ndkVersion` (or an explicit `ndkVersion`) in the app build.
-- [ ] Apply the jni `sed` patch before building the release APKs, and only to the
+      (The app build is unchanged; the recipe's `ndk:` key is Story 6.3.)
+- [x] Apply the jni `sed` patch before building the release APKs, and only to the
       workspace pub cache.
-- [ ] Keep `hooks.user_defines.sqlite3` in `pubspec.yaml`, and keep the
+- [x] Keep `hooks.user_defines.sqlite3` in `pubspec.yaml`, and keep the
       no-download and build-id checks from `repro-build`.
 - [ ] When `package:sqlite3` is upgraded, replace `third_party/sqlite/` with the
       amalgamation of the SQLite version it bundles and update its README hashes.
+      (Standing rule, on each upgrade.)
 - [ ] When `package:jni` is upgraded, check that the `sed` still matches its
       `CMakeLists.txt` (the `grep` in `repro-build` fails otherwise).
-- [ ] Sign with the release key from GitHub Secrets, and publish the
-      `AllowedAPKSigningKeys` fingerprint in the recipe.
-- [ ] Keep `repro-compare` passing on every release commit; with one release key,
-      a direct `apksigcopier compare` against F-Droid's unsigned build is the check.
+      (Standing rule, on each upgrade.)
+- [x] Sign with the release key from GitHub Secrets; `release.yml` pins its
+      SHA-256 in the `RELEASE_CERT_SHA256` repository variable.
+- [ ] Publish the `AllowedAPKSigningKeys` fingerprint in the recipe. (Story 6.3)
+- [x] Keep `repro-compare` passing on every release commit: `build.yml`'s repro
+      jobs also run on `v*` tag pushes. With one release key, a direct
+      `apksigcopier compare` against F-Droid's unsigned build is the check
+      (Story 6.3).
 - [ ] Set the per-ABI versionName, versionCode, commit and `output` entries in the
-      final recipe.
+      final recipe. (Story 6.3)
 - [ ] Settle any F-Droid scanner exceptions for `.pub-cache` without deleting it
-      before the build.
+      before the build. (Story 6.3)
 - [ ] Run `integration_test/sqlite_source_test.dart` on an emulator in CI (for
       example with `reactivecircus/android-emulator-runner`), on each ABI the
-      runners can emulate.
+      runners can emulate. (Deferred; see `deferred-work.md`.)

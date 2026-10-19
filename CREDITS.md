@@ -46,6 +46,16 @@ GNU GPLv3, the same license as BudgetMane:
   `--build-id=none` to the `-Wl,` link options in `jni`'s `CMakeLists.txt`,
   from GymMane's `.github/workflows/build-apk.yml`, so `libdartjni.so` builds
   reproducibly.
+- `android/app/build.gradle.kts`: release signing from `android/key.properties`
+  (falling back to the debug key without it) and the per-ABI versionCode map
+  (`armeabi-v7a` 1, `arm64-v8a` 2, `x86_64` 3, `code × 10 + abi`), from
+  GymMane's `android/app/build.gradle.kts`; the versionCode moved to
+  `androidComponents.onVariants`, with Flutter's own override turned off.
+- `.github/workflows/release.yml`: the jni `sed` patch, the signing step that
+  writes the keystore and `key.properties` from GitHub Secrets, and the
+  reproducible build command, from GymMane's `.github/workflows/build-apk.yml`;
+  the keystore moved to `$RUNNER_TEMP`, the trigger is a `v*` tag push, and
+  publishing uses the `gh` CLI.
 
 ## SQLite
 
