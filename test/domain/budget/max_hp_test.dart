@@ -7,6 +7,7 @@ import 'package:budgetmane/domain/budget/rules/budget_period.dart';
 import 'package:budgetmane/domain/budget/rules/hp.dart';
 import 'package:budgetmane/domain/budget/rules/max_hp.dart';
 import 'package:budgetmane/domain/budget/rules/net_spend.dart';
+import 'package:budgetmane/domain/errors/model/money_overflow_error.dart';
 import 'package:budgetmane/domain/ledger/model/transaction.dart';
 import 'package:budgetmane/domain/ledger/model/transaction_direction.dart';
 import 'package:budgetmane/domain/ledger/model/transaction_origin.dart';
@@ -229,9 +230,10 @@ void main() {
 
     expect(first, inr(7500));
     expect(second, first);
-    // One net spend each for March and April on the first call; none after.
-    expect(afterFirst, 2);
-    expect(ledger.iterations, 2);
+    // One pass over the ledger (March's and April's net spends together) on
+    // the first call; none after.
+    expect(afterFirst, 1);
+    expect(ledger.iterations, 1);
     expect(memo, {
       ('b', march.startUtcMs): inr(8000),
       ('b', april.startUtcMs): inr(7000),
@@ -241,7 +243,7 @@ void main() {
     // A later period reuses the memo instead of walking back to March.
     final june = TimeRange(istMs(2026, 6, 1), istMs(2026, 7, 1));
     expect(maxHpOf(food(), june, ledger, memo: memo), inr(8000));
-    expect(ledger.iterations, 3);
+    expect(ledger.iterations, 2);
     expect(memo.length, 4);
 
     // carriedPenalty shares the memo.
@@ -316,5 +318,92 @@ void main() {
     final memo = <(String, int), Money>{};
     expect(compute(memo: memo), inr(2100));
     expect(memo.length, 60);
+  });
+
+  group('the one-pass net spend matches netSpend over March', () {
+    Transaction row(
+      String id,
+      int amount,
+      int at, {
+      TransactionDirection direction = TransactionDirection.debit,
+      String categoryId = 'food',
+      String currency = 'INR',
+      Money? converted,
+    }) => Transaction(
+      id: id,
+      direction: direction,
+      amount: Money(amount, currency),
+      converted: converted,
+      merchant: 'Shop',
+      categoryId: categoryId,
+      occurredAt: at,
+      createdAt: at,
+      origin: TransactionOrigin.manual,
+      status: TransactionStatus.manual,
+    );
+
+    /// April's max HP from March's [netSpend], per AD-7.
+    Money expectedAprilMax(List<Transaction> ledger) {
+      final debt = netSpend(food(), march, ledger) - inr(8000);
+      final carried = debt < inr(0) ? inr(0) : debt;
+      final shrunk = inr(8000) - carried;
+      return shrunk < inr(0) ? inr(0) : shrunk;
+    }
+
+    void expectMatches(List<Transaction> ledger, Money aprilMax) {
+      expect(expectedAprilMax(ledger), aprilMax, reason: 'fixture');
+      expect(maxHpOf(food(), april, ledger), aprilMax);
+      expect(carriedOf(food(), april, ledger), inr(8000) - aprilMax);
+    }
+
+    test('a credit in March subtracts', () {
+      expectMatches([
+        row('m', 9500, istMs(2026, 3, 15)),
+        row(
+          'r',
+          600,
+          istMs(2026, 3, 20),
+          direction: TransactionDirection.credit,
+        ),
+      ], inr(7100));
+    });
+
+    test('a row of another category is ignored', () {
+      expectMatches([
+        row('m', 9000, istMs(2026, 3, 15)),
+        row('t', 5000, istMs(2026, 3, 16), categoryId: 'travel'),
+      ], inr(7000));
+    });
+
+    test('a USD row counts by its INR converted amount', () {
+      expectMatches([
+        row('m', 8000, istMs(2026, 3, 15)),
+        row(
+          'usd',
+          1200,
+          istMs(2026, 3, 18),
+          currency: 'USD',
+          converted: inr(1500),
+        ),
+      ], inr(6500));
+    });
+
+    test('a debit at exactly Apr 1 00:00 belongs to April', () {
+      expectMatches([
+        row('m', 8500, istMs(2026, 3, 15)),
+        row('edge', 4000, istMs(2026, 4, 1)),
+      ], inr(7500));
+    });
+  });
+
+  test('an overflowing March net spend makes April max HP throw', () {
+    final ledger = [
+      debit('big-1', 0x7FFFFFFFFFFFFFF0, istMs(2026, 3, 15)),
+      debit('big-2', 0x7FFFFFFFFFFFFFF0, istMs(2026, 3, 16)),
+    ];
+    expect(
+      () => maxHpOf(food(), april, ledger),
+      throwsA(isA<MoneyOverflowError>()),
+    );
   });
 }

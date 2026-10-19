@@ -1,4 +1,7 @@
+import '../../errors/model/money_overflow_error.dart';
 import '../../ledger/model/transaction.dart';
+import '../../ledger/model/transaction_direction.dart';
+import '../../ledger/rules/counted.dart';
 import '../../money/model/money.dart';
 import '../../time/model/clock.dart';
 import '../../time/model/time_range.dart';
@@ -120,17 +123,26 @@ Money maxHp(
     current = previous;
   }
 
+  // The net spend of every period whose debt the fold reads (all but the
+  // newest), from one pass over the ledger instead of one pass per period.
+  final spends = _NetSpends(budget, [
+    ?basePeriod,
+    ...chain.reversed.take(chain.length - 1),
+  ], ledger);
+
   // Fold forward, oldest first.
   final zero = Money(0, budget.currency);
   var previousPeriod = basePeriod;
   var previousMaxHp = baseMaxHp;
+  var spendIndex = 0;
   for (final p in chain.reversed) {
     final limit = _limitOf(budget, limits, p);
     final Money result;
     if (previousPeriod == null || previousMaxHp == null) {
       result = limit;
     } else {
-      final carried = _debtOf(budget, previousPeriod, previousMaxHp, ledger);
+      final previousHp = hp(previousMaxHp, spends.at(spendIndex++));
+      final carried = previousHp < zero ? -previousHp : zero;
       final shrunk = limit - carried;
       result = shrunk < zero ? zero : shrunk;
     }
@@ -162,6 +174,68 @@ TimeRange? _previousPeriod(
     periodStartDay: periodStartDay,
     clock: clock,
   );
+}
+
+/// [netSpend] of each of [periods] (disjoint, oldest first) for [budget],
+/// from one pass over [ledger].
+///
+/// Each period's sum adds the same rows in the same order as [netSpend], so
+/// the values are identical. An overflow in one period's sum is kept and
+/// rethrown only when [at] reads that period, as [netSpend] would throw then.
+final class _NetSpends {
+  _NetSpends(Budget budget, this._periods, Iterable<Transaction> ledger)
+    : _zero = Money(0, budget.currency) {
+    final count = _periods.length;
+    _sums = List.filled(count, _zero);
+    _errors = List.filled(count, null);
+    if (count == 0) return;
+    for (final t in ledger) {
+      if (!isCounted(t) || t.categoryId != budget.categoryId) continue;
+      final i = _indexContaining(t.occurredAt);
+      if (i < 0 || _errors[i] != null) continue;
+      final amount = countedAmount(t, budget);
+      if (amount == null) continue;
+      try {
+        _sums[i] = switch (t.direction) {
+          TransactionDirection.debit => _sums[i] + amount,
+          TransactionDirection.credit => _sums[i] - amount,
+        };
+      } on MoneyOverflowError catch (error, stackTrace) {
+        _errors[i] = (error, stackTrace);
+      }
+    }
+  }
+
+  final List<TimeRange> _periods;
+  final Money _zero;
+  late final List<Money> _sums;
+  late final List<(Object, StackTrace)?> _errors;
+
+  /// The net spend of the [index]th period, floored at 0.
+  Money at(int index) {
+    final error = _errors[index];
+    if (error != null) Error.throwWithStackTrace(error.$1, error.$2);
+    final sum = _sums[index];
+    return sum < _zero ? _zero : sum;
+  }
+
+  /// The index of the period containing [utcMs], or -1.
+  int _indexContaining(int utcMs) {
+    var low = 0;
+    var high = _periods.length - 1;
+    while (low <= high) {
+      final mid = (low + high) >> 1;
+      final p = _periods[mid];
+      if (utcMs < p.startUtcMs) {
+        high = mid - 1;
+      } else if (utcMs >= p.endUtcMs) {
+        low = mid + 1;
+      } else {
+        return mid;
+      }
+    }
+    return -1;
+  }
 }
 
 /// `max(0, −hp)` of [period] given its max HP: the debt it carries forward.
