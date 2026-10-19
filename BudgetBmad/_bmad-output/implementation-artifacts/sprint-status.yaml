@@ -29,7 +29,7 @@
 # - Dev moves story to 'review', then runs code-review (fresh context, different LLM recommended)
 # - Retrospective appends its action items to action_items; the status view surfaces open ones
 generated: 10-16-2026 17:30
-last_updated: 10-19-2026 09:00
+last_updated: 10-19-2026 18:00
 project: BudgetMane
 project_key: NOKEY
 tracking_system: file-system
@@ -53,9 +53,9 @@ development_status:
   1-15-signed-release-workflow: done
   epic-1-retrospective: optional
 
-  epic-2: backlog
-  2-1-budget-model-and-repository: backlog
-  2-2-periods-net-spend-and-hp-rules: backlog
+  epic-2: in-progress
+  2-1-budget-model-and-repository: done
+  2-2-periods-net-spend-and-hp-rules: done
   2-3-penalty-carry-and-overall-health-rules: backlog
   2-4-period-game-terms: backlog
   2-5-game-snapshot-and-clock-tick: backlog
