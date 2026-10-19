@@ -482,6 +482,238 @@
       }
     }
   },
+  "budgetTab": "Budgets",
+  "@budgetTab": {
+    "description": "Nav pill label for the Budgets tab."
+  },
+  "budgetTitle": "Budgets",
+  "@budgetTitle": {
+    "description": "Title at the top of the Budgets tab."
+  },
+  "budgetEmpty": "Give a category a health bar.",
+  "@budgetEmpty": {
+    "description": "Shown on the Budgets tab when there are no active budgets, above the New budget button."
+  },
+  "budgetNew": "New budget",
+  "@budgetNew": {
+    "description": "Button on the Budgets tab that opens the Budget sheet, and the sheet's title."
+  },
+  "budgetAllBudgeted": "Every category already has a budget.",
+  "@budgetAllBudgeted": {
+    "description": "Shown under the disabled New budget button when no unarchived category is free for a budget."
+  },
+  "budgetLoadFailed": "Couldn’t load your budgets.",
+  "@budgetLoadFailed": {
+    "description": "Shown on the Budgets tab when the budgets can't be read or worked out."
+  },
+  "budgetCategory": "Category",
+  "@budgetCategory": {
+    "description": "Label above the category choices in the Budget sheet; shown in capitals."
+  },
+  "budgetCategoryEmpty": "Pick a category.",
+  "@budgetCategoryEmpty": {
+    "description": "Inline error in the Budget sheet when no category is chosen."
+  },
+  "budgetCurrency": "Currency",
+  "@budgetCurrency": {
+    "description": "Label of the budget currency field, and the title of its currency picker."
+  },
+  "budgetCurrencySemantics": "Currency, {code}, {name}",
+  "@budgetCurrencySemantics": {
+    "description": "TalkBack label of the currency button in the Budget sheet.",
+    "placeholders": {
+      "code": {
+        "type": "String",
+        "example": "INR"
+      },
+      "name": {
+        "type": "String",
+        "example": "Indian Rupee"
+      }
+    }
+  },
+  "budgetLimit": "Limit",
+  "@budgetLimit": {
+    "description": "Label of the field for the budget's spending limit per period."
+  },
+  "budgetLimitInvalid": "Enter a limit above 0.",
+  "@budgetLimitInvalid": {
+    "description": "Inline error when the budget limit is empty, malformed or zero."
+  },
+  "budgetLimitTooManyDecimals": "{count, plural, =0{{currency} has no decimal places.} =1{{currency} has 1 decimal place.} other{{currency} has {count} decimal places.}}",
+  "@budgetLimitTooManyDecimals": {
+    "description": "Inline error when the budget limit has more decimal places than its currency allows.",
+    "placeholders": {
+      "currency": {
+        "type": "String",
+        "example": "JPY"
+      },
+      "count": {
+        "type": "int",
+        "example": "0"
+      }
+    }
+  },
+  "budgetCarry": "Carry overspending",
+  "@budgetCarry": {
+    "description": "Label of the toggle that turns on penalty carry for a budget."
+  },
+  "budgetCarryHint": "Overspending shrinks next month’s bar.",
+  "@budgetCarryHint": {
+    "description": "Explanation under the carry toggle: debt at the end of a period lowers the next period's max HP."
+  },
+  "budgetSave": "Create budget",
+  "@budgetSave": {
+    "description": "Button that saves the Budget sheet and creates the budget."
+  },
+  "budgetSaveFailed": "Couldn’t create that budget. Try again.",
+  "@budgetSaveFailed": {
+    "description": "Inline message when creating the budget is refused or fails in storage; the sheet stays open."
+  },
+  "budgetHpLabel": "{hp} / {maxHp}",
+  "@budgetHpLabel": {
+    "description": "Health bar label: HP left, then max HP.",
+    "placeholders": {
+      "hp": {
+        "type": "String",
+        "example": "₹3,200"
+      },
+      "maxHp": {
+        "type": "String",
+        "example": "₹8,000"
+      }
+    }
+  },
+  "budgetDebtLabel": "−{amount} debt",
+  "@budgetDebtLabel": {
+    "description": "Health bar label when HP is below zero, with a minus sign.",
+    "placeholders": {
+      "amount": {
+        "type": "String",
+        "example": "₹1,200"
+      }
+    }
+  },
+  "budgetCarryCoversAll": "Carried debt covers this whole month.",
+  "@budgetCarryCoversAll": {
+    "description": "Shown under a health bar whose whole limit is taken by debt carried from the period before."
+  },
+  "budgetBand": "{band, select, healthy{healthy} low{low} other{in debt}}",
+  "@budgetBand": {
+    "description": "Band word TalkBack reads for a health bar; band is healthy, low or debt.",
+    "placeholders": {
+      "band": {
+        "type": "String",
+        "example": "low"
+      }
+    }
+  },
+  "budgetBarSemantics": "{category} budget, {hp} of {maxHp} left, {percent} percent, {band}",
+  "@budgetBarSemantics": {
+    "description": "TalkBack label of a health bar that is not in debt.",
+    "placeholders": {
+      "category": {
+        "type": "String",
+        "example": "Food"
+      },
+      "hp": {
+        "type": "String",
+        "example": "₹3,200"
+      },
+      "maxHp": {
+        "type": "String",
+        "example": "₹8,000"
+      },
+      "percent": {
+        "type": "int",
+        "example": "40"
+      },
+      "band": {
+        "type": "String",
+        "example": "low"
+      }
+    }
+  },
+  "budgetDebtSemantics": "{category} budget, {amount} in debt",
+  "@budgetDebtSemantics": {
+    "description": "TalkBack label of a health bar whose HP is below zero.",
+    "placeholders": {
+      "category": {
+        "type": "String",
+        "example": "Food"
+      },
+      "amount": {
+        "type": "String",
+        "example": "₹1,200"
+      }
+    }
+  },
+  "budgetDaysLeft": "{count, plural, =1{1 day left} other{{count} days left}}",
+  "@budgetDaysLeft": {
+    "description": "Budget card period label: local days left in the period, today included.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "12"
+      }
+    }
+  },
+  "budgetLastDay": "Last day",
+  "@budgetLastDay": {
+    "description": "Budget card period label on the period's last local day."
+  },
+  "budgetStreakSemantics": "{count, plural, =1{1 period survived in a row} other{{count} periods survived in a row}}",
+  "@budgetStreakSemantics": {
+    "description": "TalkBack label of the flame and count on a budget card.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "3"
+      }
+    }
+  },
+  "budgetCarryOnSemantics": "Overspending carries into next month",
+  "@budgetCarryOnSemantics": {
+    "description": "TalkBack label of the carry icon on a budget card whose penalty carry is on."
+  },
+  "budgetCarriedSemantics": "{amount} carried from last period",
+  "@budgetCarriedSemantics": {
+    "description": "TalkBack note added to a health bar's label when debt carried from the period before shrinks the bar.",
+    "placeholders": {
+      "amount": {
+        "type": "String",
+        "example": "₹1,000"
+      }
+    }
+  },
+  "budgetSemanticsWithNote": "{sentence}. {note}",
+  "@budgetSemanticsWithNote": {
+    "description": "Joins a health bar's TalkBack label and an extra note about carried debt.",
+    "placeholders": {
+      "sentence": {
+        "type": "String",
+        "example": "Food budget, ₹7,000 of ₹7,000 left, 100 percent, healthy"
+      },
+      "note": {
+        "type": "String",
+        "example": "₹1,000 carried from last period"
+      }
+    }
+  },
+  "budgetCurrencyValue": "{code}  {name}",
+  "@budgetCurrencyValue": {
+    "description": "Value shown in the Budget sheet's currency field: the ISO code, then the currency name.",
+    "placeholders": {
+      "code": {
+        "type": "String",
+        "example": "INR"
+      },
+      "name": {
+        "type": "String",
+        "example": "Indian Rupee"
+      }
+    }
+  },
   "onboardingProgress": "Step {current} of {total}",
   "@onboardingProgress": {
     "description": "Progress label at the top of first-run onboarding.",

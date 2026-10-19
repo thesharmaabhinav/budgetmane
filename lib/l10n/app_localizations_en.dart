@@ -546,6 +546,150 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get budgetTab => 'Budgets';
+
+  @override
+  String get budgetTitle => 'Budgets';
+
+  @override
+  String get budgetEmpty => 'Give a category a health bar.';
+
+  @override
+  String get budgetNew => 'New budget';
+
+  @override
+  String get budgetAllBudgeted => 'Every category already has a budget.';
+
+  @override
+  String get budgetLoadFailed => 'Couldn’t load your budgets.';
+
+  @override
+  String get budgetCategory => 'Category';
+
+  @override
+  String get budgetCategoryEmpty => 'Pick a category.';
+
+  @override
+  String get budgetCurrency => 'Currency';
+
+  @override
+  String budgetCurrencySemantics(String code, String name) {
+    return 'Currency, $code, $name';
+  }
+
+  @override
+  String get budgetLimit => 'Limit';
+
+  @override
+  String get budgetLimitInvalid => 'Enter a limit above 0.';
+
+  @override
+  String budgetLimitTooManyDecimals(String currency, int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$currency has $count decimal places.',
+      one: '$currency has 1 decimal place.',
+      zero: '$currency has no decimal places.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get budgetCarry => 'Carry overspending';
+
+  @override
+  String get budgetCarryHint => 'Overspending shrinks next month’s bar.';
+
+  @override
+  String get budgetSave => 'Create budget';
+
+  @override
+  String get budgetSaveFailed => 'Couldn’t create that budget. Try again.';
+
+  @override
+  String budgetHpLabel(String hp, String maxHp) {
+    return '$hp / $maxHp';
+  }
+
+  @override
+  String budgetDebtLabel(String amount) {
+    return '−$amount debt';
+  }
+
+  @override
+  String get budgetCarryCoversAll => 'Carried debt covers this whole month.';
+
+  @override
+  String budgetBand(String band) {
+    String _temp0 = intl.Intl.selectLogic(band, {
+      'healthy': 'healthy',
+      'low': 'low',
+      'other': 'in debt',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String budgetBarSemantics(
+    String category,
+    String hp,
+    String maxHp,
+    int percent,
+    String band,
+  ) {
+    return '$category budget, $hp of $maxHp left, $percent percent, $band';
+  }
+
+  @override
+  String budgetDebtSemantics(String category, String amount) {
+    return '$category budget, $amount in debt';
+  }
+
+  @override
+  String budgetDaysLeft(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count days left',
+      one: '1 day left',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get budgetLastDay => 'Last day';
+
+  @override
+  String budgetStreakSemantics(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count periods survived in a row',
+      one: '1 period survived in a row',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get budgetCarryOnSemantics => 'Overspending carries into next month';
+
+  @override
+  String budgetCarriedSemantics(String amount) {
+    return '$amount carried from last period';
+  }
+
+  @override
+  String budgetSemanticsWithNote(String sentence, String note) {
+    return '$sentence. $note';
+  }
+
+  @override
+  String budgetCurrencyValue(String code, String name) {
+    return '$code  $name';
+  }
+
+  @override
   String onboardingProgress(int current, int total) {
     return 'Step $current of $total';
   }

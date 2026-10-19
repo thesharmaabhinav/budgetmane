@@ -25,6 +25,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import '../../support/fixed_clock.dart';
 import '../../support/onboarded.dart';
+import '../../support/still_clock_tick.dart';
 import '../../support/test_database.dart';
 import '../shell/shell_harness.dart' show english;
 
@@ -44,6 +45,7 @@ void main() {
     container = ProviderContainer(
       overrides: [
         databaseProvider.overrideWithValue(db),
+        stillClockTickOverride(),
         clockProvider.overrideWithValue(
           FixedClock(now, offsetAt: fixedZone(ist)),
         ),
@@ -220,6 +222,7 @@ void main() {
     final failing = ProviderContainer(
       overrides: [
         databaseProvider.overrideWithValue(db),
+        stillClockTickOverride(),
         clockProvider.overrideWithValue(
           FixedClock(now, offsetAt: fixedZone(ist)),
         ),

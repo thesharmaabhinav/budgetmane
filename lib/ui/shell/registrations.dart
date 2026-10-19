@@ -1,5 +1,6 @@
 import 'package:phosphoricons_flutter/phosphoricons_flutter.dart';
 
+import '../screens/budgets/register_budgets.dart';
 import '../screens/categories/register_categories.dart';
 import '../screens/home/home_screen.dart';
 import '../screens/home/register_transactions.dart';
@@ -43,6 +44,7 @@ abstract final class OnboardingOrder {
 /// Stable tab ids.
 abstract final class TabId {
   static const String home = 'home';
+  static const String budgets = 'budgets';
   static const String you = 'you';
 }
 
@@ -55,6 +57,7 @@ abstract final class TabId {
 AppRegistrations buildRegistrations() {
   final r = AppRegistrations();
   registerHome(r);
+  registerBudgets(r);
   registerYou(r);
   registerCategories(r);
   registerSettings(r);

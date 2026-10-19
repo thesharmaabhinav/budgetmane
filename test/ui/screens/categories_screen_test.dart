@@ -16,6 +16,7 @@ import '../../data/repositories/category_repository_test.dart'
     show failCategoryWrites, insertTransaction;
 import '../../support/fixed_clock.dart';
 import '../../support/onboarded.dart';
+import '../../support/still_clock_tick.dart';
 import '../../support/test_database.dart';
 import '../shell/shell_harness.dart' show english;
 
@@ -35,6 +36,7 @@ void main() {
     container = ProviderContainer(
       overrides: [
         databaseProvider.overrideWithValue(db),
+        stillClockTickOverride(),
         clockProvider.overrideWithValue(FixedClock(now)),
       ],
     );
