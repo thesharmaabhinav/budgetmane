@@ -1,0 +1,111 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../domain/budget/model/budget.dart';
+import '../domain/budget/model/budget_limit.dart';
+import '../domain/budget/model/budget_reset.dart';
+import '../domain/budget/rules/budget_period.dart';
+import '../domain/game/model/game_snapshot.dart';
+import '../domain/ledger/model/transaction.dart';
+import '../domain/ledger/rules/counted.dart';
+import '../domain/time/model/time_range.dart';
+import 'budget/budget_repository_provider.dart';
+import 'clock_provider.dart';
+import 'clock_tick_provider.dart';
+import 'settings/settings_provider.dart';
+import 'transactions/transactions_provider.dart';
+
+// A failed read of a local database is not expected to recover, so none of
+// these streams is retried: the error reaches the snapshot at once.
+
+final _countedTransactionsProvider = StreamProvider<List<Transaction>>(
+  retry: (_, _) => null,
+  (ref) => ref
+      .watch(transactionRepositoryProvider)
+      .watchAll()
+      .map(
+        (ledger) => [
+          for (final t in ledger)
+            if (isCounted(t)) t,
+        ],
+      ),
+);
+
+final _budgetsProvider = StreamProvider<List<Budget>>(
+  retry: (_, _) => null,
+  (ref) => ref.watch(budgetRepositoryProvider).watchBudgets(),
+);
+
+final _limitsProvider = StreamProvider<List<BudgetLimit>>(
+  retry: (_, _) => null,
+  (ref) => ref.watch(budgetRepositoryProvider).watchLimits(),
+);
+
+final _resetsProvider = StreamProvider<List<BudgetReset>>(
+  retry: (_, _) => null,
+  (ref) => ref.watch(budgetRepositoryProvider).watchResets(),
+);
+
+/// The single [GameSnapshot] every budget and game value derives from
+/// (AD-8). This is the only place that builds one.
+///
+/// It re-emits on every change to the transactions, budgets, budget_limits
+/// and budget_resets tables (drift watch streams), on every [settingsProvider]
+/// change, and on every [clockTickProvider] tick (local midnight, app resume,
+/// device time changes). It is loading until every stream has emitted, and an
+/// error as soon as any of them fails; nothing is retried. Nothing derived is
+/// stored (AD-2).
+final gameSnapshotProvider = Provider<AsyncValue<GameSnapshot>>((ref) {
+  final transactions = ref.watch(_countedTransactionsProvider);
+  final budgets = ref.watch(_budgetsProvider);
+  final limits = ref.watch(_limitsProvider);
+  final resets = ref.watch(_resetsProvider);
+  final settings = ref.watch(settingsProvider);
+  final nowUtcMs = ref.watch(clockTickProvider);
+  final clock = ref.watch(clockProvider);
+
+  for (final source in <AsyncValue<Object?>>[
+    transactions,
+    budgets,
+    limits,
+    resets,
+  ]) {
+    if (source.hasError) {
+      return AsyncError(source.error!, source.stackTrace ?? StackTrace.empty);
+    }
+  }
+  final t = transactions.value;
+  final b = budgets.value;
+  final l = limits.value;
+  final r = resets.value;
+  if (t == null || b == null || l == null || r == null) {
+    return const AsyncLoading();
+  }
+
+  try {
+    final periods = <String, TimeRange>{};
+    for (final budget in b) {
+      final period = budgetPeriodAt(
+        budget,
+        r,
+        nowUtcMs,
+        periodStartDay: settings.periodStartDay,
+        clock: clock,
+      );
+      if (period != null) periods[budget.id] = period;
+    }
+    return AsyncData(
+      GameSnapshot(
+        transactions: t,
+        budgets: b,
+        limits: l,
+        resets: r,
+        periods: periods,
+        settings: settings,
+        nowUtcMs: nowUtcMs,
+        clock: clock,
+      ),
+    );
+  } on Object catch (error, stackTrace) {
+    return AsyncError(error, stackTrace);
+  }
+});

@@ -46,3 +46,18 @@ int localMs(
 ]) =>
     DateTime.utc(year, month, day, hour, minute).millisecondsSinceEpoch -
     offset.inMilliseconds;
+
+/// A [Clock] whose "now" a test can move, in a simulated local time zone.
+class MutableClock implements Clock {
+  MutableClock(this.now, {Duration Function(int utcMs)? offsetAt})
+    : _offsetAt = offsetAt ?? fixedZone(Duration.zero);
+
+  int now;
+  final Duration Function(int utcMs) _offsetAt;
+
+  @override
+  int nowUtcMs() => now;
+
+  @override
+  Duration localOffsetAt(int utcMs) => _offsetAt(utcMs);
+}
