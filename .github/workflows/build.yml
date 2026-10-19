@@ -1,6 +1,6 @@
 name: Build
 
-# CI guardrails (AD-1, AD-10, AD-12, AD-13). Signing and releases arrive in Story 1.15.
+# CI guardrails (AD-1, AD-10, AD-12, AD-13). Signed releases: .github/workflows/release.yml.
 on:
   push:
   pull_request:
@@ -78,6 +78,11 @@ jobs:
       - name: Test
         run: flutter test
 
+      # The release workflow's secret, signer/versionCode and version-bump checks
+      # (tool/ci/), against stub apksigner, aapt2 and gh (Story 1.15).
+      - name: Test release checks
+        run: bash tool/ci/test/run_tests.sh
+
   release-build:
     name: Release build of every flavor
     runs-on: ubuntu-latest
@@ -136,7 +141,8 @@ jobs:
   # runners build the release APKs from the same commit at the workspace path F-Droid
   # relocates to (/home/runner/work/budgetmane/budgetmane, with the same PUB_CACHE), and
   # repro-compare checks that they match. Runs on main, on pull requests, on manual
-  # dispatch, and on a branch push whose head commit message contains [repro].
+  # dispatch, on v* tag pushes (so every released commit has a repro proof), and on a
+  # branch push whose head commit message contains [repro].
   repro-build:
     name: Reproducible release build (${{ matrix.run }})
     if: >-
@@ -144,6 +150,7 @@ jobs:
       github.event_name == 'workflow_dispatch' ||
       (github.event_name == 'push' &&
         (github.ref == 'refs/heads/main' ||
+         startsWith(github.ref, 'refs/tags/v') ||
          contains(github.event.head_commit.message, '[repro]')))
     runs-on: ubuntu-latest
     timeout-minutes: 45
@@ -193,40 +200,10 @@ jobs:
           flutter build apk --release --flavor fdroid --split-per-abi --split-debug-info=build/symbols 2>&1 | tee "$RUNNER_TEMP/build.log"
 
       # libsqlite3.so must be compiled from third_party/sqlite/ by the sqlite3 hook,
-      # never downloaded: no download-* dir, no GitHub URL in the log, and no APK
-      # library whose hash is one of the hook's prebuilt assets.
+      # never downloaded, and the native libraries must have no GNU build-id. The same
+      # script runs in release.yml.
       - name: Check SQLite was compiled from source
-        run: |
-          shopt -s nullglob
-          downloads=(.dart_tool/hooks_runner/shared/sqlite3/build/download-*)
-          if [ ${#downloads[@]} -ne 0 ]; then
-            echo "::error::sqlite3 hook downloaded prebuilt binaries: ${downloads[*]}"
-            exit 1
-          fi
-          if grep -q 'github.com/simolus3' "$RUNNER_TEMP/build.log"; then
-            echo "::error::build log mentions github.com/simolus3"
-            exit 1
-          fi
-          hashes=$(echo "$PUB_CACHE"/hosted/pub.dev/sqlite3-*/lib/src/hook/asset_hashes.dart)
-          test -f "$hashes"
-          for abi in armeabi-v7a arm64-v8a x86_64; do
-            apk=build/app/outputs/flutter-apk/app-$abi-fdroid-release.apk
-            for lib in libsqlite3.so libdartjni.so; do
-              unzip -p "$apk" "lib/$abi/$lib" > "$RUNNER_TEMP/$lib"
-              test -s "$RUNNER_TEMP/$lib"
-              if readelf -n "$RUNNER_TEMP/$lib" | grep -q 'Build ID'; then
-                echo "::error::$abi $lib has a GNU build-id"
-                exit 1
-              fi
-            done
-            sum=$(sha256sum "$RUNNER_TEMP/libsqlite3.so" | cut -d' ' -f1)
-            echo "$abi libsqlite3.so sha256 $sum"
-            if grep -q "$sum" "$hashes"; then
-              echo "::error::$abi libsqlite3.so is a prebuilt asset from asset_hashes.dart"
-              exit 1
-            fi
-          done
-          sha256sum build/app/outputs/flutter-apk/*.apk
+        run: tool/ci/check_native_libs.sh "$RUNNER_TEMP/build.log"
 
       - name: Upload APKs
         uses: actions/upload-artifact@v4
@@ -250,9 +227,10 @@ jobs:
       - name: Install apksigcopier
         run: pip install apksigcopier==1.1.1
 
-      # Both builds are signed with each runner's own debug key until Story 1.15, so a
-      # byte compare would always fail. apksigcopier copies a's signature onto b and
-      # checks that the result verifies, which F-Droid's verification does too.
+      # These builds have no release key (only release.yml signs), so each runner signs
+      # with its own debug key and a byte compare would always fail. apksigcopier copies
+      # a's signature onto b and checks that the result verifies, which F-Droid's
+      # verification does too.
       - name: Compare APKs
         run: |
           build_tools=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -n 1)

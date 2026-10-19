@@ -1,0 +1,258 @@
+name: Release
+
+# Signed release (Story 1.15, AD-13). Pushing a v<semver> tag whose version equals the
+# pubspec.yaml version name builds the split APKs exactly as the reproducibility spike
+# records (docs/spikes/fdroid-repro.md), signs them with the one release key from
+# GitHub Secrets, checks them, and publishes a GitHub Release. See docs/release.md.
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+# One run per tag; a second push of the same tag waits instead of racing the first.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+# Pinned Flutter version; must match build.yml and the Stack in the architecture spine.
+# Reproducible builds: keep the pub cache at a fixed path inside the workspace.
+env:
+  FLUTTER_VERSION: '3.47.7'
+  PUB_CACHE: ${{ github.workspace }}/.pub-cache
+
+jobs:
+  tag:
+    name: Validate tag
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    outputs:
+      version: ${{ steps.tag.outputs.version }}
+      prerelease: ${{ steps.tag.outputs.prerelease }}
+      build_number: ${{ steps.tag.outputs.build_number }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          cache: false
+          pub-cache-path: ${{ env.PUB_CACHE }}
+
+      - name: Install dependencies
+        run: flutter pub get --enforce-lockfile
+
+      # The tag must be v<semver> (no +build) and equal the pubspec.yaml version name,
+      # since the build never passes --build-name. Pre-release iff major is 0 or a
+      # suffix exists.
+      - name: Check tag against pubspec.yaml
+        id: tag
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -o pipefail
+          if ! dart run tool/release_tag.dart "$TAG" pubspec.yaml > "$RUNNER_TEMP/tag.txt" 2> "$RUNNER_TEMP/tag.err"; then
+            echo "::error::$(cat "$RUNNER_TEMP/tag.err" | grep -v '^Running build hooks' | tr '\n' ' ')"
+            exit 1
+          fi
+          cat "$RUNNER_TEMP/tag.txt"
+          cat "$RUNNER_TEMP/tag.txt" >> "$GITHUB_OUTPUT"
+
+  verify:
+    name: Analyze and test
+    needs: tag
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    # A separate runner: host `flutter test` downloads the sqlite3 host library into
+    # .dart_tool/hooks_runner, which the build job's no-download check would reject.
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          cache: false
+          pub-cache-path: ${{ env.PUB_CACHE }}
+
+      - name: Install dependencies
+        run: flutter pub get --enforce-lockfile
+
+      - name: Analyze
+        run: flutter analyze
+
+      - name: Test
+        run: flutter test
+
+  build:
+    name: Build and check signed APKs
+    needs: [tag, verify]
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      # Fail before any build work when a secret or the pinned certificate is missing.
+      - name: Check signing secrets
+        env:
+          RELEASE_KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
+          RELEASE_KEYSTORE_PASSWORD: ${{ secrets.RELEASE_KEYSTORE_PASSWORD }}
+          RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
+          RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
+          RELEASE_CERT_SHA256: ${{ vars.RELEASE_CERT_SHA256 }}
+        run: tool/ci/check_release_secrets.sh
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      # No cache: the runner starts from a fresh pub cache, as F-Droid does, and the jni
+      # patch below never reaches a cache that other jobs restore.
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          cache: false
+          pub-cache-path: ${{ env.PUB_CACHE }}
+
+      - name: Show versions
+        run: flutter --version
+
+      - name: Install dependencies
+        run: flutter pub get --enforce-lockfile
+
+      # jni bakes a unique GNU build-id into libdartjni.so; --build-id=none makes it
+      # deterministic. Same patch as repro-build and F-Droid's recipe (ported from GymMane).
+      - name: Patch jni build-id
+        run: |
+          sed -i -e 's/-Wl,/-Wl,--build-id=none,/' "$PUB_CACHE"/hosted/pub.dev/jni-*/src/CMakeLists.txt
+          grep -n -- '--build-id=none' "$PUB_CACHE"/hosted/pub.dev/jni-*/src/CMakeLists.txt
+
+      # The keystore goes to $RUNNER_TEMP, never the workspace. android/key.properties is
+      # gitignored and read by android/app/build.gradle.kts (ported from GymMane).
+      - name: Set up release signing
+        env:
+          RELEASE_KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
+          RELEASE_KEYSTORE_PASSWORD: ${{ secrets.RELEASE_KEYSTORE_PASSWORD }}
+          RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
+          RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
+        run: |
+          keystore="$RUNNER_TEMP/release.jks"
+          printf '%s' "$RELEASE_KEYSTORE_BASE64" | base64 -d > "$keystore"
+          # java.util.Properties treats a backslash as an escape; double it.
+          esc() { printf '%s' "${1//\\/\\\\}"; }
+          {
+            echo "storeFile=$(esc "$keystore")"
+            echo "storePassword=$(esc "$RELEASE_KEYSTORE_PASSWORD")"
+            echo "keyAlias=$(esc "$RELEASE_KEY_ALIAS")"
+            echo "keyPassword=$(esc "$RELEASE_KEY_PASSWORD")"
+          } > android/key.properties
+
+      # Version name and code come only from pubspec.yaml; never pass --build-name or
+      # --build-number. --split-debug-info keeps path-laden symbols out of libapp.so.
+      - name: Build split APKs
+        run: |
+          set -o pipefail
+          flutter build apk --release --flavor fdroid --split-per-abi --split-debug-info=build/symbols 2>&1 | tee "$RUNNER_TEMP/build.log"
+
+      - name: Remove signing material
+        if: always()
+        run: rm -f android/key.properties "$RUNNER_TEMP/release.jks"
+
+      # Same no-download, prebuilt-hash and build-id checks as repro-build.
+      - name: Check SQLite was compiled from source
+        run: tool/ci/check_native_libs.sh "$RUNNER_TEMP/build.log"
+
+      # One release key forever (AD-13): every APK must verify and be signed only by the
+      # pinned certificate. versionCode must be build * 10 + abi and versionName the tag;
+      # no APK may declare INTERNET (AD-10).
+      - name: Check APK signatures, versions and permissions
+        env:
+          RELEASE_CERT_SHA256: ${{ vars.RELEASE_CERT_SHA256 }}
+          VERSION: ${{ needs.tag.outputs.version }}
+          BUILD_NUMBER: ${{ needs.tag.outputs.build_number }}
+        run: |
+          build_tools=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -n 1)
+          export PATH="$build_tools:$PATH"
+          tool/ci/check_release_apks.sh "$VERSION" "$BUILD_NUMBER" "$RELEASE_CERT_SHA256"
+
+      - name: Upload APKs
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-apks
+          path: build/app/outputs/flutter-apk/app-*-fdroid-release.apk
+          if-no-files-found: error
+
+      # Debug symbols from --split-debug-info, to symbolize stack traces from this
+      # release (`flutter symbolize`).
+      - name: Upload debug symbols
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-symbols
+          path: build/symbols
+          retention-days: 90
+          if-no-files-found: error
+
+  publish:
+    name: Publish GitHub Release
+    needs: [tag, build]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+
+    steps:
+      # For tool/ci/ only; nothing from the checkout is published.
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Download APKs
+        uses: actions/download-artifact@v4
+        with:
+          name: release-apks
+          path: apks
+
+      # Android installs an update only if its versionCode is higher, so the new
+      # arm64-v8a code must beat the previous release's.
+      - name: Check versionCode beats the previous release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+          BUILD_NUMBER: ${{ needs.tag.outputs.build_number }}
+        run: |
+          build_tools=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -n 1)
+          export PATH="$build_tools:$PATH"
+          tool/ci/check_version_bump.sh "$TAG" "$BUILD_NUMBER"
+
+      - name: Create release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+          PRERELEASE: ${{ needs.tag.outputs.prerelease }}
+        run: |
+          args=(--repo "$GITHUB_REPOSITORY" --verify-tag --title "BudgetMane $TAG")
+          if [ "$PRERELEASE" = true ]; then
+            args+=(--prerelease --notes 'Pre-release: may require reinstall; data may not carry over')
+          else
+            args+=(--notes '')
+          fi
+          gh release create "$TAG" \
+            apks/app-armeabi-v7a-fdroid-release.apk \
+            apks/app-arm64-v8a-fdroid-release.apk \
+            apks/app-x86_64-fdroid-release.apk \
+            "${args[@]}"

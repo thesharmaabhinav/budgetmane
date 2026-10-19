@@ -3,3 +3,6 @@ drift_schemas/** text eol=lf
 
 # The vendored SQLite amalgamation must stay byte-identical to the release (SHA3-256 in its README).
 third_party/sqlite/sqlite3.* -text
+
+# CI shell scripts run on Linux runners.
+*.sh text eol=lf
