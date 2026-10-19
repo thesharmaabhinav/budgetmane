@@ -20,6 +20,7 @@ import 'package:flutter_test/flutter_test.dart';
 import '../../data/repositories/settings_repository_test.dart'
     show failSettingsWrites;
 import '../../support/onboarded.dart';
+import '../../support/still_clock_tick.dart';
 import '../../support/test_database.dart';
 import '../shell/shell_harness.dart' show english;
 
@@ -42,7 +43,10 @@ void main() {
   setUp(() async {
     db = openTestDatabase();
     container = ProviderContainer(
-      overrides: [databaseProvider.overrideWithValue(db)],
+      overrides: [
+        databaseProvider.overrideWithValue(db),
+        stillClockTickOverride(),
+      ],
     );
     await markOnboarded(container);
     onboardedRows = await settingsRows();
@@ -76,7 +80,10 @@ void main() {
 
   Future<AppSettings> reloaded() async {
     final fresh = ProviderContainer(
-      overrides: [databaseProvider.overrideWithValue(db)],
+      overrides: [
+        databaseProvider.overrideWithValue(db),
+        stillClockTickOverride(),
+      ],
     );
     addTearDown(fresh.dispose);
     await fresh.read(settingsProvider.notifier).load();

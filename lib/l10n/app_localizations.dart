@@ -634,6 +634,192 @@ abstract class AppLocalizations {
   /// **'{label} this period: {amounts}'**
   String ledgerTotalsSemantics(String label, String amounts);
 
+  /// Nav pill label for the Budgets tab.
+  ///
+  /// In en, this message translates to:
+  /// **'Budgets'**
+  String get budgetTab;
+
+  /// Title at the top of the Budgets tab.
+  ///
+  /// In en, this message translates to:
+  /// **'Budgets'**
+  String get budgetTitle;
+
+  /// Shown on the Budgets tab when there are no active budgets, above the New budget button.
+  ///
+  /// In en, this message translates to:
+  /// **'Give a category a health bar.'**
+  String get budgetEmpty;
+
+  /// Button on the Budgets tab that opens the Budget sheet, and the sheet's title.
+  ///
+  /// In en, this message translates to:
+  /// **'New budget'**
+  String get budgetNew;
+
+  /// Shown under the disabled New budget button when no unarchived category is free for a budget.
+  ///
+  /// In en, this message translates to:
+  /// **'Every category already has a budget.'**
+  String get budgetAllBudgeted;
+
+  /// Shown on the Budgets tab when the budgets can't be read or worked out.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn’t load your budgets.'**
+  String get budgetLoadFailed;
+
+  /// Label above the category choices in the Budget sheet; shown in capitals.
+  ///
+  /// In en, this message translates to:
+  /// **'Category'**
+  String get budgetCategory;
+
+  /// Inline error in the Budget sheet when no category is chosen.
+  ///
+  /// In en, this message translates to:
+  /// **'Pick a category.'**
+  String get budgetCategoryEmpty;
+
+  /// Label of the budget currency field, and the title of its currency picker.
+  ///
+  /// In en, this message translates to:
+  /// **'Currency'**
+  String get budgetCurrency;
+
+  /// TalkBack label of the currency button in the Budget sheet.
+  ///
+  /// In en, this message translates to:
+  /// **'Currency, {code}, {name}'**
+  String budgetCurrencySemantics(String code, String name);
+
+  /// Label of the field for the budget's spending limit per period.
+  ///
+  /// In en, this message translates to:
+  /// **'Limit'**
+  String get budgetLimit;
+
+  /// Inline error when the budget limit is empty, malformed or zero.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a limit above 0.'**
+  String get budgetLimitInvalid;
+
+  /// Inline error when the budget limit has more decimal places than its currency allows.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =0{{currency} has no decimal places.} =1{{currency} has 1 decimal place.} other{{currency} has {count} decimal places.}}'**
+  String budgetLimitTooManyDecimals(String currency, int count);
+
+  /// Label of the toggle that turns on penalty carry for a budget.
+  ///
+  /// In en, this message translates to:
+  /// **'Carry overspending'**
+  String get budgetCarry;
+
+  /// Explanation under the carry toggle: debt at the end of a period lowers the next period's max HP.
+  ///
+  /// In en, this message translates to:
+  /// **'Overspending shrinks next month’s bar.'**
+  String get budgetCarryHint;
+
+  /// Button that saves the Budget sheet and creates the budget.
+  ///
+  /// In en, this message translates to:
+  /// **'Create budget'**
+  String get budgetSave;
+
+  /// Inline message when creating the budget is refused or fails in storage; the sheet stays open.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn’t create that budget. Try again.'**
+  String get budgetSaveFailed;
+
+  /// Health bar label: HP left, then max HP.
+  ///
+  /// In en, this message translates to:
+  /// **'{hp} / {maxHp}'**
+  String budgetHpLabel(String hp, String maxHp);
+
+  /// Health bar label when HP is below zero, with a minus sign.
+  ///
+  /// In en, this message translates to:
+  /// **'−{amount} debt'**
+  String budgetDebtLabel(String amount);
+
+  /// Shown under a health bar whose whole limit is taken by debt carried from the period before.
+  ///
+  /// In en, this message translates to:
+  /// **'Carried debt covers this whole month.'**
+  String get budgetCarryCoversAll;
+
+  /// Band word TalkBack reads for a health bar; band is healthy, low or debt.
+  ///
+  /// In en, this message translates to:
+  /// **'{band, select, healthy{healthy} low{low} other{in debt}}'**
+  String budgetBand(String band);
+
+  /// TalkBack label of a health bar that is not in debt.
+  ///
+  /// In en, this message translates to:
+  /// **'{category} budget, {hp} of {maxHp} left, {percent} percent, {band}'**
+  String budgetBarSemantics(
+    String category,
+    String hp,
+    String maxHp,
+    int percent,
+    String band,
+  );
+
+  /// TalkBack label of a health bar whose HP is below zero.
+  ///
+  /// In en, this message translates to:
+  /// **'{category} budget, {amount} in debt'**
+  String budgetDebtSemantics(String category, String amount);
+
+  /// Budget card period label: local days left in the period, today included.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 day left} other{{count} days left}}'**
+  String budgetDaysLeft(int count);
+
+  /// Budget card period label on the period's last local day.
+  ///
+  /// In en, this message translates to:
+  /// **'Last day'**
+  String get budgetLastDay;
+
+  /// TalkBack label of the flame and count on a budget card.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 period survived in a row} other{{count} periods survived in a row}}'**
+  String budgetStreakSemantics(int count);
+
+  /// TalkBack label of the carry icon on a budget card whose penalty carry is on.
+  ///
+  /// In en, this message translates to:
+  /// **'Overspending carries into next month'**
+  String get budgetCarryOnSemantics;
+
+  /// TalkBack note added to a health bar's label when debt carried from the period before shrinks the bar.
+  ///
+  /// In en, this message translates to:
+  /// **'{amount} carried from last period'**
+  String budgetCarriedSemantics(String amount);
+
+  /// Joins a health bar's TalkBack label and an extra note about carried debt.
+  ///
+  /// In en, this message translates to:
+  /// **'{sentence}. {note}'**
+  String budgetSemanticsWithNote(String sentence, String note);
+
+  /// Value shown in the Budget sheet's currency field: the ISO code, then the currency name.
+  ///
+  /// In en, this message translates to:
+  /// **'{code}  {name}'**
+  String budgetCurrencyValue(String code, String name);
+
   /// Progress label at the top of first-run onboarding.
   ///
   /// In en, this message translates to:

@@ -25,6 +25,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import '../../data/repositories/settings_repository_test.dart'
     show failSettingsWrites;
+import '../../support/still_clock_tick.dart';
 import '../../support/test_database.dart';
 import '../shell/shell_harness.dart' show english;
 
@@ -42,7 +43,10 @@ void main() {
   setUp(() async {
     db = openTestDatabase();
     container = ProviderContainer(
-      overrides: [databaseProvider.overrideWithValue(db)],
+      overrides: [
+        databaseProvider.overrideWithValue(db),
+        stillClockTickOverride(),
+      ],
     );
     // As bootstrap does: an empty settings table loads the defaults.
     await container.read(settingsProvider.notifier).load();
@@ -243,7 +247,10 @@ void main() {
     // A fresh container over the same database, loaded like bootstrap.
     await tester.pumpWidget(const SizedBox());
     final relaunched = ProviderContainer(
-      overrides: [databaseProvider.overrideWithValue(db)],
+      overrides: [
+        databaseProvider.overrideWithValue(db),
+        stillClockTickOverride(),
+      ],
     );
     addTearDown(relaunched.dispose);
     await tester.runAsync(
@@ -266,7 +273,10 @@ void main() {
     final before = await rows(tester);
     // A container whose settings load was skipped, as after a failed load.
     final unloaded = ProviderContainer(
-      overrides: [databaseProvider.overrideWithValue(db)],
+      overrides: [
+        databaseProvider.overrideWithValue(db),
+        stillClockTickOverride(),
+      ],
     );
     addTearDown(unloaded.dispose);
     await pumpApp(tester, scope: unloaded);

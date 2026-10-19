@@ -40,6 +40,11 @@ void main() {
     final app = tester.widget<MaterialApp>(find.byType(MaterialApp));
     expect(app.themeMode, ThemeMode.dark);
     expect(container.read(settingsProvider).onboardingDone, isTrue);
+
+    // Unmount and dispose now, so the clock tick's midnight timer is
+    // cancelled before the pending-timer check.
+    await tester.pumpWidget(const SizedBox());
+    container.dispose();
   });
 
   test('bootstrap falls back to the defaults when loading fails', () async {

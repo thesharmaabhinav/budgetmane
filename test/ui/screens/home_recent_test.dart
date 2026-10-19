@@ -28,6 +28,7 @@ import '../../data/repositories/transaction_repository_test.dart'
     show failTransactionDeletes, failTransactionWrites;
 import '../../support/fixed_clock.dart';
 import '../../support/onboarded.dart';
+import '../../support/still_clock_tick.dart';
 import '../../support/test_database.dart';
 import '../shell/shell_harness.dart' show english;
 
@@ -47,6 +48,7 @@ void main() {
     container = ProviderContainer(
       overrides: [
         databaseProvider.overrideWithValue(db),
+        stillClockTickOverride(),
         clockProvider.overrideWithValue(
           FixedClock(now, offsetAt: fixedZone(ist)),
         ),
@@ -517,7 +519,10 @@ void main() {
   group('swipe hint', () {
     Future<bool> storedHintSeen(WidgetTester tester) async {
       final fresh = ProviderContainer(
-        overrides: [databaseProvider.overrideWithValue(db)],
+        overrides: [
+          databaseProvider.overrideWithValue(db),
+          stillClockTickOverride(),
+        ],
       );
       addTearDown(fresh.dispose);
       await tester.runAsync(() => fresh.read(settingsProvider.notifier).load());
@@ -562,6 +567,7 @@ void main() {
       final reloaded = ProviderContainer(
         overrides: [
           databaseProvider.overrideWithValue(db),
+          stillClockTickOverride(),
           clockProvider.overrideWithValue(
             FixedClock(now, offsetAt: fixedZone(ist)),
           ),
