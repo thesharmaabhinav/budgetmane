@@ -29,28 +29,28 @@
 # - Dev moves story to 'review', then runs code-review (fresh context, different LLM recommended)
 # - Retrospective appends its action items to action_items; the status view surfaces open ones
 generated: 10-16-2026 17:30
-last_updated: 2026-10-19
+last_updated: 10-19-2026 09:00
 project: BudgetMane
 project_key: NOKEY
 tracking_system: file-system
 story_location: _bmad-output/implementation-artifacts
 development_status:
-  epic-1: in-progress
+  epic-1: done
   1-1-bootstrap-the-flutter-android-project: done
-  1-2-ci-guardrails: review
-  1-3-money-and-time-domain-core: review
-  1-4-complete-v1-database-schema: review
-  1-5-theme-and-design-tokens: review
-  1-6-app-shell-with-extension-points: review
-  1-7-f-droid-reproducibility-spike: review
-  1-8-settings-and-the-you-tab: review
-  1-9-categories: review
-  1-10-add-a-transaction: review
-  1-11-edit-and-delete-a-transaction: review
-  1-12-all-transactions: review
-  1-13-this-period-s-totals-on-home: review
-  1-14-first-run-onboarding: review
-  1-15-signed-release-workflow: review
+  1-2-ci-guardrails: done
+  1-3-money-and-time-domain-core: done
+  1-4-complete-v1-database-schema: done
+  1-5-theme-and-design-tokens: done
+  1-6-app-shell-with-extension-points: done
+  1-7-f-droid-reproducibility-spike: done
+  1-8-settings-and-the-you-tab: done
+  1-9-categories: done
+  1-10-add-a-transaction: done
+  1-11-edit-and-delete-a-transaction: done
+  1-12-all-transactions: done
+  1-13-this-period-s-totals-on-home: done
+  1-14-first-run-onboarding: done
+  1-15-signed-release-workflow: done
   epic-1-retrospective: optional
 
   epic-2: backlog
