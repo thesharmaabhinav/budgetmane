@@ -62,7 +62,7 @@ development_status:
   2-6-create-a-budget-and-see-its-health-bar: done
   2-7-health-on-home: done
   2-8-budget-detail: done
-  2-9-edit-limit-reset-and-end-a-budget: backlog
+  2-9-edit-limit-reset-and-end-a-budget: done
   2-10-re-derive-on-period-start-day-change: backlog
   2-11-damage-animation: backlog
   # NOT TRACKED: superseded by 3-11 (Epic 3 merges after Epic 2). Leave in backlog.
