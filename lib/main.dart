@@ -11,6 +11,7 @@ import 'state/categories/categories_provider.dart';
 import 'state/database_provider.dart';
 import 'state/onboarding/onboarding_draft_provider.dart';
 import 'state/settings/settings_provider.dart';
+import 'ui/animation/damage_queue.dart';
 import 'ui/screens/onboarding/onboarding_screen.dart';
 import 'ui/shell/app_shell.dart';
 import 'ui/shell/registrations.dart';
@@ -82,7 +83,7 @@ class BudgetManeApp extends ConsumerWidget {
         ThemeChoice.dark || ThemeChoice.amoled => ThemeMode.dark,
       },
       home: onboarded
-          ? AppShell(registrations: registrations)
+          ? DamageScope(child: AppShell(registrations: registrations))
           : OnboardingScreen(steps: registrations.onboarding.steps),
     );
   }

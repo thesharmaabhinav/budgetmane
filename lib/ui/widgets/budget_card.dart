@@ -4,6 +4,7 @@ import 'package:phosphoricons_flutter/phosphoricons_flutter.dart';
 
 import '../../domain/budget/model/budget_card_data.dart';
 import '../../l10n/app_localizations.dart';
+import '../animation/damage_shake.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_tokens.dart';
 import '../theme/app_typography.dart';
@@ -13,7 +14,8 @@ import 'health_bar.dart';
 /// [HealthBar], then the period label ("12 days left", or "Last day"), a
 /// Phosphor `Fire` flame with the count when `periodStreak >= 1`, and the
 /// `ArrowBendDownRight` carry icon when penalty carry is on. With [onTap]
-/// the whole card is a button with an ink splash at `rounded.xl`.
+/// the whole card is a button with an ink splash at `rounded.xl`. A damage
+/// hit on its bar shakes the card ([DamageShake]).
 class BudgetCard extends StatelessWidget {
   const BudgetCard({super.key, required this.data, this.onTap});
 
@@ -99,30 +101,33 @@ class BudgetCard extends StatelessWidget {
       if (streak >= 1) l10n.budgetStreakSemantics(streak),
       if (view.budget.carryPenalty) l10n.budgetCarryOnSemantics,
     ].join('\n');
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: colors.surfaceRaised,
-        borderRadius: radius,
-      ),
-      child: onTap == null
-          ? content
-          : Semantics(
-              container: true,
-              button: true,
-              label: cardLabel,
-              onTap: onTap,
-              excludeSemantics: true,
-              child: Material(
-                type: MaterialType.transparency,
-                borderRadius: radius,
-                clipBehavior: Clip.antiAlias,
-                child: InkWell(
+    // A damage hit on the bar shakes the whole card.
+    return DamageShake(
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: colors.surfaceRaised,
+          borderRadius: radius,
+        ),
+        child: onTap == null
+            ? content
+            : Semantics(
+                container: true,
+                button: true,
+                label: cardLabel,
+                onTap: onTap,
+                excludeSemantics: true,
+                child: Material(
+                  type: MaterialType.transparency,
                   borderRadius: radius,
-                  onTap: onTap,
-                  child: content,
+                  clipBehavior: Clip.antiAlias,
+                  child: InkWell(
+                    borderRadius: radius,
+                    onTap: onTap,
+                    child: content,
+                  ),
                 ),
               ),
-            ),
+      ),
     );
   }
 }

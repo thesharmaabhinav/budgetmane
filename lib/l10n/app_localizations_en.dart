@@ -838,6 +838,11 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String budgetDamage(String amount) {
+    return '−$amount';
+  }
+
+  @override
   String onboardingProgress(int current, int total) {
     return 'Step $current of $total';
   }
