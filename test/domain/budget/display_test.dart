@@ -29,6 +29,20 @@ void main() {
     });
   });
 
+  group('healthPercent', () {
+    test('floors the clamped ratio to a whole percent', () {
+      expect(healthPercent(-0.15), 0);
+      expect(healthPercent(-1), 0);
+      expect(healthPercent(0), 0);
+      expect(healthPercent(0.396), 39);
+      expect(healthPercent(0.29), 29);
+      expect(healthPercent(0.25), 25);
+      expect(healthPercent(0.4), 40);
+      expect(healthPercent(0.7), 70);
+      expect(healthPercent(1.0), 100);
+    });
+  });
+
   group('daysLeftInPeriod', () {
     final clock = FixedClock(0, offsetAt: fixedZone(ist));
     // October in IST: [Oct 1 00:00, Nov 1 00:00).

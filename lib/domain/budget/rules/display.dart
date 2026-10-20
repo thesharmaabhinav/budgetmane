@@ -14,6 +14,13 @@ HpBand hpBandOf(double ratio) {
   return HpBand.healthy;
 }
 
+/// The whole percent shown for an overall-health [ratio]: [ratio] clamped
+/// to [0, 1], times 100, rounded down with a little slack for float error
+/// (0.29 * 100 is 28.999...), the same flooring as the `HealthBar`'s spoken
+/// percent. A value within 1e-9 below a whole percent rounds up to it; below
+/// 0 it is 0.
+int healthPercent(double ratio) => (ratio.clamp(0.0, 1.0) * 100 + 1e-9).floor();
+
 /// How many local dates, in [clock]'s zone, run from the date of [nowUtcMs]
 /// through the last local date of [period] (the date of its last instant),
 /// both included: 1 on the period's last day.

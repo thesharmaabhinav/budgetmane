@@ -820,6 +820,30 @@ abstract class AppLocalizations {
   /// **'{code}  {name}'**
   String budgetCurrencyValue(String code, String name);
 
+  /// Section label of Home's health card, shown in capitals.
+  ///
+  /// In en, this message translates to:
+  /// **'Overall health'**
+  String get budgetOverallTitle;
+
+  /// Overall health figure on Home's health card, a whole percent from 0 to 100.
+  ///
+  /// In en, this message translates to:
+  /// **'{percent}%'**
+  String budgetOverallPercent(int percent);
+
+  /// Band label shown next to the overall health figure on Home; band is healthy, low or debt.
+  ///
+  /// In en, this message translates to:
+  /// **'{band, select, healthy{Healthy} low{Low} other{Debt}}'**
+  String budgetBandLabel(String band);
+
+  /// TalkBack label of the overall health header on Home; band is the budgetBand word.
+  ///
+  /// In en, this message translates to:
+  /// **'Overall health, {percent} percent, {band}'**
+  String budgetOverallSemantics(int percent, String band);
+
   /// Progress label at the top of first-run onboarding.
   ///
   /// In en, this message translates to:

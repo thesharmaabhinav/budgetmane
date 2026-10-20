@@ -714,6 +714,44 @@
       }
     }
   },
+  "budgetOverallTitle": "Overall health",
+  "@budgetOverallTitle": {
+    "description": "Section label of Home's health card, shown in capitals."
+  },
+  "budgetOverallPercent": "{percent}%",
+  "@budgetOverallPercent": {
+    "description": "Overall health figure on Home's health card, a whole percent from 0 to 100.",
+    "placeholders": {
+      "percent": {
+        "type": "int",
+        "example": "62"
+      }
+    }
+  },
+  "budgetBandLabel": "{band, select, healthy{Healthy} low{Low} other{Debt}}",
+  "@budgetBandLabel": {
+    "description": "Band label shown next to the overall health figure on Home; band is healthy, low or debt.",
+    "placeholders": {
+      "band": {
+        "type": "String",
+        "example": "healthy"
+      }
+    }
+  },
+  "budgetOverallSemantics": "Overall health, {percent} percent, {band}",
+  "@budgetOverallSemantics": {
+    "description": "TalkBack label of the overall health header on Home; band is the budgetBand word.",
+    "placeholders": {
+      "percent": {
+        "type": "int",
+        "example": "62"
+      },
+      "band": {
+        "type": "String",
+        "example": "healthy"
+      }
+    }
+  },
   "onboardingProgress": "Step {current} of {total}",
   "@onboardingProgress": {
     "description": "Progress label at the top of first-run onboarding.",

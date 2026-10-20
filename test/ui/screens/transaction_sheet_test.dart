@@ -527,6 +527,10 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
+      // The health card sits above the recent rows, so on a small phone at
+      // a large text scale the row starts below the fold.
+      await tester.ensureVisible(find.byType(TransactionTile));
+      await tester.pumpAndSettle();
       await tester.tap(find.byType(TransactionTile));
       await tester.pumpAndSettle();
       expect(find.byType(TransactionSheet), findsOneWidget);

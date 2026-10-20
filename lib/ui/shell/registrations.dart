@@ -3,6 +3,7 @@ import 'package:phosphoricons_flutter/phosphoricons_flutter.dart';
 import '../screens/budgets/register_budgets.dart';
 import '../screens/categories/register_categories.dart';
 import '../screens/home/home_screen.dart';
+import '../screens/home/register_health_card.dart';
 import '../screens/home/register_transactions.dart';
 import '../screens/onboarding/register_onboarding.dart';
 import '../screens/settings/register_settings.dart';
@@ -62,6 +63,7 @@ AppRegistrations buildRegistrations() {
   registerCategories(r);
   registerSettings(r);
   registerTransactions(r);
+  registerHealthCard(r);
   registerOnboarding(r);
   return r;
 }
