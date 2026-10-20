@@ -8,6 +8,7 @@ import '../theme/app_colors.dart';
 import 'nav_pill.dart';
 import 'shell_entries.dart';
 import 'shell_insets.dart';
+import 'shell_navigation.dart';
 
 const _overlayBase = SystemUiOverlayStyle(
   statusBarColor: Colors.transparent,
@@ -63,6 +64,12 @@ class _AppShellState extends ConsumerState<AppShell> {
     setState(() => _index = index);
   }
 
+  /// Selects the tab registered under [id]; an unknown id is ignored.
+  void _selectTab(String id) {
+    final index = _tabs.indexWhere((tab) => tab.id == id);
+    if (index >= 0) _select(index);
+  }
+
   Future<void> _onBack() async {
     final navigator = _navigators[_index].currentState;
     if (navigator != null && await navigator.maybePop()) return;
@@ -87,46 +94,49 @@ class _AppShellState extends ConsumerState<AppShell> {
         value: dark ? _overlayDark : _overlayLight,
         child: Material(
           color: context.colors.pageBg,
-          child: Stack(
-            children: [
-              Positioned.fill(
-                child: IndexedStack(
-                  index: _index,
-                  children: [
-                    for (var i = 0; i < _tabs.length; i++)
-                      TickerMode(
-                        enabled: i == _index,
-                        child: Navigator(
-                          key: _navigators[i],
-                          onGenerateRoute: (settings) =>
-                              MaterialPageRoute<void>(
-                                settings: settings,
-                                builder: _tabs[i].root,
-                              ),
+          child: ShellNavigation(
+            onSelectTab: _selectTab,
+            child: Stack(
+              children: [
+                Positioned.fill(
+                  child: IndexedStack(
+                    index: _index,
+                    children: [
+                      for (var i = 0; i < _tabs.length; i++)
+                        TickerMode(
+                          enabled: i == _index,
+                          child: Navigator(
+                            key: _navigators[i],
+                            onGenerateRoute: (settings) =>
+                                MaterialPageRoute<void>(
+                                  settings: settings,
+                                  builder: _tabs[i].root,
+                                ),
+                          ),
                         ),
-                      ),
-                  ],
-                ),
-              ),
-              Positioned(
-                left: kNavPillMargin,
-                right: kNavPillMargin,
-                bottom:
-                    kNavPillMargin + MediaQuery.viewPaddingOf(context).bottom,
-                // Hidden, not removed, so badge subscriptions survive the
-                // keyboard.
-                child: Visibility(
-                  visible: !keyboardOpen,
-                  maintainState: true,
-                  child: NavPill(
-                    tabs: _tabs,
-                    badges: _badges,
-                    selectedIndex: _index,
-                    onSelect: _select,
+                    ],
                   ),
                 ),
-              ),
-            ],
+                Positioned(
+                  left: kNavPillMargin,
+                  right: kNavPillMargin,
+                  bottom:
+                      kNavPillMargin + MediaQuery.viewPaddingOf(context).bottom,
+                  // Hidden, not removed, so badge subscriptions survive the
+                  // keyboard.
+                  child: Visibility(
+                    visible: !keyboardOpen,
+                    maintainState: true,
+                    child: NavPill(
+                      tabs: _tabs,
+                      badges: _badges,
+                      selectedIndex: _index,
+                      onSelect: _select,
+                    ),
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),

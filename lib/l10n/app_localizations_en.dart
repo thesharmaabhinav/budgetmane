@@ -690,6 +690,29 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get budgetOverallTitle => 'Overall health';
+
+  @override
+  String budgetOverallPercent(int percent) {
+    return '$percent%';
+  }
+
+  @override
+  String budgetBandLabel(String band) {
+    String _temp0 = intl.Intl.selectLogic(band, {
+      'healthy': 'Healthy',
+      'low': 'Low',
+      'other': 'Debt',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String budgetOverallSemantics(int percent, String band) {
+    return 'Overall health, $percent percent, $band';
+  }
+
+  @override
   String onboardingProgress(int current, int total) {
     return 'Step $current of $total';
   }

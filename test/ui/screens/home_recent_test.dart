@@ -628,6 +628,10 @@ void main() {
         () => db.select(db.transactions).get(),
       );
       final id = rows!.first.id;
+      // The health card sits above the recent rows, so at this scale the
+      // row starts below the fold.
+      await tester.ensureVisible(find.byKey(RecentSlot.rowKey(id)));
+      await tester.pumpAndSettle();
       await tester.drag(
         find.byKey(RecentSlot.rowKey(id)),
         const Offset(-300, 0),
