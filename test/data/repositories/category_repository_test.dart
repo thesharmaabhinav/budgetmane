@@ -5,6 +5,7 @@ import 'package:budgetmane/data/repositories/category_repository.dart';
 import 'package:budgetmane/domain/errors/model/category_errors.dart';
 import 'package:budgetmane/domain/ledger/model/category.dart';
 import 'package:budgetmane/domain/ledger/model/category_seed.dart';
+import 'package:drift/drift.dart' show Value;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:uuid/uuid.dart';
 
@@ -39,18 +40,21 @@ Future<void> insertTransaction(AppDatabase db, String categoryId) => db
       ),
     );
 
-/// Inserts a budget that references [categoryId].
-Future<void> insertBudget(AppDatabase db, String categoryId) => db
-    .into(db.budgets)
-    .insert(
-      BudgetsCompanion.insert(
-        id: const Uuid().v4(),
-        categoryId: categoryId,
-        currency: 'INR',
-        carryPenalty: false,
-        startedAt: 0,
-      ),
-    );
+/// Inserts a budget that references [categoryId], ended at [endedAt] when
+/// given.
+Future<void> insertBudget(AppDatabase db, String categoryId, {int? endedAt}) =>
+    db
+        .into(db.budgets)
+        .insert(
+          BudgetsCompanion.insert(
+            id: const Uuid().v4(),
+            categoryId: categoryId,
+            currency: 'INR',
+            carryPenalty: false,
+            startedAt: 0,
+            endedAt: Value(endedAt),
+          ),
+        );
 
 Matcher refused(CategoryRemovalReason reason) => throwsA(
   isA<CategoryRemovalRefusedError>().having((e) => e.reason, 'reason', reason),
@@ -316,6 +320,39 @@ void main() {
         refused(CategoryRemovalReason.transfers),
       );
       expect((await bySlug('transfers')).archivedAt, isNull);
+    });
+
+    test('an active budget refuses it with DataError(CategoryHasActiveBudget) '
+        '(matrix: archive refused)', () async {
+      final food = await bySlug('food');
+      await insertBudget(db, food.id);
+      await expectLater(
+        repository.archive(food.id, 1),
+        throwsA(
+          isA<DataError>().having(
+            (e) => e.cause,
+            'cause',
+            isA<CategoryHasActiveBudget>().having((c) => c.id, 'id', food.id),
+          ),
+        ),
+      );
+      expect((await bySlug('food')).archivedAt, isNull);
+    });
+
+    test('an ended budget allows it (matrix: archive after end)', () async {
+      final food = await bySlug('food');
+      await insertBudget(db, food.id, endedAt: 10);
+      await repository.archive(food.id, 1234);
+      expect((await bySlug('food')).archivedAt, 1234);
+    });
+
+    test('an already archived category returns early even with an active '
+        'budget', () async {
+      final food = await bySlug('food');
+      await repository.archive(food.id, 1234);
+      await insertBudget(db, food.id);
+      await repository.archive(food.id, 9999);
+      expect((await bySlug('food')).archivedAt, 1234);
     });
 
     test('a drift failure throws DataError and keeps the state', () async {

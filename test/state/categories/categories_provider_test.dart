@@ -12,7 +12,7 @@ import 'package:flutter_riverpod/misc.dart' show ProviderListenable;
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../data/repositories/category_repository_test.dart'
-    show failCategoryWrites, insertTransaction;
+    show failCategoryWrites, insertBudget, insertTransaction;
 import '../../support/fixed_clock.dart';
 import '../../support/test_database.dart';
 
@@ -168,6 +168,33 @@ void main() {
       ),
     );
     expect(await active(), hasLength(8));
+  });
+
+  test('archiving a category with an active budget throws '
+      'CategoryHasBudgetError (matrix: archive refused)', () async {
+    final food = await bySlug('food');
+    await insertBudget(db, food.id);
+    await expectLater(
+      notifier().archive(food.id),
+      throwsA(
+        isA<CategoryHasBudgetError>().having(
+          (e) => e.categoryId,
+          'categoryId',
+          food.id,
+        ),
+      ),
+    );
+    expect((await bySlug('food')).archivedAt, isNull);
+  });
+
+  test('archiving a category whose budget ended succeeds', () async {
+    final food = await bySlug('food');
+    await insertBudget(db, food.id, endedAt: 10);
+    await notifier().archive(food.id);
+    final archived = await all(
+      (l) => l.singleWhere((x) => x.id == food.id).isArchived,
+    );
+    expect(archived.singleWhere((x) => x.id == food.id).archivedAt, now);
   });
 
   test('archiving the last active category is refused (matrix)', () async {

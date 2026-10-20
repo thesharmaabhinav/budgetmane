@@ -281,13 +281,16 @@ class TransactionPickerField extends StatelessWidget {
   final String label;
   final String value;
   final String semanticLabel;
-  final VoidCallback onTap;
+
+  /// Opens the picker; null makes the field read-only: no tap, no caret and
+  /// not a button for TalkBack.
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
     return Semantics(
-      button: true,
+      button: onTap != null,
       label: semanticLabel,
       excludeSemantics: true,
       onTap: onTap,
@@ -331,11 +334,12 @@ class TransactionPickerField extends StatelessWidget {
                       ],
                     ),
                   ),
-                  Icon(
-                    PhosphorIconsRegular.caretDown,
-                    size: AppIconSize.small.value,
-                    color: colors.inkSecondary,
-                  ),
+                  if (onTap != null)
+                    Icon(
+                      PhosphorIconsRegular.caretDown,
+                      size: AppIconSize.small.value,
+                      color: colors.inkSecondary,
+                    ),
                 ],
               ),
             ),

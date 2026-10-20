@@ -106,13 +106,26 @@ class CategoryRepository {
   /// original time.
   ///
   /// Throws `CategoryRemovalRefusedError` for `transfers` or the last
-  /// unarchived category.
+  /// unarchived category, and a [DataError] of [CategoryHasActiveBudget]
+  /// when an active budget references it. A refused call writes nothing.
   Future<void> archive(String id, int atUtcMs) => _guard(
     () => _db.transaction(() async {
       final all = await _all();
       final target = _find(all, id);
       if (target.isArchived) return;
       checkCanRemove(target, all);
+      // Read-only: `budgets` belongs to BudgetRepository (AD-3).
+      final activeBudget = await _db
+          .customSelect(
+            'SELECT 1 FROM budgets '
+            'WHERE category_id = ? AND ended_at IS NULL LIMIT 1',
+            variables: [Variable.withString(id)],
+            readsFrom: {_db.budgets},
+          )
+          .getSingleOrNull();
+      if (activeBudget != null) {
+        throw DataError(CategoryHasActiveBudget(id));
+      }
       await _write(target.copyWith(archivedAt: atUtcMs));
     }),
   );

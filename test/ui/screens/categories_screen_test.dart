@@ -13,7 +13,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../data/repositories/category_repository_test.dart'
-    show failCategoryWrites, insertTransaction;
+    show failCategoryWrites, insertBudget, insertTransaction;
 import '../../support/fixed_clock.dart';
 import '../../support/onboarded.dart';
 import '../../support/still_clock_tick.dart';
@@ -233,6 +233,44 @@ void main() {
     expect(find.byType(CategorySheet), findsOneWidget);
     expect(find.text(l10n.categoriesRefusedTransfers), findsOneWidget);
     expect((await rowBySlug('transfers')).archivedAt, isNull);
+  });
+
+  testWidgets('archiving a category with an active budget shows "End its '
+      'budget first." inline; the sheet stays (matrix: archive refused)', (
+    tester,
+  ) async {
+    useTallView(tester);
+    final food = await rowBySlug('food');
+    await tester.runAsync(() => insertBudget(db, food.id));
+    await openCategories(tester);
+    await tester.tap(find.byKey(CategoriesScreen.rowKey(food.id)));
+    await tester.pumpAndSettle();
+    await tapInSheet(tester, find.byKey(CategorySheet.archiveKey));
+
+    expect(find.byType(CategorySheet), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byKey(CategorySheet.refusalKey),
+        matching: find.text(l10n.categoriesRefusedBudget),
+      ),
+      findsOneWidget,
+    );
+    expect(l10n.categoriesRefusedBudget, 'End its budget first.');
+    expect((await rowBySlug('food')).archivedAt, isNull);
+  });
+
+  testWidgets('archiving a category whose budget ended succeeds (matrix: '
+      'archive after end)', (tester) async {
+    useTallView(tester);
+    final food = await rowBySlug('food');
+    await tester.runAsync(() => insertBudget(db, food.id, endedAt: 10));
+    await openCategories(tester);
+    await tester.tap(find.byKey(CategoriesScreen.rowKey(food.id)));
+    await tester.pumpAndSettle();
+    await tapInSheet(tester, find.byKey(CategorySheet.archiveKey));
+
+    expect(find.byType(CategorySheet), findsNothing);
+    expect((await rowBySlug('food')).archivedAt, now);
   });
 
   testWidgets('a used category has no Delete; an unused one deletes', (

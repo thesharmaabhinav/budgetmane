@@ -122,6 +122,8 @@ class _CategorySheetState extends ConsumerState<CategorySheet> {
           CategoryRemovalReason.lastActive => l10n.categoriesRefusedLast,
         },
       );
+    } on CategoryHasBudgetError {
+      refuse(refusal: l10n.categoriesRefusedBudget);
     } on Exception {
       if (mounted) Navigator.of(context).pop(CategorySheetOutcome.failed);
     }

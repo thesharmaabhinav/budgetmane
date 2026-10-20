@@ -166,6 +166,10 @@
   "@categoriesRefusedLast": {
     "description": "Inline message when the user tries to archive or delete the last active category."
   },
+  "categoriesRefusedBudget": "End its budget first.",
+  "@categoriesRefusedBudget": {
+    "description": "Inline message when the user tries to archive a category that has an active budget."
+  },
   "categoriesSaveFailed": "Couldn’t save that change. Try again.",
   "@categoriesSaveFailed": {
     "description": "Snackbar shown when a category change fails to save; nothing changes."
@@ -907,6 +911,60 @@
       "currency": {
         "type": "String",
         "example": "INR"
+      }
+    }
+  },
+  "budgetEditLimit": "Edit limit",
+  "@budgetEditLimit": {
+    "description": "Header action on Budget detail that opens the Budget sheet to change the limit, and that sheet's title."
+  },
+  "budgetLimitSave": "Save limit",
+  "@budgetLimitSave": {
+    "description": "Save button of the Budget sheet when editing a limit."
+  },
+  "budgetLimitConfirm": "Applies from now on. Past months keep their old limit.",
+  "@budgetLimitConfirm": {
+    "description": "Confirmation dialog text before a budget's limit changes."
+  },
+  "budgetLimitApply": "Change limit",
+  "@budgetLimitApply": {
+    "description": "Confirm button of the limit-change dialog."
+  },
+  "budgetLimitSaveFailed": "Couldn’t change the limit. Try again.",
+  "@budgetLimitSaveFailed": {
+    "description": "Shown above the Save limit button when saving the new limit fails."
+  },
+  "budgetReset": "Reset",
+  "@budgetReset": {
+    "description": "Bottom button on Budget detail that starts a fresh bar now, and its dialog's confirm button."
+  },
+  "budgetResetConfirm": "Starts a fresh bar now. Earns no XP and breaks this budget’s streak.",
+  "@budgetResetConfirm": {
+    "description": "Confirmation dialog text before a budget is reset."
+  },
+  "budgetEnd": "End budget",
+  "@budgetEnd": {
+    "description": "Bottom button on Budget detail that ends the budget, and its dialog's confirm button."
+  },
+  "budgetEndConfirm": "Removes the bar. History and XP stay.",
+  "@budgetEndConfirm": {
+    "description": "Confirmation dialog text before a budget is ended."
+  },
+  "budgetActionFailed": "Couldn’t save that. Try again.",
+  "@budgetActionFailed": {
+    "description": "Shown under the Reset and End budget buttons when the action fails."
+  },
+  "budgetEndedTitle": "Ended budgets",
+  "@budgetEndedTitle": {
+    "description": "Section label on the Budgets tab above the ended budgets, shown in capitals."
+  },
+  "budgetEndedOn": "Ended {date}",
+  "@budgetEndedOn": {
+    "description": "Line on an ended budget's detail: the last local date of its life.",
+    "placeholders": {
+      "date": {
+        "type": "String",
+        "example": "Oct 20"
       }
     }
   },

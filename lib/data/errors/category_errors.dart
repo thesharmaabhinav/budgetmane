@@ -19,3 +19,14 @@ final class CategoryNotFound implements Exception {
   @override
   String toString() => 'CategoryNotFound: $id';
 }
+
+/// The [DataError] cause when archiving a category that an active budget
+/// still references ("End its budget first.").
+final class CategoryHasActiveBudget implements Exception {
+  const CategoryHasActiveBudget(this.id);
+
+  final String id;
+
+  @override
+  String toString() => 'CategoryHasActiveBudget: $id';
+}

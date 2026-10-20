@@ -24,6 +24,7 @@ import '../../domain/time/rules/local_time.dart';
 import '../game_snapshot_provider.dart';
 import '../transactions/transactions_provider.dart';
 import 'budget_detail_provider.dart';
+import 'ended_budgets_provider.dart';
 
 /// One [BudgetView] per budget of the [gameSnapshotProvider] snapshot, in
 /// the snapshot's budget order, active and ended. Loading and errors pass
@@ -149,15 +150,87 @@ BudgetDetail? deriveBudgetDetail(
   );
 }
 
-/// The first and last local dates of [period].
-LocalDates _localDates(TimeRange period, Clock clock) {
-  DateTime date(int utcMs) {
-    final wall = localWallClock(utcMs, clock);
-    return DateTime(wall.year, wall.month, wall.day);
-  }
-
-  return LocalDates(date(period.startUtcMs), date(period.endUtcMs - 1));
+/// The [EndedBudgetItem]s of [snapshot]: every ended budget whose category
+/// is in [categories], newest `endedAt` first, then id. Local dates come
+/// from `localWallClock`. Derived in memory and never stored (AD-2).
+List<EndedBudgetItem> deriveEndedBudgets(
+  GameSnapshot snapshot,
+  Iterable<Category> categories,
+) {
+  final byId = {for (final c in categories) c.id: c};
+  final items = <EndedBudgetItem>[
+    for (final b in snapshot.budgets)
+      if (!b.isActive)
+        if (byId[b.categoryId] case final category?)
+          _endedItem(b, category, snapshot.clock),
+  ]..sort(_newestEndedFirst);
+  return List.unmodifiable(items);
 }
+
+/// The [EndedBudgetDetail] of the budget [budgetId] in [snapshot], with its
+/// category from [categories] and its periods up to `endedAt` (newest
+/// first), sharing the snapshot's [MaxHpMemo] with [deriveBudgetViews]. Null
+/// when the budget is missing, active or its category is unknown. Derived in
+/// memory and never stored (AD-2).
+///
+/// Throws [StateError] when a needed limit version is missing.
+EndedBudgetDetail? deriveEndedBudgetDetail(
+  GameSnapshot snapshot,
+  String budgetId,
+  Iterable<Category> categories,
+) {
+  final b = snapshot.budgets.where((b) => b.id == budgetId).firstOrNull;
+  if (b == null || b.isActive) return null;
+  final category = categories.where((c) => c.id == b.categoryId).firstOrNull;
+  if (category == null) return null;
+
+  final index = _indexOf(snapshot);
+  final clock = snapshot.clock;
+  final past = pastPeriods(
+    b,
+    limits: index.limitsByBudget[b.id] ?? const <BudgetLimit>[],
+    resets: index.resetsByBudget[b.id] ?? const <BudgetReset>[],
+    ledger: index.ledgerByCategory[b.categoryId] ?? const <Transaction>[],
+    periodStartDay: snapshot.settings.periodStartDay,
+    clock: clock,
+    nowUtcMs: snapshot.nowUtcMs,
+    memo: index.memo,
+  );
+  return EndedBudgetDetail(
+    item: _endedItem(b, category, clock),
+    past: List.unmodifiable([
+      for (final p in past) PastPeriodItem(p, _localDates(p.period, clock)),
+    ]),
+  );
+}
+
+EndedBudgetItem _endedItem(Budget b, Category category, Clock clock) {
+  final first = _localDate(b.startedAt, clock);
+  final last = _localDate(b.endedAt! - 1, clock);
+  return EndedBudgetItem(
+    budget: b,
+    category: category,
+    life: LocalDates(first, last.isBefore(first) ? first : last),
+  );
+}
+
+/// Newest `endedAt` first, then id.
+int _newestEndedFirst(EndedBudgetItem a, EndedBudgetItem b) {
+  final byEnded = b.budget.endedAt!.compareTo(a.budget.endedAt!);
+  return byEnded != 0 ? byEnded : a.budget.id.compareTo(b.budget.id);
+}
+
+/// The local date of [utcMs], as a local [DateTime] at midnight.
+DateTime _localDate(int utcMs, Clock clock) {
+  final wall = localWallClock(utcMs, clock);
+  return DateTime(wall.year, wall.month, wall.day);
+}
+
+/// The first and last local dates of [period].
+LocalDates _localDates(TimeRange period, Clock clock) => LocalDates(
+  _localDate(period.startUtcMs, clock),
+  _localDate(period.endUtcMs - 1, clock),
+);
 
 /// Newest `occurredAt` first, then newest `createdAt`, then id.
 int _newestFirst(Transaction a, Transaction b) {

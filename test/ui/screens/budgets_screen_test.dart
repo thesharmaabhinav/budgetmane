@@ -14,6 +14,7 @@ import 'package:budgetmane/state/categories/categories_provider.dart';
 import 'package:budgetmane/state/clock_provider.dart';
 import 'package:budgetmane/state/database_provider.dart';
 import 'package:budgetmane/state/transactions/transactions_provider.dart';
+import 'package:budgetmane/ui/screens/budget_detail/ended_budget_detail_screen.dart';
 import 'package:budgetmane/ui/screens/budget_sheet/budget_sheet.dart';
 import 'package:budgetmane/ui/screens/budgets/budgets_screen.dart';
 import 'package:budgetmane/ui/screens/settings/currency_sheet.dart';
@@ -97,6 +98,23 @@ void main() {
       clock.now = previous;
     }
   });
+
+  /// Ends the active budget on [slug] at [on].
+  Future<String> endBudget(WidgetTester tester, String slug, int on) => tester
+      .runAsync(() async {
+        final row = (await db.select(db.budgets).get()).singleWhere(
+          (b) => b.categoryId == ids[slug] && b.endedAt == null,
+        );
+        final previous = clock.now;
+        clock.now = on;
+        try {
+          await container.read(budgetRepositoryProvider).end(row.id);
+        } finally {
+          clock.now = previous;
+        }
+        return row.id;
+      })
+      .then((id) => id!);
 
   var txCount = 0;
   Future<void> spend(WidgetTester tester, String slug, int rupees) =>
@@ -228,6 +246,79 @@ void main() {
     );
     expect(button.onPressed, isNotNull);
     expect(find.byKey(BudgetsScreen.allBudgetedKey), findsNothing);
+  });
+
+  testWidgets('no ended budgets: no "Ended budgets" header (matrix)', (
+    tester,
+  ) async {
+    useTallView(tester);
+    await budget(tester, 'food', 8000);
+    await openBudgets(tester);
+    await settle(tester);
+    expect(find.byType(BudgetCard), findsOneWidget);
+    expect(find.byKey(BudgetsScreen.endedHeaderKey), findsNothing);
+    expect(find.text(l10n.budgetEndedTitle.toUpperCase()), findsNothing);
+  });
+
+  testWidgets('ended budgets list newest first after New budget, each one '
+      'button with its dates; a tap opens the read-only detail', (
+    tester,
+  ) async {
+    final handle = tester.ensureSemantics();
+    useTallView(tester);
+    await budget(tester, 'food', 8000);
+    await budget(tester, 'travel', 5000);
+    await budget(tester, 'groceries', 3000);
+    final travel = await endBudget(tester, 'travel', istMs(2026, 10, 10, 12));
+    final food = await endBudget(tester, 'food', now);
+    await openBudgets(tester);
+    await settle(tester);
+
+    expect(find.byType(BudgetCard), findsOneWidget);
+    final header = find.byKey(BudgetsScreen.endedHeaderKey);
+    expect(header, findsOneWidget);
+    expect(find.text(l10n.budgetEndedTitle.toUpperCase()), findsOneWidget);
+    final newButton = tester.getTopLeft(find.byKey(BudgetsScreen.newKey));
+    expect(tester.getTopLeft(header).dy, greaterThan(newButton.dy));
+
+    final foodRow = find.byKey(BudgetsScreen.endedRowKey(food));
+    final travelRow = find.byKey(BudgetsScreen.endedRowKey(travel));
+    expect(
+      tester.getTopLeft(foodRow).dy,
+      lessThan(tester.getTopLeft(travelRow).dy),
+    );
+    expect(
+      find.descendant(of: foodRow, matching: find.text('Food & dining')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: foodRow, matching: find.text('Oct 1 – Oct 20')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: travelRow, matching: find.text('Oct 1 – Oct 10')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: foodRow,
+        matching: find.byIcon(PhosphorIconsRegular.caretRight),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      tester.getSemantics(foodRow),
+      isSemantics(
+        label: 'Food & dining\nOct 1 – Oct 20',
+        isButton: true,
+        hasTapAction: true,
+      ),
+    );
+
+    await tester.tap(foodRow);
+    await settle(tester);
+    expect(find.byType(EndedBudgetDetailScreen), findsOneWidget);
+    handle.dispose();
   });
 
   testWidgets('Food 8000 with 4800 spent and Travel 5000 list by name, then '
@@ -480,6 +571,23 @@ void main() {
       await checkGuidelines(tester);
       await tester.drag(find.byType(BudgetsScreen), const Offset(0, -2000));
       await tester.pumpAndSettle();
+      await checkGuidelines(tester);
+      handle.dispose();
+    });
+
+    testWidgets('the Budgets tab with ended rows passes', (tester) async {
+      final handle = tester.ensureSemantics();
+      usePhone(tester);
+      await budget(tester, 'food', 8000);
+      await budget(tester, 'travel', 5000);
+      await endBudget(tester, 'food', now);
+      await endBudget(tester, 'travel', now);
+      await openBudgets(tester);
+      await settle(tester);
+      await checkGuidelines(tester);
+      await tester.drag(find.byType(BudgetsScreen), const Offset(0, -2000));
+      await tester.pumpAndSettle();
+      expect(find.byKey(BudgetsScreen.endedHeaderKey), findsOneWidget);
       await checkGuidelines(tester);
       handle.dispose();
     });

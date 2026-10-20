@@ -2,9 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:phosphoricons_flutter/phosphoricons_flutter.dart';
 
+import '../../../domain/budget/model/budget_card_data.dart';
 import '../../../domain/errors/model/domain_error.dart';
 import '../../../domain/errors/model/too_many_decimals_error.dart';
 import '../../../domain/money/model/iso4217.dart';
+import '../../../domain/money/model/money.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../state/budget/budgets_provider.dart';
 import '../../../state/settings/settings_provider.dart';
@@ -17,24 +19,38 @@ import '../settings/currency_sheet.dart';
 import '../settings/settings_sheet_parts.dart';
 import '../transaction_sheet/transaction_sheet_parts.dart';
 
-/// Opens the sheet that creates a budget. Completes with `true` once one is
-/// created, or `null` when dismissed.
-Future<bool?> showBudgetSheet(BuildContext context) => showAppSheet<bool>(
+/// Opens the sheet that creates a budget, or changes the limit of
+/// [editing]. Completes with `true` once a budget is created or a limit
+/// changed, or `null` when dismissed or the limit is unchanged.
+Future<bool?> showBudgetSheet(
+  BuildContext context, {
+  BudgetCardData? editing,
+}) => showAppSheet<bool>(
   context: context,
   isScrollControlled: true,
   useSafeArea: true,
-  builder: (_) => const BudgetSheet(),
+  builder: (_) => BudgetSheet(editing: editing),
 );
 
-/// A category picker (unarchived categories without an active budget), the
-/// currency (the default currency to start), the limit and the carry
-/// toggle, then Create budget.
+/// Creates a budget: a category picker (unarchived categories without an
+/// active budget), the currency (the default currency to start), the limit
+/// and the carry toggle, then Create budget.
 ///
 /// Validation runs on save through `BudgetsNotifier.create`: each refusal
 /// shows under its field, and a storage refusal or failure shows above the
 /// button; either way the sheet stays open. A created budget closes it.
+///
+/// With [editing] it changes that budget's limit instead: the category and
+/// currency are read-only, the limit is prefilled and there is no carry
+/// toggle. Save limit parses the limit (an inline error on refusal), closes
+/// with no write when it is unchanged, and otherwise confirms in a dialog
+/// that the limit applies from now on before writing it. Cancel keeps the
+/// sheet open; a failure shows `budgetLimitSaveFailed` above the button.
 class BudgetSheet extends ConsumerStatefulWidget {
-  const BudgetSheet({super.key});
+  const BudgetSheet({super.key, this.editing});
+
+  /// The budget whose limit is changed, or null to create one.
+  final BudgetCardData? editing;
 
   /// Keys, for tests.
   static const Key limitFieldKey = ValueKey('budgetLimit');
@@ -44,6 +60,9 @@ class BudgetSheet extends ConsumerStatefulWidget {
   static const Key noCategoriesKey = ValueKey('budgetNoCategories');
   static const Key saveFailedKey = ValueKey('budgetSaveFailed');
   static const Key saveKey = ValueKey('budgetSave');
+  static const Key editCategoryKey = ValueKey('budgetEditCategory');
+  static const Key confirmKey = ValueKey('budgetLimitConfirm');
+  static const Key cancelKey = ValueKey('budgetLimitCancel');
   static Key categoryKey(String id) => ValueKey('budgetCategory$id');
 
   @override
@@ -51,8 +70,15 @@ class BudgetSheet extends ConsumerStatefulWidget {
 }
 
 class _BudgetSheetState extends ConsumerState<BudgetSheet> {
-  final _limit = TextEditingController();
-  late String _currency = ref.read(settingsProvider).defaultCurrency;
+  late final _limit = TextEditingController(
+    text: switch (widget.editing?.view.limit) {
+      final limit? => moneyInputText(limit),
+      null => '',
+    },
+  );
+  late String _currency =
+      widget.editing?.view.budget.currency ??
+      ref.read(settingsProvider).defaultCurrency;
   String? _categoryId;
   bool _carry = false;
 
@@ -138,13 +164,65 @@ class _BudgetSheetState extends ConsumerState<BudgetSheet> {
     }
   }
 
+  /// Edit mode's Save limit; see [BudgetSheet].
+  Future<void> _saveLimit(BudgetCardData editing) async {
+    if (_busy) return;
+    final l10n = AppLocalizations.of(context);
+    final notifier = ref.read(budgetsProvider.notifier);
+    setState(() {
+      _busy = true;
+      _limitError = null;
+      _saveFailed = false;
+    });
+    try {
+      final Money limit = notifier.parseLimit(_limit.text, _currency);
+      if (limit == editing.view.limit) {
+        if (mounted) Navigator.of(context).pop();
+        return;
+      }
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          content: Text(l10n.budgetLimitConfirm),
+          actions: [
+            TextButton(
+              key: BudgetSheet.cancelKey,
+              onPressed: () => Navigator.of(context).pop(false),
+              child: Text(MaterialLocalizations.of(context).cancelButtonLabel),
+            ),
+            TextButton(
+              key: BudgetSheet.confirmKey,
+              onPressed: () => Navigator.of(context).pop(true),
+              child: Text(l10n.budgetLimitApply),
+            ),
+          ],
+        ),
+      );
+      if (confirmed != true || !mounted) return;
+      await notifier.updateLimit(editing.view.budget.id, limit);
+      if (mounted) Navigator.of(context).pop(true);
+    } on BudgetInputError catch (error) {
+      final limit = error.limit;
+      if (!mounted) return;
+      setState(() {
+        _limitError = limit == null ? null : _limitMessage(l10n, limit);
+      });
+    } on Object {
+      // Any other failure, Exception or Error, keeps the sheet open.
+      if (mounted) setState(() => _saveFailed = true);
+    } finally {
+      if (mounted && _busy) setState(() => _busy = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
+    final editing = widget.editing;
+    if (editing != null) return _buildEdit(context, editing);
     final l10n = AppLocalizations.of(context);
     final colors = context.colors;
     final categories = ref.watch(budgetableCategoriesProvider).value;
     final selectedId = _selectedId();
-    final currencyName = l10n.settingsCurrencyName(_currency);
 
     return Padding(
       padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
@@ -187,32 +265,9 @@ class _BudgetSheetState extends ConsumerState<BudgetSheet> {
                 key: BudgetSheet.categoryErrorKey,
               ),
             const SizedBox(height: AppSpacing.s5),
-            TransactionPickerField(
-              key: BudgetSheet.currencyKey,
-              icon: PhosphorIconsRegular.coins,
-              label: l10n.budgetCurrency,
-              value: l10n.budgetCurrencyValue(_currency, currencyName),
-              semanticLabel: l10n.budgetCurrencySemantics(
-                _currency,
-                currencyName,
-              ),
-              onTap: _pickCurrency,
-            ),
+            _currencyField(l10n, onTap: _pickCurrency),
             const SizedBox(height: AppSpacing.s3),
-            TextField(
-              key: BudgetSheet.limitFieldKey,
-              controller: _limit,
-              keyboardType: const TextInputType.numberWithOptions(
-                decimal: true,
-              ),
-              textInputAction: TextInputAction.done,
-              style: AppTypography.moneyRow.copyWith(color: colors.inkPrimary),
-              decoration: transactionFieldDecoration(
-                context,
-                label: l10n.budgetLimit,
-                error: _limitError,
-              ),
-            ),
+            _limitField(context),
             const SizedBox(height: AppSpacing.s3),
             _CarryToggle(
               key: BudgetSheet.carryKey,
@@ -229,6 +284,78 @@ class _BudgetSheetState extends ConsumerState<BudgetSheet> {
               key: BudgetSheet.saveKey,
               label: l10n.budgetSave,
               onPressed: _busy ? null : _save,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _currencyField(AppLocalizations l10n, {VoidCallback? onTap}) {
+    final currencyName = l10n.settingsCurrencyName(_currency);
+    return TransactionPickerField(
+      key: BudgetSheet.currencyKey,
+      icon: PhosphorIconsRegular.coins,
+      label: l10n.budgetCurrency,
+      value: l10n.budgetCurrencyValue(_currency, currencyName),
+      semanticLabel: l10n.budgetCurrencySemantics(_currency, currencyName),
+      onTap: onTap,
+    );
+  }
+
+  Widget _limitField(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final colors = context.colors;
+    return TextField(
+      key: BudgetSheet.limitFieldKey,
+      controller: _limit,
+      keyboardType: const TextInputType.numberWithOptions(decimal: true),
+      textInputAction: TextInputAction.done,
+      style: AppTypography.moneyRow.copyWith(color: colors.inkPrimary),
+      decoration: transactionFieldDecoration(
+        context,
+        label: l10n.budgetLimit,
+        error: _limitError,
+      ),
+    );
+  }
+
+  /// Edit mode: the category and currency read-only, the prefilled limit
+  /// and Save limit.
+  Widget _buildEdit(BuildContext context, BudgetCardData editing) {
+    final l10n = AppLocalizations.of(context);
+    final colors = context.colors;
+    return Padding(
+      padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+      child: SingleChildScrollView(
+        padding: settingsSheetPadding(context),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            SettingsSheetTitle(l10n.budgetEditLimit),
+            const SizedBox(height: AppSpacing.s4),
+            TransactionGroupLabel(l10n.budgetCategory),
+            const SizedBox(height: AppSpacing.s2),
+            Text(
+              editing.category.name,
+              key: BudgetSheet.editCategoryKey,
+              style: AppTypography.body.copyWith(color: colors.inkPrimary),
+            ),
+            const SizedBox(height: AppSpacing.s5),
+            _currencyField(l10n),
+            const SizedBox(height: AppSpacing.s3),
+            _limitField(context),
+            if (_saveFailed)
+              TransactionFailure(
+                l10n.budgetLimitSaveFailed,
+                key: BudgetSheet.saveFailedKey,
+              ),
+            const SizedBox(height: AppSpacing.s6),
+            PrimaryButton(
+              key: BudgetSheet.saveKey,
+              label: l10n.budgetLimitSave,
+              onPressed: _busy ? null : () => _saveLimit(editing),
             ),
           ],
         ),

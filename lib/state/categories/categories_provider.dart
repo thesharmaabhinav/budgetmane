@@ -1,6 +1,8 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:uuid/uuid.dart';
 
+import '../../data/errors/category_errors.dart';
+import '../../data/errors/data_error.dart';
 import '../../data/repositories/category_repository.dart';
 import '../../domain/errors/model/category_errors.dart';
 import '../../domain/ledger/model/category.dart';
@@ -63,6 +65,17 @@ bool _removable(Category target, List<Category> all) {
   }
 }
 
+/// Thrown by [CategoriesNotifier.archive] when an active budget still
+/// references the category ("End its budget first."). Nothing is written.
+final class CategoryHasBudgetError implements Exception {
+  const CategoryHasBudgetError(this.categoryId);
+
+  final String categoryId;
+
+  @override
+  String toString() => 'CategoryHasBudgetError: $categoryId';
+}
+
 /// Streams the categories and runs every category command. Each command
 /// validates and writes inside the repository's transaction; the stream then
 /// re-emits, so a failed write leaves the state unchanged.
@@ -95,9 +108,18 @@ class CategoriesNotifier extends StreamNotifier<List<Category>> {
 
   /// Archives [id] now, by [clockProvider]. Throws
   /// `CategoryRemovalRefusedError` for `transfers` or the last unarchived
-  /// category.
-  Future<void> archive(String id) =>
-      _repository.archive(id, ref.read(clockProvider).nowUtcMs());
+  /// category, and [CategoryHasBudgetError] when an active budget references
+  /// it.
+  Future<void> archive(String id) async {
+    try {
+      await _repository.archive(id, ref.read(clockProvider).nowUtcMs());
+    } on DataError catch (e) {
+      if (e.cause is CategoryHasActiveBudget) {
+        throw CategoryHasBudgetError(id);
+      }
+      rethrow;
+    }
+  }
 
   Future<void> restore(String id) => _repository.restore(id);
 

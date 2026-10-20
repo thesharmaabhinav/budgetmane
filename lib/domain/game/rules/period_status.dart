@@ -79,14 +79,17 @@ PeriodStatus periodStatus(
   return survival < zero ? PeriodStatus.debt : PeriodStatus.partial;
 }
 
-/// The closed periods of an active [budget] at [nowUtcMs], newest first.
+/// The closed periods of [budget] at [nowUtcMs], newest first.
 ///
-/// The walk starts at the period before the one containing [nowUtcMs] and
-/// steps back through `budgetPeriodAt(start − 1)` until the budget's start.
-/// Each [PastPeriod] has the period's limit, net spend, HP (max HP with
-/// carry, minus net spend) and [periodStatus]. Returns an empty list for an
-/// ended budget and when [nowUtcMs] is outside the budget's life. Derived on
-/// read, never stored (AD-2).
+/// For an active budget the walk starts at the period before the one
+/// containing [nowUtcMs]; for an ended budget it starts at
+/// `budgetPeriodAt(endedAt − 1)` inclusive, its final (possibly partial)
+/// period. Either way it steps back through `budgetPeriodAt(start − 1)`
+/// until the budget's start. Each [PastPeriod] has the period's limit, net
+/// spend, HP (max HP with carry, minus net spend) and [periodStatus], judged
+/// at [nowUtcMs]. Returns an empty list when an active budget's [nowUtcMs]
+/// is outside its life, and when an ended budget has no period before its
+/// `endedAt` (it ended at `startedAt`). Derived on read, never stored (AD-2).
 ///
 /// Throws [StateError] when a needed limit version is missing.
 List<PastPeriod> pastPeriods(
@@ -99,26 +102,27 @@ List<PastPeriod> pastPeriods(
   required int nowUtcMs,
   MaxHpMemo? memo,
 }) {
-  if (!budget.isActive) return const [];
-  TimeRange? before(TimeRange p) => budgetPeriodAt(
+  TimeRange? at(int utcMs) => budgetPeriodAt(
     budget,
     resets,
-    p.startUtcMs - 1,
+    utcMs,
     periodStartDay: periodStartDay,
     clock: clock,
   );
+  TimeRange? before(TimeRange p) => at(p.startUtcMs - 1);
 
-  final current = budgetPeriodAt(
-    budget,
-    resets,
-    nowUtcMs,
-    periodStartDay: periodStartDay,
-    clock: clock,
-  );
-  if (current == null) return const [];
+  final TimeRange? first;
+  final endedAt = budget.endedAt;
+  if (endedAt != null) {
+    first = at(endedAt - 1);
+  } else {
+    final current = at(nowUtcMs);
+    if (current == null) return const [];
+    first = before(current);
+  }
 
   final result = <PastPeriod>[];
-  for (var p = before(current); p != null; p = before(p)) {
+  for (var p = first; p != null; p = before(p)) {
     final limit = periodLimit(budget, limits, p);
     if (limit == null) {
       throw StateError('Budget ${budget.id} has no limit for $p');

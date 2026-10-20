@@ -2,6 +2,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../domain/budget/model/budget.dart';
 import '../../domain/budget/model/budget_card_data.dart';
+import '../../domain/budget/model/budget_limit.dart';
+import '../../domain/budget/model/budget_reset.dart';
 import '../../domain/budget/rules/display.dart';
 import '../../domain/errors/model/domain_error.dart';
 import '../../domain/errors/model/invalid_amount_error.dart';
@@ -14,7 +16,8 @@ import '../game_snapshot_provider.dart';
 import 'budget_repository_provider.dart';
 import 'budget_views_provider.dart';
 
-/// Thrown by [BudgetsNotifier.create] when the input is refused; it lists
+/// Thrown by [BudgetsNotifier.create], [BudgetsNotifier.parseLimit] and
+/// [BudgetsNotifier.updateLimit] when the input is refused; it lists
 /// every refused field. Nothing is written.
 final class BudgetInputError implements Exception {
   const BudgetInputError({this.categoryMissing = false, this.limit});
@@ -81,6 +84,51 @@ class BudgetsNotifier extends Notifier<void> {
       throw BudgetInputError(limit: e);
     }
   }
+
+  /// [amountText] parsed exactly as a limit in [currency].
+  ///
+  /// Throws a [BudgetInputError] with the refused `limit`; nothing is
+  /// written.
+  Money parseLimit(String amountText, String currency) {
+    try {
+      return parseMoney(amountText, currency);
+    } on DomainError catch (e) {
+      throw BudgetInputError(limit: e);
+    }
+  }
+
+  /// Adds a limit version of [limit] to [budgetId] from now; past periods
+  /// keep their old limit.
+  ///
+  /// Throws a [BudgetInputError] when [limit] is not above 0 or has too many
+  /// decimals, and a `DataError` when the budget is missing or ended, or the
+  /// write fails. Either way nothing is written.
+  Future<BudgetLimit> updateLimit(String budgetId, Money limit) async {
+    try {
+      return await ref
+          .read(budgetRepositoryProvider)
+          .updateLimit(budgetId, limit);
+    } on InvalidAmountError catch (e) {
+      throw BudgetInputError(limit: e);
+    } on TooManyDecimalsError catch (e) {
+      throw BudgetInputError(limit: e);
+    }
+  }
+
+  /// Resets [budgetId] now, starting a fresh bar. There is no back-dating.
+  ///
+  /// Throws a `DataError` when the budget is missing or ended, or the write
+  /// fails.
+  Future<BudgetReset> reset(String budgetId) =>
+      ref.read(budgetRepositoryProvider).reset(budgetId);
+
+  /// Ends [budgetId] now; its history is kept and its category is free
+  /// again.
+  ///
+  /// Throws a `DataError` when the budget is missing or ended, or the write
+  /// fails.
+  Future<Budget> end(String budgetId) =>
+      ref.read(budgetRepositoryProvider).end(budgetId);
 
   /// Turns penalty carry on or off for [budgetId]. Bars update through the
   /// game snapshot.
