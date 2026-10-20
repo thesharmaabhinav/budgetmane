@@ -1036,6 +1036,12 @@ abstract class AppLocalizations {
   /// **'Ended {date}'**
   String budgetEndedOn(String date);
 
+  /// The damage number that floats off a health bar when spending lowers its HP, with a minus sign.
+  ///
+  /// In en, this message translates to:
+  /// **'−{amount}'**
+  String budgetDamage(String amount);
+
   /// Progress label at the top of first-run onboarding.
   ///
   /// In en, this message translates to:

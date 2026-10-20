@@ -14,6 +14,7 @@ import '../../domain/money/rules/convert.dart';
 import '../../domain/money/rules/parse_money.dart';
 import '../../domain/time/rules/local_time.dart';
 import '../../domain/time/rules/occurred_at.dart';
+import '../budget/bar_changes_provider.dart';
 import '../clock_provider.dart';
 import '../database_provider.dart';
 import '../settings/settings_provider.dart';
@@ -190,6 +191,7 @@ class TransactionsNotifier extends Notifier<void> {
       convertedText: convertedText,
     );
     final stored = localWallClock(original.occurredAt, clock);
+    _markUserEdit(original.id);
     final sameDay =
         stored.year == date.year &&
         stored.month == date.month &&
@@ -213,13 +215,22 @@ class TransactionsNotifier extends Notifier<void> {
 
   /// Deletes the transaction [id] and returns it as it was, for [restore].
   /// Throws a `DataError` when it fails.
-  Future<Transaction> delete(String id) =>
-      ref.read(transactionRepositoryProvider).delete(id);
+  Future<Transaction> delete(String id) {
+    _markUserEdit(id);
+    return ref.read(transactionRepositoryProvider).delete(id);
+  }
 
   /// Puts back a [Transaction] returned by [delete], unchanged. Throws a
   /// `DataError` when it fails.
-  Future<void> restore(Transaction transaction) =>
-      ref.read(transactionRepositoryProvider).restore(transaction);
+  Future<void> restore(Transaction transaction) {
+    _markUserEdit(transaction.id);
+    return ref.read(transactionRepositoryProvider).restore(transaction);
+  }
+
+  /// Tags the coming change of row [id] as the user's, before the write, so
+  /// its bar change is announced (`userLedgerEditsProvider`). [add] needs
+  /// no mark: its rows are `manual`.
+  void _markUserEdit(String id) => ref.read(userLedgerEditsProvider).add(id);
 
   /// The parse and validation [add] and [edit] share. Returns the parsed
   /// amounts and the category, or throws a [TransactionInputError] listing

@@ -968,6 +968,16 @@
       }
     }
   },
+  "budgetDamage": "−{amount}",
+  "@budgetDamage": {
+    "description": "The damage number that floats off a health bar when spending lowers its HP, with a minus sign.",
+    "placeholders": {
+      "amount": {
+        "type": "String",
+        "example": "₹450"
+      }
+    }
+  },
   "onboardingProgress": "Step {current} of {total}",
   "@onboardingProgress": {
     "description": "Progress label at the top of first-run onboarding.",

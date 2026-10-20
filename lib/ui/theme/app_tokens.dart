@@ -60,6 +60,39 @@ abstract final class AppMotion {
   static const Duration hpFill = Duration(milliseconds: 600);
   static const Curve hpFillCurve = Curves.easeOut;
 
+  /// Damage: a hit's fill snap and HP label roll.
+  static const Duration damageSnap = Duration(milliseconds: 120);
+
+  /// Damage: how long the `hp-trail` holds the pre-hit width after the last
+  /// hit starts.
+  static const Duration damageTrailHold = Duration(milliseconds: 300);
+
+  /// Damage: the trail draining to the new width.
+  static const Duration damageTrailDrain = Duration(milliseconds: 600);
+  static const Curve damageTrailDrainCurve = Curves.easeOut;
+
+  /// Damage: a floating "−₹" number rising and fading.
+  static const Duration damageNumber = Duration(milliseconds: 1200);
+
+  /// Damage: the `hp-debt` flash over the bar.
+  static const Duration damageFlash = Duration(milliseconds: 200);
+
+  /// Damage: the card's horizontal shake, and its starting offset.
+  static const Duration damageShake = Duration(milliseconds: 220);
+  static const double damageShakeOffset = 5;
+
+  /// Damage: the gap between the hits of a combo on one bar.
+  static const Duration damageComboGap = Duration(milliseconds: 250);
+
+  /// Damage: the gap between the starts of two bars' plays.
+  static const Duration damageBarGap = Duration(milliseconds: 400);
+
+  /// Damage: how long the static "−₹" total shows with animations off.
+  static const Duration damageStaticNumber = Duration(milliseconds: 1500);
+
+  /// Damage: the most bars playing at once.
+  static const int damageMaxAnimating = 2;
+
   static const Duration xpFill = Duration(milliseconds: 400);
   static const Duration levelUp = Duration(milliseconds: 900);
 }
