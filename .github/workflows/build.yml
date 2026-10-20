@@ -2,8 +2,6 @@ name: Build
 
 # CI guardrails (AD-1, AD-10, AD-12, AD-13). Signed releases: .github/workflows/release.yml.
 on:
-  push:
-  pull_request:
   workflow_dispatch:
 
 permissions:
