@@ -10,10 +10,12 @@ import '../../theme/app_tokens.dart';
 import '../../theme/app_typography.dart';
 import '../../widgets/budget_card.dart';
 import '../../widgets/buttons/secondary_button.dart';
+import '../budget_detail/budget_detail_screen.dart';
 import '../budget_sheet/budget_sheet.dart';
 
 /// The Budgets tab: one [BudgetCard] per active budget, ordered by category
-/// name, then "New budget", which opens the Budget sheet.
+/// name, then "New budget", which opens the Budget sheet. Tapping a card
+/// pushes its Budget detail onto the Budgets tab.
 ///
 /// With no active budgets, `budgetEmpty` shows above the button. When every
 /// unarchived category already has an active budget the button is disabled
@@ -65,7 +67,13 @@ class BudgetsScreen extends ConsumerWidget {
           for (final BudgetCardData card in list)
             Padding(
               padding: const EdgeInsets.only(bottom: AppSpacing.s3),
-              child: BudgetCard(key: cardKey(card.view.budget.id), data: card),
+              child: BudgetCard(
+                key: cardKey(card.view.budget.id),
+                data: card,
+                onTap: () =>
+                    Navigator.of(context)
+                        .push(BudgetDetailScreen.route(card.view.budget.id)),
+              ),
             ),
         SecondaryButton(
           key: newKey,

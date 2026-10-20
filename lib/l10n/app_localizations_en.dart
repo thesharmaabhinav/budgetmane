@@ -713,6 +713,88 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String budgetDetailPeriod(String start, String end) {
+    return 'HP · $start – $end';
+  }
+
+  @override
+  String budgetDetailDebtHp(String amount) {
+    return '−$amount';
+  }
+
+  @override
+  String budgetDetailSummary(String maxHp, String days) {
+    return 'left of $maxHp · $days';
+  }
+
+  @override
+  String budgetDetailDebtSummary(String maxHp, String days) {
+    return 'in debt · max HP $maxHp · $days';
+  }
+
+  @override
+  String budgetDetailStreak(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count periods survived in a row',
+      one: '1 period survived in a row',
+      zero: 'No streak yet',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String budgetCarriedFrom(String amount, String start, String end) {
+    return '$amount carried from $start – $end.';
+  }
+
+  @override
+  String get budgetCarrySaveFailed => 'Couldn’t change carry. Try again.';
+
+  @override
+  String get budgetPastPeriods => 'Past periods';
+
+  @override
+  String budgetPeriodRange(String start, String end) {
+    return '$start – $end';
+  }
+
+  @override
+  String budgetPastPeriodMeta(String limit, String spent) {
+    return 'Limit $limit · $spent spent';
+  }
+
+  @override
+  String get budgetPastPeriodsEmpty => 'No past periods yet.';
+
+  @override
+  String get budgetNotCounted => 'Not counted yet';
+
+  @override
+  String get budgetDetailUnavailable => 'This budget isn’t available any more.';
+
+  @override
+  String get budgetStatusSurvived => 'Survived';
+
+  @override
+  String get budgetStatusDebt => 'Debt';
+
+  @override
+  String get budgetStatusPartial => 'Partial';
+
+  @override
+  String get budgetStatusInGrace => 'In grace';
+
+  @override
+  String get budgetNeedsRate => 'Needs rate';
+
+  @override
+  String budgetNeedsRateHint(String currency) {
+    return 'Needs a rate to count toward your $currency budget.';
+  }
+
+  @override
   String onboardingProgress(int current, int total) {
     return 'Step $current of $total';
   }

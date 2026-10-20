@@ -7,6 +7,7 @@ import 'package:phosphoricons_flutter/phosphoricons_flutter.dart';
 import '../../../domain/ledger/model/category.dart';
 import '../../../domain/ledger/model/transaction_origin.dart';
 import '../../../l10n/app_localizations.dart';
+import '../../../state/budget/needs_rate_provider.dart';
 import '../../../state/categories/categories_provider.dart';
 import '../../../state/settings/settings_provider.dart';
 import '../../../state/transactions/transactions_provider.dart';
@@ -121,6 +122,7 @@ class _RecentSlotState extends ConsumerState<RecentSlot> {
         category: categories[t.categoryId],
         onTap: () => _edit(item),
         onDelete: manual ? () => _delete(item) : null,
+        needsRateCurrency: ref.watch(needsRateCurrencyProvider(t)),
       );
       if (!manual) return tile;
       return SwipeReveal(

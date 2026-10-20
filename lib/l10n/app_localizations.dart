@@ -844,6 +844,120 @@ abstract class AppLocalizations {
   /// **'Overall health, {percent} percent, {band}'**
   String budgetOverallSemantics(int percent, String band);
 
+  /// Budget detail header: the current period's first and last local dates.
+  ///
+  /// In en, this message translates to:
+  /// **'HP · {start} – {end}'**
+  String budgetDetailPeriod(String start, String end);
+
+  /// Budget detail hero figure when HP is below zero; amount is unsigned.
+  ///
+  /// In en, this message translates to:
+  /// **'−{amount}'**
+  String budgetDetailDebtHp(String amount);
+
+  /// Line under the Budget detail HP figure when HP is 0 or more; days is budgetDaysLeft or budgetLastDay.
+  ///
+  /// In en, this message translates to:
+  /// **'left of {maxHp} · {days}'**
+  String budgetDetailSummary(String maxHp, String days);
+
+  /// Line under the Budget detail HP figure when HP is below zero; days is budgetDaysLeft or budgetLastDay.
+  ///
+  /// In en, this message translates to:
+  /// **'in debt · max HP {maxHp} · {days}'**
+  String budgetDetailDebtSummary(String maxHp, String days);
+
+  /// Budget detail header: the period streak (consecutive survived periods ending at the latest final one) beside a flame icon.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =0{No streak yet} =1{1 period survived in a row} other{{count} periods survived in a row}}'**
+  String budgetDetailStreak(int count);
+
+  /// Budget detail carry section: debt carried in from the previous period, with its first and last local dates.
+  ///
+  /// In en, this message translates to:
+  /// **'{amount} carried from {start} – {end}.'**
+  String budgetCarriedFrom(String amount, String start, String end);
+
+  /// Shown under the carry switch on Budget detail when saving it fails.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn’t change carry. Try again.'**
+  String get budgetCarrySaveFailed;
+
+  /// Section label on Budget detail, shown in capitals.
+  ///
+  /// In en, this message translates to:
+  /// **'Past periods'**
+  String get budgetPastPeriods;
+
+  /// Title of a past-period row: its first and last local dates.
+  ///
+  /// In en, this message translates to:
+  /// **'{start} – {end}'**
+  String budgetPeriodRange(String start, String end);
+
+  /// Meta line of a past-period row: its limit and net spend.
+  ///
+  /// In en, this message translates to:
+  /// **'Limit {limit} · {spent} spent'**
+  String budgetPastPeriodMeta(String limit, String spent);
+
+  /// Shown on Budget detail when the budget has no closed period.
+  ///
+  /// In en, this message translates to:
+  /// **'No past periods yet.'**
+  String get budgetPastPeriodsEmpty;
+
+  /// Section label on Budget detail for transactions that need a rate, shown in capitals.
+  ///
+  /// In en, this message translates to:
+  /// **'Not counted yet'**
+  String get budgetNotCounted;
+
+  /// Shown on Budget detail when the budget is gone, ended or has no current period.
+  ///
+  /// In en, this message translates to:
+  /// **'This budget isn’t available any more.'**
+  String get budgetDetailUnavailable;
+
+  /// Status chip of a past period that was survived.
+  ///
+  /// In en, this message translates to:
+  /// **'Survived'**
+  String get budgetStatusSurvived;
+
+  /// Status chip of a past period that closed overspent.
+  ///
+  /// In en, this message translates to:
+  /// **'Debt'**
+  String get budgetStatusDebt;
+
+  /// Status chip of a past period that was not a full calendar period, so it can't count as survived.
+  ///
+  /// In en, this message translates to:
+  /// **'Partial'**
+  String get budgetStatusPartial;
+
+  /// Status chip of a past period whose 3-day grace window is still open.
+  ///
+  /// In en, this message translates to:
+  /// **'In grace'**
+  String get budgetStatusInGrace;
+
+  /// Chip on a transaction row that needs an exchange rate to count toward its category's budget.
+  ///
+  /// In en, this message translates to:
+  /// **'Needs rate'**
+  String get budgetNeedsRate;
+
+  /// TalkBack note on a transaction row that needs an exchange rate; currency is the budget's ISO code.
+  ///
+  /// In en, this message translates to:
+  /// **'Needs a rate to count toward your {currency} budget.'**
+  String budgetNeedsRateHint(String currency);
+
   /// Progress label at the top of first-run onboarding.
   ///
   /// In en, this message translates to:

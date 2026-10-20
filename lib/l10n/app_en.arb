@@ -752,6 +752,164 @@
       }
     }
   },
+  "budgetDetailPeriod": "HP · {start} – {end}",
+  "@budgetDetailPeriod": {
+    "description": "Budget detail header: the current period's first and last local dates.",
+    "placeholders": {
+      "start": {
+        "type": "String",
+        "example": "Oct 15"
+      },
+      "end": {
+        "type": "String",
+        "example": "Nov 14"
+      }
+    }
+  },
+  "budgetDetailDebtHp": "−{amount}",
+  "@budgetDetailDebtHp": {
+    "description": "Budget detail hero figure when HP is below zero; amount is unsigned.",
+    "placeholders": {
+      "amount": {
+        "type": "String",
+        "example": "₹1,200"
+      }
+    }
+  },
+  "budgetDetailSummary": "left of {maxHp} · {days}",
+  "@budgetDetailSummary": {
+    "description": "Line under the Budget detail HP figure when HP is 0 or more; days is budgetDaysLeft or budgetLastDay.",
+    "placeholders": {
+      "maxHp": {
+        "type": "String",
+        "example": "₹8,000"
+      },
+      "days": {
+        "type": "String",
+        "example": "12 days left"
+      }
+    }
+  },
+  "budgetDetailDebtSummary": "in debt · max HP {maxHp} · {days}",
+  "@budgetDetailDebtSummary": {
+    "description": "Line under the Budget detail HP figure when HP is below zero; days is budgetDaysLeft or budgetLastDay.",
+    "placeholders": {
+      "maxHp": {
+        "type": "String",
+        "example": "₹5,000"
+      },
+      "days": {
+        "type": "String",
+        "example": "12 days left"
+      }
+    }
+  },
+  "budgetDetailStreak": "{count, plural, =0{No streak yet} =1{1 period survived in a row} other{{count} periods survived in a row}}",
+  "@budgetDetailStreak": {
+    "description": "Budget detail header: the period streak (consecutive survived periods ending at the latest final one) beside a flame icon.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "3"
+      }
+    }
+  },
+  "budgetCarriedFrom": "{amount} carried from {start} – {end}.",
+  "@budgetCarriedFrom": {
+    "description": "Budget detail carry section: debt carried in from the previous period, with its first and last local dates.",
+    "placeholders": {
+      "amount": {
+        "type": "String",
+        "example": "₹1,200"
+      },
+      "start": {
+        "type": "String",
+        "example": "Sep 1"
+      },
+      "end": {
+        "type": "String",
+        "example": "Sep 30"
+      }
+    }
+  },
+  "budgetCarrySaveFailed": "Couldn’t change carry. Try again.",
+  "@budgetCarrySaveFailed": {
+    "description": "Shown under the carry switch on Budget detail when saving it fails."
+  },
+  "budgetPastPeriods": "Past periods",
+  "@budgetPastPeriods": {
+    "description": "Section label on Budget detail, shown in capitals."
+  },
+  "budgetPeriodRange": "{start} – {end}",
+  "@budgetPeriodRange": {
+    "description": "Title of a past-period row: its first and last local dates.",
+    "placeholders": {
+      "start": {
+        "type": "String",
+        "example": "Sep 1"
+      },
+      "end": {
+        "type": "String",
+        "example": "Sep 30"
+      }
+    }
+  },
+  "budgetPastPeriodMeta": "Limit {limit} · {spent} spent",
+  "@budgetPastPeriodMeta": {
+    "description": "Meta line of a past-period row: its limit and net spend.",
+    "placeholders": {
+      "limit": {
+        "type": "String",
+        "example": "₹8,000"
+      },
+      "spent": {
+        "type": "String",
+        "example": "₹7,420"
+      }
+    }
+  },
+  "budgetPastPeriodsEmpty": "No past periods yet.",
+  "@budgetPastPeriodsEmpty": {
+    "description": "Shown on Budget detail when the budget has no closed period."
+  },
+  "budgetNotCounted": "Not counted yet",
+  "@budgetNotCounted": {
+    "description": "Section label on Budget detail for transactions that need a rate, shown in capitals."
+  },
+  "budgetDetailUnavailable": "This budget isn’t available any more.",
+  "@budgetDetailUnavailable": {
+    "description": "Shown on Budget detail when the budget is gone, ended or has no current period."
+  },
+  "budgetStatusSurvived": "Survived",
+  "@budgetStatusSurvived": {
+    "description": "Status chip of a past period that was survived."
+  },
+  "budgetStatusDebt": "Debt",
+  "@budgetStatusDebt": {
+    "description": "Status chip of a past period that closed overspent."
+  },
+  "budgetStatusPartial": "Partial",
+  "@budgetStatusPartial": {
+    "description": "Status chip of a past period that was not a full calendar period, so it can't count as survived."
+  },
+  "budgetStatusInGrace": "In grace",
+  "@budgetStatusInGrace": {
+    "description": "Status chip of a past period whose 3-day grace window is still open."
+  },
+  "budgetNeedsRate": "Needs rate",
+  "@budgetNeedsRate": {
+    "description": "Chip on a transaction row that needs an exchange rate to count toward its category's budget."
+  },
+  "budgetNeedsRateHint": "Needs a rate to count toward your {currency} budget.",
+  "@budgetNeedsRateHint": {
+    "description": "TalkBack note on a transaction row that needs an exchange rate; currency is the budget's ISO code.",
+    "placeholders": {
+      "currency": {
+        "type": "String",
+        "example": "INR"
+      }
+    }
+  },
   "onboardingProgress": "Step {current} of {total}",
   "@onboardingProgress": {
     "description": "Progress label at the top of first-run onboarding.",

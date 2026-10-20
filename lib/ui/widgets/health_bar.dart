@@ -49,6 +49,40 @@ class HealthBar extends StatefulWidget {
   static const Key labelKey = ValueKey('healthBarLabel');
   static const Key coversAllKey = ValueKey('healthBarCoversAll');
 
+  /// The sentence TalkBack reads for [data]'s bar, with its carry note.
+  static String semanticsLabel(AppLocalizations l10n, BudgetCardData data) {
+    final view = data.view;
+    final hp = view.hp!;
+    final maxHp = view.maxHp!;
+    final limit = view.limit!;
+    final carried = view.carried ?? Money(0, limit.currency);
+    final locale = l10n.localeName;
+    final inDebt = hp.amountMinor < 0;
+    final coversAll = !inDebt && maxHp.amountMinor == 0;
+    final hpText = formatMoney(hp, locale);
+    final ghost = limit.amountMinor > 0 && carried.amountMinor > 0;
+    // Floored, with a little slack for float error (0.29 * 100 is
+    // 28.999...), so 0.396 reads 39 and never sounds like the healthy band.
+    final percent = ((view.hpRatio ?? 0) * 100 + 1e-9).floor();
+    final sentence = inDebt
+        ? l10n.budgetDebtSemantics(data.category.name, hpText)
+        : l10n.budgetBarSemantics(
+            data.category.name,
+            hpText,
+            formatMoney(maxHp, locale),
+            percent,
+            l10n.budgetBand(data.band.name),
+          );
+    final note = coversAll
+        ? l10n.budgetCarryCoversAll
+        : !inDebt && ghost
+        ? l10n.budgetCarriedSemantics(formatMoney(carried, locale))
+        : null;
+    return note == null
+        ? sentence
+        : l10n.budgetSemanticsWithNote(sentence, note);
+  }
+
   @override
   State<HealthBar> createState() => _HealthBarState();
 }
@@ -110,26 +144,7 @@ class _HealthBarState extends State<HealthBar>
     final ghost = limit.amountMinor <= 0 || carried.amountMinor <= 0
         ? 0.0
         : math.min(carried.amountMinor / limit.amountMinor, 1.0);
-    // Floored, with a little slack for float error (0.29 * 100 is
-    // 28.999...), so 0.396 reads 39 and never sounds like the healthy band.
-    final percent = ((view.hpRatio ?? 0) * 100 + 1e-9).floor();
-    final sentence = inDebt
-        ? l10n.budgetDebtSemantics(category.name, hpText)
-        : l10n.budgetBarSemantics(
-            category.name,
-            hpText,
-            maxText,
-            percent,
-            l10n.budgetBand(data.band.name),
-          );
-    final note = coversAll
-        ? l10n.budgetCarryCoversAll
-        : !inDebt && ghost > 0
-        ? l10n.budgetCarriedSemantics(formatMoney(carried, locale))
-        : null;
-    final semantics = note == null
-        ? sentence
-        : l10n.budgetSemanticsWithNote(sentence, note);
+    final semantics = HealthBar.semanticsLabel(l10n, data);
     final tint = CategoryPalette.resolve(category.colorToken)
         .resolve(Theme.of(context).brightness);
 

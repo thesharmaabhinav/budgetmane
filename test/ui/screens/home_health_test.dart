@@ -17,6 +17,7 @@ import 'package:budgetmane/state/clock_provider.dart';
 import 'package:budgetmane/state/database_provider.dart';
 import 'package:budgetmane/state/settings/settings_provider.dart';
 import 'package:budgetmane/state/transactions/transactions_provider.dart';
+import 'package:budgetmane/ui/screens/budget_detail/budget_detail_screen.dart';
 import 'package:budgetmane/ui/screens/budget_sheet/budget_sheet.dart';
 import 'package:budgetmane/ui/screens/budgets/budgets_screen.dart';
 import 'package:budgetmane/ui/screens/home/health_card.dart';
@@ -301,7 +302,8 @@ void main() {
     expect(find.byType(HealthBar), findsNothing);
   });
 
-  testWidgets('tapping the Food bar selects the Budgets tab', (tester) async {
+  testWidgets('tapping the Food bar pushes its detail on the Home tab; back '
+      'returns to Home', (tester) async {
     final handle = tester.ensureSemantics();
     useTallView(tester);
     final food = await budget(tester, 'food', 8000);
@@ -312,11 +314,25 @@ void main() {
     expect(node.getSemanticsData().label, startsWith('Food & dining budget'));
     expect(node.getSemanticsData().hasAction(SemanticsAction.tap), isTrue);
 
-    expect(find.byType(BudgetsScreen).hitTestable(), findsNothing);
     await tester.tap(barOf(food.id));
     await tester.pumpAndSettle();
-    expect(find.byType(BudgetsScreen).hitTestable(), findsOneWidget);
+    expect(find.byType(BudgetDetailScreen).hitTestable(), findsOneWidget);
+    expect(find.byType(BudgetsScreen).hitTestable(), findsNothing);
     expect(find.byType(HomeScreen).hitTestable(), findsNothing);
+    // Pushed onto the Home tab's own navigator.
+    expect(
+      Navigator.of(tester.element(find.byType(BudgetDetailScreen))),
+      same(
+        Navigator.of(
+          tester.element(find.byType(HomeScreen, skipOffstage: false)),
+        ),
+      ),
+    );
+
+    await tester.tap(find.byTooltip('Back'));
+    await tester.pumpAndSettle();
+    expect(find.byType(BudgetDetailScreen), findsNothing);
+    expect(find.byType(HomeScreen).hitTestable(), findsOneWidget);
     handle.dispose();
   });
 
