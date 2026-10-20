@@ -211,14 +211,44 @@ void main() {
       expect(past.last.status, PeriodStatus.survived);
     });
 
-    test('is empty in the first period, for an ended budget and before the '
-        'budget starts', () {
+    test('is empty in the first period and before the budget starts', () {
       expect(pastOf(const [], at: istMs(2026, 3, 20)), isEmpty);
+      expect(pastOf(const [], at: istMs(2026, 2, 20)), isEmpty);
+    });
+
+    test('an ended budget lists its final partial period and earlier ones', () {
+      final ended = food(endedAt: istMs(2026, 5, 10));
+      final past = pastOf(const [], budget: ended);
       expect(
-        pastOf(const [], budget: food(endedAt: istMs(2026, 5, 10))),
+        [for (final p in past) p.period],
+        [TimeRange(istMs(2026, 5, 1), istMs(2026, 5, 10)), april, march],
+      );
+      // May 10's grace ends May 13; now is May 20.
+      expect(
+        [for (final p in past) p.status],
+        [PeriodStatus.partial, PeriodStatus.survived, PeriodStatus.survived],
+      );
+    });
+
+    test('an ended budget still in grace lists its final period inGrace', () {
+      final ended = food(endedAt: istMs(2026, 5, 19));
+      final past = pastOf(const [], budget: ended);
+      expect(
+        past.first.period,
+        TimeRange(istMs(2026, 5, 1), istMs(2026, 5, 19)),
+      );
+      expect(past.first.status, PeriodStatus.inGrace);
+    });
+
+    test('a budget ended at startedAt has no past periods', () {
+      final start = istMs(2026, 3, 1);
+      expect(
+        pastOf(
+          const [],
+          budget: food(startedAt: start, endedAt: start),
+        ),
         isEmpty,
       );
-      expect(pastOf(const [], at: istMs(2026, 2, 20)), isEmpty);
     });
 
     test('a shared memo gives the same rows', () {

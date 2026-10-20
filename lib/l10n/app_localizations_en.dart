@@ -300,6 +300,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get categoriesRefusedLast => 'Keep at least one category active.';
 
   @override
+  String get categoriesRefusedBudget => 'End its budget first.';
+
+  @override
   String get categoriesSaveFailed => 'Couldn’t save that change. Try again.';
 
   @override
@@ -792,6 +795,46 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String budgetNeedsRateHint(String currency) {
     return 'Needs a rate to count toward your $currency budget.';
+  }
+
+  @override
+  String get budgetEditLimit => 'Edit limit';
+
+  @override
+  String get budgetLimitSave => 'Save limit';
+
+  @override
+  String get budgetLimitConfirm =>
+      'Applies from now on. Past months keep their old limit.';
+
+  @override
+  String get budgetLimitApply => 'Change limit';
+
+  @override
+  String get budgetLimitSaveFailed => 'Couldn’t change the limit. Try again.';
+
+  @override
+  String get budgetReset => 'Reset';
+
+  @override
+  String get budgetResetConfirm =>
+      'Starts a fresh bar now. Earns no XP and breaks this budget’s streak.';
+
+  @override
+  String get budgetEnd => 'End budget';
+
+  @override
+  String get budgetEndConfirm => 'Removes the bar. History and XP stay.';
+
+  @override
+  String get budgetActionFailed => 'Couldn’t save that. Try again.';
+
+  @override
+  String get budgetEndedTitle => 'Ended budgets';
+
+  @override
+  String budgetEndedOn(String date) {
+    return 'Ended $date';
   }
 
   @override

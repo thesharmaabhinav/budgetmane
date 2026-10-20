@@ -310,6 +310,12 @@ abstract class AppLocalizations {
   /// **'Keep at least one category active.'**
   String get categoriesRefusedLast;
 
+  /// Inline message when the user tries to archive a category that has an active budget.
+  ///
+  /// In en, this message translates to:
+  /// **'End its budget first.'**
+  String get categoriesRefusedBudget;
+
   /// Snackbar shown when a category change fails to save; nothing changes.
   ///
   /// In en, this message translates to:
@@ -957,6 +963,78 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Needs a rate to count toward your {currency} budget.'**
   String budgetNeedsRateHint(String currency);
+
+  /// Header action on Budget detail that opens the Budget sheet to change the limit, and that sheet's title.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit limit'**
+  String get budgetEditLimit;
+
+  /// Save button of the Budget sheet when editing a limit.
+  ///
+  /// In en, this message translates to:
+  /// **'Save limit'**
+  String get budgetLimitSave;
+
+  /// Confirmation dialog text before a budget's limit changes.
+  ///
+  /// In en, this message translates to:
+  /// **'Applies from now on. Past months keep their old limit.'**
+  String get budgetLimitConfirm;
+
+  /// Confirm button of the limit-change dialog.
+  ///
+  /// In en, this message translates to:
+  /// **'Change limit'**
+  String get budgetLimitApply;
+
+  /// Shown above the Save limit button when saving the new limit fails.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn’t change the limit. Try again.'**
+  String get budgetLimitSaveFailed;
+
+  /// Bottom button on Budget detail that starts a fresh bar now, and its dialog's confirm button.
+  ///
+  /// In en, this message translates to:
+  /// **'Reset'**
+  String get budgetReset;
+
+  /// Confirmation dialog text before a budget is reset.
+  ///
+  /// In en, this message translates to:
+  /// **'Starts a fresh bar now. Earns no XP and breaks this budget’s streak.'**
+  String get budgetResetConfirm;
+
+  /// Bottom button on Budget detail that ends the budget, and its dialog's confirm button.
+  ///
+  /// In en, this message translates to:
+  /// **'End budget'**
+  String get budgetEnd;
+
+  /// Confirmation dialog text before a budget is ended.
+  ///
+  /// In en, this message translates to:
+  /// **'Removes the bar. History and XP stay.'**
+  String get budgetEndConfirm;
+
+  /// Shown under the Reset and End budget buttons when the action fails.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn’t save that. Try again.'**
+  String get budgetActionFailed;
+
+  /// Section label on the Budgets tab above the ended budgets, shown in capitals.
+  ///
+  /// In en, this message translates to:
+  /// **'Ended budgets'**
+  String get budgetEndedTitle;
+
+  /// Line on an ended budget's detail: the last local date of its life.
+  ///
+  /// In en, this message translates to:
+  /// **'Ended {date}'**
+  String budgetEndedOn(String date);
 
   /// Progress label at the top of first-run onboarding.
   ///

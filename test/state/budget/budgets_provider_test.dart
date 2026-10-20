@@ -23,6 +23,7 @@ import 'package:budgetmane/state/database_provider.dart';
 import 'package:budgetmane/state/settings/settings_provider.dart';
 import 'package:budgetmane/state/time_change_provider.dart';
 import 'package:budgetmane/state/transactions/transactions_provider.dart';
+import 'package:drift/drift.dart' show Value;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show ProviderListenable;
 import 'package:flutter_test/flutter_test.dart';
@@ -225,6 +226,103 @@ void main() {
     );
   });
 
+  group('BudgetsNotifier limit, reset and end', () {
+    Future<String> foodBudget() async {
+      await create('food', '8000');
+      return (await db.select(db.budgets).get()).single.id;
+    }
+
+    test('parseLimit parses exactly in the currency', () {
+      expect(notifier().parseLimit('9000', 'INR'), Money(900000, 'INR'));
+      expect(notifier().parseLimit('900', 'JPY'), Money(900, 'JPY'));
+    });
+
+    for (final text in ['0', 'abc', '']) {
+      test('parseLimit "$text" is BudgetInputError(InvalidAmountError)', () {
+        expect(
+          () => notifier().parseLimit(text, 'INR'),
+          throwsA(
+            isA<BudgetInputError>().having(
+              (e) => e.limit,
+              'limit',
+              isA<InvalidAmountError>(),
+            ),
+          ),
+        );
+      });
+    }
+
+    test('parseLimit 12.345 INR is TooManyDecimalsError', () {
+      expect(
+        () => notifier().parseLimit('12.345', 'INR'),
+        throwsA(
+          isA<BudgetInputError>().having(
+            (e) => e.limit,
+            'limit',
+            isA<TooManyDecimalsError>(),
+          ),
+        ),
+      );
+    });
+
+    test('updateLimit inserts a new version from now', () async {
+      final id = await foodBudget();
+      final version = await notifier().updateLimit(id, Money(900000, 'INR'));
+      expect(version.effectiveFrom, now);
+      final limits = await db.select(db.budgetLimits).get();
+      expect([for (final l in limits) l.limitMinor], [800000, 900000]);
+    });
+
+    test('updateLimit of 0 is BudgetInputError and writes nothing', () async {
+      final id = await foodBudget();
+      await expectLater(
+        notifier().updateLimit(id, Money(0, 'INR')),
+        throwsA(
+          isA<BudgetInputError>().having(
+            (e) => e.limit,
+            'limit',
+            isA<InvalidAmountError>(),
+          ),
+        ),
+      );
+      expect(await db.select(db.budgetLimits).get(), hasLength(1));
+    });
+
+    test('reset inserts a reset now', () async {
+      final id = await foodBudget();
+      final reset = await notifier().reset(id);
+      expect(reset.at, now);
+      final rows = await db.select(db.budgetResets).get();
+      expect(rows.single.budgetId, id);
+    });
+
+    test(
+      'end sets endedAt; later commands are DataError(BudgetEnded)',
+      () async {
+        final id = await foodBudget();
+        final ended = await notifier().end(id);
+        expect(ended.endedAt, now);
+        expect((await db.select(db.budgets).get()).single.endedAt, now);
+        for (final call in <Future<Object?> Function()>[
+          () => notifier().reset(id),
+          () => notifier().end(id),
+          () => notifier().updateLimit(id, Money(100, 'INR')),
+        ]) {
+          await expectLater(
+            call(),
+            throwsA(
+              isA<DataError>().having(
+                (e) => e.cause,
+                'cause',
+                isA<BudgetEnded>(),
+              ),
+            ),
+          );
+        }
+      },
+    );
+  });
+
   group('budgetableCategoriesProvider', () {
     test('offers unarchived categories without an active budget', () async {
       await create('food', '8000');
@@ -351,9 +449,11 @@ void main() {
       'keeps the card of an active budget whose category is archived',
       () async {
         await create('food', '8000');
-        await container
-            .read(categoryRepositoryProvider)
-            .archive(ids['food']!, now);
+        // The archive guard now refuses this, so write the legacy state
+        // straight to the throwaway in-memory test database.
+        await (db.update(db.categories)
+              ..where((c) => c.id.equals(ids['food']!)))
+            .write(CategoriesCompanion(archivedAt: Value(now)));
         final list = await cards(
           (l) => l.length == 1 && l.single.category.isArchived,
         );

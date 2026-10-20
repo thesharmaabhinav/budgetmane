@@ -13,23 +13,30 @@ import '../../shell/shell_insets.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_tokens.dart';
 import '../../theme/app_typography.dart';
+import '../../widgets/buttons/secondary_button.dart';
 import '../../widgets/headers/back_header.dart';
 import '../../widgets/health_bar.dart';
-import '../../widgets/status_chip.dart';
 import '../../widgets/transaction_row.dart';
+import '../budget_sheet/budget_sheet.dart';
 import '../transaction_sheet/deleted_snackbar.dart';
 import '../transaction_sheet/transaction_sheet.dart';
+import 'past_periods_section.dart';
 
 /// One active budget in full, pushed onto the current tab from a Budgets
-/// card or a Home health bar: a [BackHeader] with the category name, then
+/// card or a Home health bar: a [BackHeader] with the category name and an
+/// "Edit limit" action (the Budget sheet in edit mode), then
 ///
 /// 1. the header: period dates, HP in `moneyHero`, the summary line, the
 ///    band label, the streak and the [HealthBar];
 /// 2. carry: the debt carried from the previous period, when any, and the
 ///    carry switch;
-/// 3. past periods, newest first, each with a [StatusChip];
+/// 3. past periods, newest first ([PastPeriodsSection]);
 /// 4. "Not counted yet": rows that need a rate, shown only when there are
-///    any. A tap opens the edit sheet.
+///    any. A tap opens the edit sheet;
+/// 5. Reset and End budget, each confirmed in a dialog. Reset starts a
+///    fresh bar now (never back-dated); End removes the bar and pops this
+///    route. Both are disabled while either runs, and a failure shows
+///    `budgetActionFailed` under them.
 ///
 /// When the budget is gone, ended or has no current period it shows
 /// `budgetDetailUnavailable`; a load failure shows `budgetLoadFailed`.
@@ -52,12 +59,18 @@ class BudgetDetailScreen extends ConsumerStatefulWidget {
   static const Key carriedKey = ValueKey('budgetDetailCarried');
   static const Key carrySwitchKey = ValueKey('budgetDetailCarrySwitch');
   static const Key carryErrorKey = ValueKey('budgetDetailCarryError');
-  static const Key pastEmptyKey = ValueKey('budgetDetailPastEmpty');
+  static const Key pastEmptyKey = PastPeriodsSection.emptyKey;
   static const Key notCountedKey = ValueKey('budgetDetailNotCounted');
   static const Key unavailableKey = ValueKey('budgetDetailUnavailable');
   static const Key errorKey = ValueKey('budgetDetailError');
+  static const Key editLimitKey = ValueKey('budgetDetailEditLimit');
+  static const Key resetKey = ValueKey('budgetDetailReset');
+  static const Key endKey = ValueKey('budgetDetailEnd');
+  static const Key actionErrorKey = ValueKey('budgetDetailActionError');
+  static const Key confirmKey = ValueKey('budgetDetailConfirm');
+  static const Key cancelKey = ValueKey('budgetDetailCancel');
   static Key pastRowKey(int startUtcMs) =>
-      ValueKey('budgetDetailPast$startUtcMs');
+      PastPeriodsSection.rowKey(startUtcMs);
   static Key notCountedRowKey(String id) =>
       ValueKey('budgetDetailNotCounted$id');
 
@@ -102,6 +115,74 @@ class _BudgetDetailScreenState extends ConsumerState<BudgetDetailScreen> {
     }
   }
 
+  /// Whether a Reset or End is in flight.
+  bool _acting = false;
+  bool _actionFailed = false;
+
+  /// Asks [text] in a dialog with Cancel and [confirmLabel]; true when
+  /// confirmed.
+  Future<bool> _confirm(String text, String confirmLabel) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        content: Text(text),
+        actions: [
+          TextButton(
+            key: BudgetDetailScreen.cancelKey,
+            onPressed: () => Navigator.of(context).pop(false),
+            child: Text(MaterialLocalizations.of(context).cancelButtonLabel),
+          ),
+          TextButton(
+            key: BudgetDetailScreen.confirmKey,
+            onPressed: () => Navigator.of(context).pop(true),
+            child: Text(confirmLabel),
+          ),
+        ],
+      ),
+    );
+    return confirmed == true && mounted;
+  }
+
+  /// Runs [action] with Reset and End disabled; true when it succeeded.
+  Future<bool> _act(Future<Object?> Function() action) async {
+    setState(() {
+      _acting = true;
+      _actionFailed = false;
+    });
+    var failed = true;
+    try {
+      await action();
+      failed = false;
+    } on Object {
+      // Any failure, Exception or Error, shows budgetActionFailed.
+    } finally {
+      if (mounted) {
+        setState(() {
+          _acting = false;
+          _actionFailed = failed;
+        });
+      }
+    }
+    return !failed;
+  }
+
+  Future<void> _reset() async {
+    if (_acting) return;
+    final l10n = AppLocalizations.of(context);
+    if (!await _confirm(l10n.budgetResetConfirm, l10n.budgetReset)) return;
+    await _act(() => ref.read(budgetsProvider.notifier).reset(widget.budgetId));
+  }
+
+  Future<void> _end() async {
+    if (_acting) return;
+    final l10n = AppLocalizations.of(context);
+    if (!await _confirm(l10n.budgetEndConfirm, l10n.budgetEnd)) return;
+    final ended = await _act(
+      () => ref.read(budgetsProvider.notifier).end(widget.budgetId),
+    );
+    if (ended && mounted) Navigator.of(context).pop();
+  }
+
   Future<void> _edit(TransactionListItem item) async {
     final outcome = await showTransactionSheet(context, editing: item);
     if (outcome is TransactionDeleted && mounted) {
@@ -135,11 +216,13 @@ class _BudgetDetailScreenState extends ConsumerState<BudgetDetailScreen> {
         const SizedBox(height: AppSpacing.s6),
         ..._carry(context, detail),
         const SizedBox(height: AppSpacing.s6),
-        ..._past(context, detail),
+        PastPeriodsSection(past: detail.past),
         if (detail.notCounted.isNotEmpty) ...[
           const SizedBox(height: AppSpacing.s6),
           ..._notCounted(context, detail),
         ],
+        const SizedBox(height: AppSpacing.s6),
+        ..._actions(context),
       ];
     } else if (result.hasValue) {
       body = [
@@ -161,7 +244,18 @@ class _BudgetDetailScreenState extends ConsumerState<BudgetDetailScreen> {
       body: ListView(
         padding: ShellInsets.scroll(context),
         children: [
-          BackHeader(title: detail?.card.category.name ?? l10n.budgetTitle),
+          BackHeader(
+            title: detail?.card.category.name ?? l10n.budgetTitle,
+            trailing: detail == null || result.hasError
+                ? null
+                : TextButton(
+                    key: BudgetDetailScreen.editLimitKey,
+                    onPressed: _acting
+                        ? null
+                        : () => showBudgetSheet(context, editing: detail.card),
+                    child: Text(l10n.budgetEditLimit),
+                  ),
+          ),
           const SizedBox(height: AppSpacing.s4),
           ...body,
         ],
@@ -283,67 +377,41 @@ class _BudgetDetailScreenState extends ConsumerState<BudgetDetailScreen> {
     ];
   }
 
-  List<Widget> _past(BuildContext context, BudgetDetail detail) {
+  List<Widget> _actions(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final colors = context.colors;
-    final locale = l10n.localeName;
-    final dates = DateFormat.MMMd(locale);
     return [
-      _SectionLabel(l10n.budgetPastPeriods),
-      const SizedBox(height: AppSpacing.s2),
-      if (detail.past.isEmpty)
-        Text(
-          l10n.budgetPastPeriodsEmpty,
-          key: BudgetDetailScreen.pastEmptyKey,
-          style: AppTypography.body.copyWith(color: colors.inkSecondary),
-        )
-      else
-        for (final item in detail.past)
-          MergeSemantics(
-            key: BudgetDetailScreen.pastRowKey(item.period.period.startUtcMs),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: AppSpacing.s2),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Wrap(
-                    spacing: AppSpacing.s2,
-                    runSpacing: AppSpacing.s1,
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    children: [
-                      Text(
-                        l10n.budgetPeriodRange(
-                          dates.format(item.dates.first),
-                          dates.format(item.dates.last),
-                        ),
-                        style: AppTypography.headline.copyWith(
-                          color: colors.inkPrimary,
-                        ),
-                      ),
-                      StatusChip(status: item.period.status),
-                    ],
-                  ),
-                  const SizedBox(height: AppSpacing.s1 / 2),
-                  Text(
-                    l10n.budgetPastPeriodMeta(
-                      formatMoney(item.period.limit, locale),
-                      formatMoney(item.period.netSpend, locale),
-                    ),
-                    style: AppTypography.meta.copyWith(
-                      color: colors.inkSecondary,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
+      SecondaryButton(
+        key: BudgetDetailScreen.resetKey,
+        label: l10n.budgetReset,
+        onPressed: _acting ? null : _reset,
+      ),
+      const SizedBox(height: AppSpacing.s3),
+      SecondaryButton(
+        key: BudgetDetailScreen.endKey,
+        label: l10n.budgetEnd,
+        onPressed: _acting ? null : _end,
+      ),
+      Semantics(
+        liveRegion: true,
+        child: _actionFailed
+            ? Padding(
+                padding: const EdgeInsets.only(top: AppSpacing.s2),
+                child: Text(
+                  l10n.budgetActionFailed,
+                  key: BudgetDetailScreen.actionErrorKey,
+                  style: AppTypography.meta.copyWith(color: colors.inkPrimary),
+                ),
+              )
+            : const SizedBox.shrink(),
+      ),
     ];
   }
 
   List<Widget> _notCounted(BuildContext context, BudgetDetail detail) {
     final l10n = AppLocalizations.of(context);
     return [
-      _SectionLabel(
+      SectionLabel(
         l10n.budgetNotCounted,
         key: BudgetDetailScreen.notCountedKey,
       ),
@@ -362,26 +430,6 @@ class _BudgetDetailScreenState extends ConsumerState<BudgetDetailScreen> {
           ),
         ),
     ];
-  }
-}
-
-/// A section label in `labelCaps`, read by TalkBack as a header.
-class _SectionLabel extends StatelessWidget {
-  const _SectionLabel(this.text, {super.key});
-
-  final String text;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.colors;
-    return Semantics(
-      container: true,
-      header: true,
-      child: Text(
-        text.toUpperCase(),
-        style: AppTypography.labelCaps.copyWith(color: colors.inkSecondary),
-      ),
-    );
   }
 }
 
