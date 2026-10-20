@@ -12,11 +12,15 @@ import 'health_bar.dart';
 /// One active budget: a `surface-raised` card at `rounded.xl` holding its
 /// [HealthBar], then the period label ("12 days left", or "Last day"), a
 /// Phosphor `Fire` flame with the count when `periodStreak >= 1`, and the
-/// `ArrowBendDownRight` carry icon when penalty carry is on.
+/// `ArrowBendDownRight` carry icon when penalty carry is on. With [onTap]
+/// the whole card is a button with an ink splash at `rounded.xl`.
 class BudgetCard extends StatelessWidget {
-  const BudgetCard({super.key, required this.data});
+  const BudgetCard({super.key, required this.data, this.onTap});
 
   final BudgetCardData data;
+
+  /// Opens the budget; with it the card is a button.
+  final VoidCallback? onTap;
 
   /// Keys, for tests.
   static const Key periodKey = ValueKey('budgetCardPeriod');
@@ -31,66 +35,94 @@ class BudgetCard extends StatelessWidget {
     final streak = view.periodStreak;
     final meta = AppTypography.meta.copyWith(color: colors.inkSecondary);
 
+    final radius = BorderRadius.circular(AppRadius.xl);
+    final periodText = data.daysLeft <= 1
+        ? l10n.budgetLastDay
+        : l10n.budgetDaysLeft(data.daysLeft);
+    final content = Padding(
+      padding: const EdgeInsets.all(AppSpacing.s5),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          HealthBar(data: data),
+          const SizedBox(height: AppSpacing.s3),
+          Wrap(
+            spacing: AppSpacing.s4,
+            runSpacing: AppSpacing.s1,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              Text(periodText, key: periodKey, style: meta),
+              if (streak >= 1)
+                Semantics(
+                  key: streakKey,
+                  container: true,
+                  label: l10n.budgetStreakSemantics(streak),
+                  excludeSemantics: true,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        PhosphorIconsRegular.fire,
+                        size: AppIconSize.small.value,
+                        color: colors.inkPrimary,
+                      ),
+                      const SizedBox(width: AppSpacing.s1),
+                      Text(
+                        NumberFormat.decimalPattern(l10n.localeName)
+                            .format(streak),
+                        style: meta,
+                      ),
+                    ],
+                  ),
+                ),
+              if (view.budget.carryPenalty)
+                Icon(
+                  PhosphorIconsRegular.arrowBendDownRight,
+                  key: carryKey,
+                  size: AppIconSize.small.value,
+                  color: colors.inkSecondary,
+                  semanticLabel: l10n.budgetCarryOnSemantics,
+                ),
+            ],
+          ),
+        ],
+      ),
+    );
+
+    final onTap = this.onTap;
+    // One TalkBack node for a tappable card: every line of it, as a button.
+    // The bar and the flame are their own nodes otherwise, so the label is
+    // built here rather than merged.
+    final cardLabel = [
+      HealthBar.semanticsLabel(l10n, data),
+      periodText,
+      if (streak >= 1) l10n.budgetStreakSemantics(streak),
+      if (view.budget.carryPenalty) l10n.budgetCarryOnSemantics,
+    ].join('\n');
     return DecoratedBox(
       decoration: BoxDecoration(
         color: colors.surfaceRaised,
-        borderRadius: BorderRadius.circular(AppRadius.xl),
+        borderRadius: radius,
       ),
-      child: Padding(
-        padding: const EdgeInsets.all(AppSpacing.s5),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            HealthBar(data: data),
-            const SizedBox(height: AppSpacing.s3),
-            Wrap(
-              spacing: AppSpacing.s4,
-              runSpacing: AppSpacing.s1,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: [
-                Text(
-                  data.daysLeft <= 1
-                      ? l10n.budgetLastDay
-                      : l10n.budgetDaysLeft(data.daysLeft),
-                  key: periodKey,
-                  style: meta,
+      child: onTap == null
+          ? content
+          : Semantics(
+              container: true,
+              button: true,
+              label: cardLabel,
+              onTap: onTap,
+              excludeSemantics: true,
+              child: Material(
+                type: MaterialType.transparency,
+                borderRadius: radius,
+                clipBehavior: Clip.antiAlias,
+                child: InkWell(
+                  borderRadius: radius,
+                  onTap: onTap,
+                  child: content,
                 ),
-                if (streak >= 1)
-                  Semantics(
-                    key: streakKey,
-                    container: true,
-                    label: l10n.budgetStreakSemantics(streak),
-                    excludeSemantics: true,
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(
-                          PhosphorIconsRegular.fire,
-                          size: AppIconSize.small.value,
-                          color: colors.inkPrimary,
-                        ),
-                        const SizedBox(width: AppSpacing.s1),
-                        Text(
-                          NumberFormat.decimalPattern(l10n.localeName)
-                              .format(streak),
-                          style: meta,
-                        ),
-                      ],
-                    ),
-                  ),
-                if (view.budget.carryPenalty)
-                  Icon(
-                    PhosphorIconsRegular.arrowBendDownRight,
-                    key: carryKey,
-                    size: AppIconSize.small.value,
-                    color: colors.inkSecondary,
-                    semanticLabel: l10n.budgetCarryOnSemantics,
-                  ),
-              ],
+              ),
             ),
-          ],
-        ),
-      ),
     );
   }
 }

@@ -81,6 +81,15 @@ class BudgetsNotifier extends Notifier<void> {
       throw BudgetInputError(limit: e);
     }
   }
+
+  /// Turns penalty carry on or off for [budgetId]. Bars update through the
+  /// game snapshot.
+  ///
+  /// Throws a `DataError` when the budget is missing or ended, or the write
+  /// fails.
+  Future<Budget> setCarryPenalty(String budgetId, bool carryPenalty) => ref
+      .read(budgetRepositoryProvider)
+      .setCarryPenalty(budgetId, carryPenalty);
 }
 
 /// One [BudgetCardData] per active budget with a current period, ordered by

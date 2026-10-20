@@ -42,7 +42,8 @@ String formatMoney(Money money, String locale) {
 ///
 /// TalkBack reads it as one sentence, "spent ₹450 at Swiggy". With
 /// [onTap] the row is a button; with [onDelete] it also offers a "Delete"
-/// custom action.
+/// custom action. With [needsRateCurrency] a "Needs rate" `review-chip` shows
+/// under the meta line and TalkBack adds the needs-rate note.
 class TransactionTile extends StatelessWidget {
   const TransactionTile({
     super.key,
@@ -51,10 +52,14 @@ class TransactionTile extends StatelessWidget {
     required this.category,
     this.onTap,
     this.onDelete,
+    this.needsRateCurrency,
   });
 
   /// Diameter of the category dot.
   static const double dotSize = 12;
+
+  /// Key of the "Needs rate" chip, for tests.
+  static const Key needsRateKey = ValueKey('transactionNeedsRate');
 
   /// Above this share of the row's width, the amount moves under the
   /// merchant.
@@ -75,6 +80,10 @@ class TransactionTile extends StatelessWidget {
   /// Deletes the row; offered to TalkBack as a custom action.
   final VoidCallback? onDelete;
 
+  /// The currency of the active budget this row needs a rate to count
+  /// toward, or null when it needs none.
+  final String? needsRateCurrency;
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
@@ -84,6 +93,7 @@ class TransactionTile extends StatelessWidget {
     final amount = formatMoney(t.amount, l10n.localeName);
     final date = DateFormat.yMMMd(l10n.localeName).format(localDate);
     final debit = t.direction == TransactionDirection.debit;
+    final rateCurrency = needsRateCurrency;
     final dot = CategoryPalette.resolve(
       category?.colorToken ?? CategoryPalette.fallbackToken,
     ).resolve(brightness);
@@ -113,8 +123,40 @@ class TransactionTile extends StatelessWidget {
           overflow: TextOverflow.ellipsis,
           style: AppTypography.meta.copyWith(color: colors.inkSecondary),
         ),
+        if (rateCurrency != null) ...[
+          const SizedBox(height: AppSpacing.s1),
+          DecoratedBox(
+            key: needsRateKey,
+            decoration: BoxDecoration(
+              color: colors.reviewSoft,
+              borderRadius: BorderRadius.circular(AppRadius.full),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.s2,
+                vertical: AppSpacing.s1 / 2,
+              ),
+              child: Text(
+                l10n.budgetNeedsRate,
+                style: AppTypography.meta.copyWith(color: colors.review),
+              ),
+            ),
+          ),
+        ],
       ],
     );
+
+    final rowSentence = l10n.ledgerRowSemantics(
+      t.direction.name,
+      amount,
+      t.merchant,
+    );
+    final semanticsLabel = rateCurrency == null
+        ? rowSentence
+        : l10n.budgetSemanticsWithNote(
+            rowSentence,
+            l10n.budgetNeedsRateHint(rateCurrency),
+          );
 
     final onTap = this.onTap;
     final onDelete = this.onDelete;
@@ -184,7 +226,7 @@ class TransactionTile extends StatelessWidget {
     return Semantics(
       container: true,
       button: onTap != null,
-      label: l10n.ledgerRowSemantics(t.direction.name, amount, t.merchant),
+      label: semanticsLabel,
       excludeSemantics: true,
       onTap: onTap,
       customSemanticsActions: onDelete == null

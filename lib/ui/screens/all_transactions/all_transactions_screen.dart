@@ -6,6 +6,7 @@ import '../../../domain/ledger/model/category.dart';
 import '../../../domain/ledger/model/ledger_query.dart';
 import '../../../domain/ledger/model/transaction_origin.dart';
 import '../../../l10n/app_localizations.dart';
+import '../../../state/budget/needs_rate_provider.dart';
 import '../../../state/categories/categories_provider.dart';
 import '../../../state/ledger/ledger_provider.dart';
 import '../../../state/transactions/transactions_provider.dart';
@@ -118,13 +119,16 @@ class _AllTransactionsScreenState extends ConsumerState<AllTransactionsScreen> {
     Widget row(TransactionListItem item) {
       final t = item.transaction;
       final manual = t.origin == TransactionOrigin.manual;
-      final tile = TransactionTile(
-        key: AllTransactionsScreen.rowKey(t.id),
-        transaction: t,
-        localDate: item.localOccurredAt,
-        category: categories[t.categoryId],
-        onTap: () => _edit(item),
-        onDelete: manual ? () => _delete(item) : null,
+      final tile = Consumer(
+        builder: (context, ref, _) => TransactionTile(
+          key: AllTransactionsScreen.rowKey(t.id),
+          transaction: t,
+          localDate: item.localOccurredAt,
+          category: categories[t.categoryId],
+          onTap: () => _edit(item),
+          onDelete: manual ? () => _delete(item) : null,
+          needsRateCurrency: ref.watch(needsRateCurrencyProvider(t)),
+        ),
       );
       if (!manual) return tile;
       return SwipeReveal(

@@ -5,6 +5,7 @@ import 'package:budgetmane/ui/theme/app_tokens.dart';
 import 'package:budgetmane/ui/widgets/budget_card.dart';
 import 'package:budgetmane/ui/widgets/health_bar.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:phosphoricons_flutter/phosphoricons_flutter.dart';
 
@@ -112,5 +113,41 @@ void main() {
       foodCard(carried: 8000, daysLeft: 12, streak: 12, carry: true),
     );
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('with onTap the card is one button node with a tap action and '
+      'one merged label', (tester) async {
+    final handle = tester.ensureSemantics();
+    var taps = 0;
+    await tester.pumpWidget(
+      budgetHarness(
+        BudgetCard(data: foodCard(spent: 4800, streak: 3), onTap: () => taps++),
+      ),
+    );
+    final node = tester.getSemantics(
+      find.descendant(
+        of: find.byType(BudgetCard),
+        matching: find.byType(InkWell),
+      ),
+    );
+    final data = node.getSemanticsData();
+    expect(node.flagsCollection.isButton, isTrue);
+    expect(data.hasAction(SemanticsAction.tap), isTrue);
+    expect(data.label, startsWith('Food budget'));
+    expect(data.label, contains(l10n.budgetDaysLeft(12)));
+    expect(data.label, contains(l10n.budgetStreakSemantics(3)));
+    // The streak is part of the card's label, not a node of its own.
+    expect(find.bySemanticsLabel(l10n.budgetStreakSemantics(3)), findsNothing);
+
+    await tester.tap(find.byType(BudgetCard));
+    expect(taps, 1);
+    handle.dispose();
+  });
+
+  testWidgets('without onTap the card is not a button', (tester) async {
+    final handle = tester.ensureSemantics();
+    await pump(tester, foodCard(spent: 4800));
+    expect(find.byType(InkWell), findsNothing);
+    handle.dispose();
   });
 }

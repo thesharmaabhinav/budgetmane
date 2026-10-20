@@ -7,19 +7,18 @@ import '../../../domain/budget/model/hp_band.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../state/budget/budgets_provider.dart';
 import '../../../state/budget/home_health_provider.dart';
-import '../../shell/registrations.dart';
-import '../../shell/shell_navigation.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_tokens.dart';
 import '../../theme/app_typography.dart';
 import '../../widgets/buttons/secondary_button.dart';
 import '../../widgets/health_bar.dart';
+import '../budget_detail/budget_detail_screen.dart';
 import '../budget_sheet/budget_sheet.dart';
 
 /// Home's `healthCard` slot: a `surface-raised` card with the "OVERALL
 /// HEALTH" label, the overall percent in `display` colored by band with a
 /// text band label beside it, then every active [HealthBar]. Tapping a bar
-/// opens the Budgets tab.
+/// pushes its Budget detail onto the Home tab.
 ///
 /// With no active budgets it shows `budgetEmpty` and "New budget", which
 /// opens the Budget sheet (disabled while no category is free). A load
@@ -148,15 +147,15 @@ class HealthCard extends ConsumerWidget {
   }
 }
 
-/// A [HealthBar] that opens the Budgets tab when tapped. Story 2.8
-/// retargets [_open] to Budget detail.
+/// A [HealthBar] that pushes its Budget detail onto the current tab when
+/// tapped.
 class _TappableBar extends StatelessWidget {
   const _TappableBar({super.key, required this.data});
 
   final BudgetCardData data;
 
   void _open(BuildContext context) =>
-      ShellNavigation.maybeOf(context)?.selectTab(TabId.budgets);
+      Navigator.of(context).push(BudgetDetailScreen.route(data.view.budget.id));
 
   @override
   Widget build(BuildContext context) {

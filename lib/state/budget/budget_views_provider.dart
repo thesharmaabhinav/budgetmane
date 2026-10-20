@@ -3,7 +3,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../domain/budget/model/budget.dart';
 import '../../domain/budget/model/budget_limit.dart';
 import '../../domain/budget/model/budget_reset.dart';
+import '../../domain/budget/model/budget_card_data.dart';
 import '../../domain/budget/model/budget_view.dart';
+import '../../domain/budget/rules/budget_period.dart';
+import '../../domain/budget/rules/display.dart';
 import '../../domain/budget/rules/hp.dart';
 import '../../domain/budget/rules/hp_ratio.dart';
 import '../../domain/budget/rules/max_hp.dart';
@@ -11,9 +14,16 @@ import '../../domain/budget/rules/net_spend.dart';
 import '../../domain/budget/rules/overall_health.dart';
 import '../../domain/budget/rules/period_limit.dart';
 import '../../domain/game/model/game_snapshot.dart';
+import '../../domain/game/rules/period_status.dart';
 import '../../domain/game/rules/terms.dart';
+import '../../domain/ledger/model/category.dart';
 import '../../domain/ledger/model/transaction.dart';
+import '../../domain/time/model/clock.dart';
+import '../../domain/time/model/time_range.dart';
+import '../../domain/time/rules/local_time.dart';
 import '../game_snapshot_provider.dart';
+import '../transactions/transactions_provider.dart';
+import 'budget_detail_provider.dart';
 
 /// One [BudgetView] per budget of the [gameSnapshotProvider] snapshot, in
 /// the snapshot's budget order, active and ended. Loading and errors pass
@@ -56,6 +66,105 @@ double? deriveOverallHealth(GameSnapshot snapshot) {
     nowUtcMs: snapshot.nowUtcMs,
     memo: index.memo,
   );
+}
+
+/// The [BudgetDetail] of the budget [budgetId] in [snapshot], with its
+/// category from [categories], sharing the snapshot's [MaxHpMemo] with
+/// [deriveBudgetViews]. Null when the budget is missing, ended, has no
+/// current period or its category is unknown. Local dates come from
+/// `localWallClock`. Derived in memory and never stored (AD-2).
+///
+/// Throws [StateError] when a needed limit version is missing.
+BudgetDetail? deriveBudgetDetail(
+  GameSnapshot snapshot,
+  String budgetId,
+  Iterable<Category> categories,
+) {
+  final b = snapshot.budgets.where((b) => b.id == budgetId).firstOrNull;
+  if (b == null || !b.isActive) return null;
+  final category = categories.where((c) => c.id == b.categoryId).firstOrNull;
+  if (category == null) return null;
+
+  final index = _indexOf(snapshot);
+  final view = _viewOf(snapshot, index, b);
+  final period = view.period;
+  if (period == null) return null;
+
+  final ledger = index.ledgerByCategory[b.categoryId] ?? const <Transaction>[];
+  final limits = index.limitsByBudget[b.id] ?? const <BudgetLimit>[];
+  final resets = index.resetsByBudget[b.id] ?? const <BudgetReset>[];
+  final periodStartDay = snapshot.settings.periodStartDay;
+  final clock = snapshot.clock;
+
+  final card = BudgetCardData(
+    view: view,
+    category: category,
+    daysLeft: daysLeftInPeriod(period, snapshot.nowUtcMs, clock),
+    band: hpBandOf(view.hpRatio!),
+  );
+
+  LocalDates? carriedFrom;
+  if ((view.carried?.amountMinor ?? 0) > 0) {
+    final previous = budgetPeriodAt(
+      b,
+      resets,
+      period.startUtcMs - 1,
+      periodStartDay: periodStartDay,
+      clock: clock,
+    );
+    if (previous != null) carriedFrom = _localDates(previous, clock);
+  }
+
+  final past = pastPeriods(
+    b,
+    limits: limits,
+    resets: resets,
+    ledger: ledger,
+    periodStartDay: periodStartDay,
+    clock: clock,
+    nowUtcMs: snapshot.nowUtcMs,
+    memo: index.memo,
+  );
+
+  final endedAt = b.endedAt;
+  final notCounted = [
+    for (final t in ledger)
+      if (needsRate(t, b) &&
+          b.startedAt <= t.occurredAt &&
+          (endedAt == null || t.occurredAt < endedAt))
+        t,
+  ]..sort(_newestFirst);
+
+  return BudgetDetail(
+    card: card,
+    periodDates: _localDates(period, clock),
+    carriedFrom: carriedFrom,
+    past: List.unmodifiable([
+      for (final p in past) PastPeriodItem(p, _localDates(p.period, clock)),
+    ]),
+    notCounted: List.unmodifiable([
+      for (final t in notCounted)
+        TransactionListItem(t, localWallClock(t.occurredAt, clock)),
+    ]),
+  );
+}
+
+/// The first and last local dates of [period].
+LocalDates _localDates(TimeRange period, Clock clock) {
+  DateTime date(int utcMs) {
+    final wall = localWallClock(utcMs, clock);
+    return DateTime(wall.year, wall.month, wall.day);
+  }
+
+  return LocalDates(date(period.startUtcMs), date(period.endUtcMs - 1));
+}
+
+/// Newest `occurredAt` first, then newest `createdAt`, then id.
+int _newestFirst(Transaction a, Transaction b) {
+  final byOccurred = b.occurredAt.compareTo(a.occurredAt);
+  if (byOccurred != 0) return byOccurred;
+  final byCreated = b.createdAt.compareTo(a.createdAt);
+  return byCreated != 0 ? byCreated : a.id.compareTo(b.id);
 }
 
 BudgetView _viewOf(GameSnapshot snapshot, _SnapshotIndex index, Budget b) {
