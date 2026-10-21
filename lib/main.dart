@@ -11,6 +11,7 @@ import 'state/categories/categories_provider.dart';
 import 'state/database_provider.dart';
 import 'state/onboarding/onboarding_draft_provider.dart';
 import 'state/settings/settings_provider.dart';
+import 'state/sms/sender_repository_provider.dart';
 import 'state/sms/sms_import_notifier.dart';
 import 'ui/animation/damage_queue.dart';
 import 'ui/screens/onboarding/onboarding_screen.dart';
@@ -35,9 +36,10 @@ Future<void> main() async {
 }
 
 /// Builds the app's [ProviderContainer] over [db], seeds the categories when
-/// the table is empty, and loads the stored settings before the first frame,
-/// so the stored theme shows without a flash. A [DataError] while seeding or
-/// loading is logged in debug builds only and leaves the defaults in place.
+/// the table is empty, adds the bank registry's missing sender rules, and
+/// loads the stored settings before the first frame, so the stored theme
+/// shows without a flash. A [DataError] while seeding, applying the registry
+/// or loading is logged in debug builds only and leaves the defaults in place.
 /// It then creates `SmsImportNotifier`, which asks Kotlin to recover the SMS
 /// listener.
 Future<ProviderContainer> bootstrap(AppDatabase db) async {
@@ -48,6 +50,11 @@ Future<ProviderContainer> bootstrap(AppDatabase db) async {
     await container.read(categoryRepositoryProvider).seedIfEmpty();
   } on DataError catch (error) {
     if (kDebugMode) debugPrint('Categories failed to seed: $error');
+  }
+  try {
+    await container.read(senderRepositoryProvider).applyRegistry();
+  } on DataError catch (error) {
+    if (kDebugMode) debugPrint('Sender rules failed to apply: $error');
   }
   try {
     await container.read(settingsProvider.notifier).load();

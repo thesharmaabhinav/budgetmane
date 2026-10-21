@@ -3,6 +3,7 @@ import 'package:budgetmane/data/platform/platform_channel_client.dart';
 import 'package:budgetmane/data/repositories/settings_repository.dart';
 import 'package:budgetmane/data/sms/sms_channel_client.dart';
 import 'package:budgetmane/domain/ledger/model/category_seed.dart';
+import 'package:budgetmane/domain/parsing/model/banks.dart';
 import 'package:budgetmane/domain/settings/model/app_settings.dart';
 import 'package:budgetmane/main.dart';
 import 'package:budgetmane/state/settings/settings_provider.dart';
@@ -80,6 +81,36 @@ void main() {
       );
       expect(CategoryIcons.all, contains(row.iconKey), reason: row.slug);
     }
+  });
+
+  test('bootstrap applies the bank registry once', () async {
+    final owner = {
+      for (final b in banks)
+        for (final k in b.senderKeys) k: b.bankId,
+    };
+    final container = await bootstrap(db);
+    container.dispose();
+    final first = await db.select(db.senderRules).get();
+    expect(first, hasLength(owner.length));
+    for (final row in first) {
+      expect(row.origin, 'registry');
+      expect(row.bankId, owner[row.senderKey]);
+      expect(row.disabledAt, isNull);
+    }
+
+    final again = await bootstrap(db);
+    again.dispose();
+    final second = await db.select(db.senderRules).get();
+    expect(second, first);
+  });
+
+  test('bootstrap still loads settings when the registry fails', () async {
+    // Fault injection on the throwaway in-memory test database only.
+    await db.customStatement('DROP TABLE sender_rules');
+    await SettingsRepository(db).save(AppSettings(theme: ThemeChoice.dark));
+    final container = await bootstrap(db);
+    addTearDown(container.dispose);
+    expect(container.read(settingsProvider).theme, ThemeChoice.dark);
   });
 
   test('bootstrap still loads settings when seeding fails', () async {
