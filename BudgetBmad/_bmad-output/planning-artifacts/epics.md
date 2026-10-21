@@ -27,14 +27,14 @@ This document provides the complete epic and story breakdown for BudgetMane, dec
 - FR4: New entries default to the default currency from settings.
 - FR5: A transaction counts toward a budget only when its amount or its converted amount is in that budget's currency; otherwise it deals 0 damage and is shown as needing a rate (derived, never stored).
 
-**SMS inbox import (CAP-2)**
+**Bank SMS import (CAP-2)**
 
-- FR6: On builds with SMS access, the user can import transactions from the SMS inbox, read only from chosen senders.
+- FR6: On builds with SMS capture, the user can import transactions from bank SMS as they arrive, captured from the default SMS app's notifications for chosen senders; the app holds no SMS permission.
 - FR7: Default sender rules are seeded for every bank in the registry; the user can view, add and remove senders (Senders screen), and a removed sender rule never comes back.
 - FR8: For a fixture set of real debit and credit SMS per covered (verified) bank, each message parses to the correct amount and direction with a confidence value; other Indian banks (regional rural, cooperative, etc.) are handled by generic patterns.
-- FR9: The first scan covers the last 90 days; later scans are incremental. Scans run at onboarding, on app resume and on a manual "Read new SMS" action.
+- FR9: Capture starts when notification access is turned on, including bank SMS still on screen; there is no history import (older messages are pasted). Captured messages are imported on app resume, live while the app is open, and on pull-to-refresh.
 - FR10: Parses with confidence ≥ 0.9 land as counted (`auto`) only when auto-add is on; all other parses land in review.
-- FR11: Rescanning the same inbox creates no duplicates, and a deleted import never reappears.
+- FR11: Capturing the same message again creates no duplicates, and a deleted import never reappears.
 
 **Paste SMS (CAP-3)**
 
@@ -88,8 +88,8 @@ This document provides the complete epic and story breakdown for BudgetMane, dec
 
 **Onboarding and settings (CAP-11)**
 
-- FR36: The user completes onboarding, setting period start day, default currency, auto-add, SMS reading (with permission flow, Android 13+ "Allow restricted settings" guidance, and paste fallback) and theme.
-- FR37: The user can later change period start day (1–31, clamped to month length), default currency, auto-add, SMS reading and theme in settings.
+- FR36: The user completes onboarding, setting period start day, default currency, auto-add, SMS capture (notification access, Android 13+ "Allow restricted settings" guidance, and paste fallback) and theme.
+- FR37: The user can later change period start day (1–31, clamped to month length), default currency, auto-add, SMS capture and theme in settings.
 - FR38: Changing the period start day re-derives every bar and game stat from history.
 
 ### NonFunctional Requirements
@@ -97,7 +97,7 @@ This document provides the complete epic and story breakdown for BudgetMane, dec
 - NFR1 (Privacy / no network): No network, ever. Release builds declare no `INTERNET` permission; no FX lookups, telemetry, crash reporting, or runtime-fetched fonts/assets. CI enforces this.
 - NFR2 (Data privacy): Spending data never leaves the device except through a user-initiated backup export. The database relies on Android device encryption at rest; no app-level database encryption.
 - NFR3 (Platform): Android only, built with Flutter (pinned 3.47.7); minSdk 24, targetSdk 36.
-- NFR4 (Distribution): v1 ships only through F-Droid (reproducible builds) and GitHub Releases APKs, both with SMS inbox reading. Paste SMS works in every build.
+- NFR4 (Distribution): v1 ships only through F-Droid (reproducible builds) and GitHub Releases APKs, both with SMS capture through notification access; no build declares an SMS permission. Paste SMS works in every build.
 - NFR5 (Market): India is the primary market; the parser targets Indian bank SMS formats ("every Indian bank" = all RBI scheduled commercial banks, plus regional rural and cooperative banks via generic patterns); default currency is INR.
 - NFR6 (Correctness – money): Money is integer minor units plus an ISO-4217 code; never a double; amounts in different currencies are never combined.
 - NFR7 (Correctness – derived state): The ledger is the single source of truth. HP, max HP, carry, totals, XP, level and streaks are always derived and never persisted.
@@ -112,7 +112,7 @@ This document provides the complete epic and story breakdown for BudgetMane, dec
 
 **Starter / bootstrap (affects Epic 1 Story 1)**
 
-- ⚠️ Starter template: replace the current `dart create` console template with `flutter create --platforms=android --org <org>` before the first story. Set up the folder layout `lib/{domain,data,state,ui,l10n}`, `android/app/src/sms/`, `android/app/src/fdroid/`, `.github/workflows/`, `test/`.
+- ⚠️ Starter template: replace the current `dart create` console template with `flutter create --platforms=android --org <org>` before the first story. Set up the folder layout `lib/{domain,data,state,ui,l10n}`, `android/app/src/sms/` (renamed `src/notify/` by Story 3.8), `android/app/src/fdroid/`, `.github/workflows/`, `test/`.
 - Pin the stack: Flutter 3.47.7 (Dart `sdk: ^3.13.0`), drift ^2.35.2 / drift_dev ^2.35.1 / drift_flutter ^0.3.1 (no `sqlite3_flutter_libs`), build_runner ^2.16.1, flutter_riverpod ^3.4.3, intl ^0.20.3, archive ^4.5.2, path_provider ^2.1.6, file_picker ^13.1.0, share_plus ^13.3.1, uuid ^4.6.0, crypto ^3.0.7.
 - gen-l10n set up with `lib/l10n/app_en.arb`; no string literals in `ui/`.
 - `CREDITS.md` and GPLv3 license in place.
@@ -129,9 +129,9 @@ This document provides the complete epic and story breakdown for BudgetMane, dec
 - AD-5: Single `isCounted(t)` predicate (`status ∈ {auto, manual}`) in `domain/ledger/rules/counted.dart`; named ranges in `domain/time/rules/ranges.dart`; `netSpend` floored at 0; `overallHealth(snapshot)`.
 - AD-6: `Budget{id, categoryId, currency, carryPenalty, startedAt, endedAt?}` with a partial unique index (one active per category); `BudgetLimit` insert-only versions (`effectiveFrom = now`); `BudgetReset(budgetId, at = now)`; period boundaries from `periodStartDay` in device-local time; timestamps stored as UTC epoch ms.
 - AD-7: Recursive `maxHp` with carry (stops at `startedAt` and reset-started periods); single `hpRatio` in `domain/budget/rules/hp_ratio.dart` (clamp −1..1; maxHp == 0 → −1 if hp < 0 else 0).
-- AD-8: Game terms defined once in `domain/game/rules/terms.dart` (survived period, day under budget, day logged, periodStreak, logStreak, window, eligible budget, isImported, XP dating, 3-day grace). `Transaction.createdAt` and `origin` (`manual | sms | paste`) immutable. Versioned `domain/game/model/catalog.dart`; `test/domain/game/catalog_test.dart` asserts every id and number in `game-catalog.md`; a test asserts no reset, end or new budget ever increases total XP.
+- AD-8: Game terms defined once in `domain/game/rules/terms.dart` (survived period, day under budget, day logged, periodStreak, logStreak, window, eligible budget, isImported, XP dating, 3-day grace). `Transaction.createdAt`, `origin` (`manual | sms | paste`) and `capturedAt` (`receivedAtMs` for `sms`, else null; Story 3.0) immutable. Game time = `capturedAt ?? createdAt`; a period is judged only once `now ≥ end + 3 days` (pending until then) and only on transactions whose game time is before then. Versioned `domain/game/model/catalog.dart`; `test/domain/game/catalog_test.dart` asserts every id and number in `game-catalog.md`; a test asserts no reset, end or new budget ever increases total XP.
 - AD-8: `gameSnapshotProvider` is the only snapshot, fed by drift watch streams plus a clock tick at local midnight and at every period boundary. `AwardEvaluator` is the single listener; it inserts `AwardUnlock(awardId UNIQUE, unlockedAt, seenAt?)`; only `AwardRepository` writes `seenAt`.
-- `AppSettings` value object (`periodStartDay`, `defaultCurrency`=INR, `autoAdd`, `readSms`, `lastScanAt`, `onboardingDone`, theme, `swipeHintSeen` (Story 1.11), `awardsShelfOpenedAt` (Story 4.6)) stored as `settings(key TEXT PK, valueJson TEXT)`; only `SettingsRepository` maps it; `settingsProvider` exposes `AppSettings`.
+- `AppSettings` value object (`periodStartDay`, `defaultCurrency`=INR, `autoAdd`, `readSms`, `notificationAccessAsked` (Story 3.8; replaces `lastScanAt`), `onboardingDone`, theme, `swipeHintSeen` (Story 1.11), `awardsShelfOpenedAt` (Story 4.6)) stored as `settings(key TEXT PK, valueJson TEXT)`; only `SettingsRepository` maps it; `settingsProvider` exposes `AppSettings`.
 - Entity names and IDs: `Transaction`, `Category`, `Budget`, `BudgetLimit`, `BudgetReset`, `SenderRule`, `AwardUnlock`; UUID v4 ids; `Category.slug` UNIQUE; Kharcha field names kept (`direction`, `status`, `sourceHash`, `rawBody`).
 - Validation in domain model constructors; repositories reject invalid models. Errors: typed `DomainError`, drift exceptions rethrown as `DataError`, UI shows localized messages.
 - Injected `Clock` (`domain/time/model/clock.dart`); local-time conversion only in `domain/time/rules/`.
@@ -140,23 +140,23 @@ This document provides the complete epic and story breakdown for BudgetMane, dec
 
 - `normalizeSender` in `domain/parsing/rules/sender.dart` (trim, uppercase, strip `^[A-Z]{2}-` and `-[PSTG]$`; valid key `^[A-Z0-9-]{3,25}$`); invalid keys ignored; `-P` promotional headers dropped in Dart.
 - Shared normalisation vector `test/fixtures/sender_normalisation.yaml` run by both a Dart test and a Kotlin JVM test in CI.
-- Kotlin `SmsChannel` (MethodChannel `budgetmane/sms`) in `android/app/src/sms/kotlin/`: input `{senderKeys, sinceMs}`, loose address matching, returns raw `{id, address, body, receivedAtMs}` ascending, max 1500 per call plus `truncated`, skips bodies > 4000 chars, no parsing.
+- Kotlin `BankSmsListener` (`NotificationListenerService`) in `android/app/src/notify/kotlin/`: default SMS app only (`<queries>` `SMS_DELIVER`), exact match of the Kotlin `normalizeSender` port against a persisted `senderKey` mirror (pushed only by `smsSenderMirrorProvider`, from loaded data only; replacing it never deletes pending); first-seen `receivedAtMs` reused on re-posts, 500-entry seen-set; raw `{address, body, receivedAtMs}` into one locked process-wide `PendingStore` (max 2000, `noBackupFilesDir`, `epoch` + monotonic ids); `SmsChannel` (`budgetmane/sms`) `fetchPending(afterId, limit)` / `ack(epoch, ids)` / `ackDropped` / `clearPending` (only from turning `readSms` off) / `setSenderKeys` / `recoverListener` (component toggle) / `status` / `openAccessSettings` / `openAppDetails`, EventChannel `budgetmane/sms_events`; no parsing.
 - `parseSms(senderKey, body, registry)` pure function ported from Kharcha `parser.ts`; bank rows first then generic patterns; returns `ParsedSms` with category slug and confidence; `autoAddThreshold = 0.9`; `FormatRow` defined once.
 - Bank registry `domain/parsing/model/banks.dart` (`bankId`, name, senderKeys, `coverage: verified | generic`, format rows). Every `verified` bank has debit and credit fixtures in `test/fixtures/sms/<bankId>.yaml` (both `-T` and `-S` headers where used); test fails for a verified bank without them.
 - `SenderRule{senderKey UNIQUE, bankId?, origin: registry | user, disabledAt?}`; pure `reconcileSenderRules`; `SenderRepository.applyRegistry()` runs at app start, in onboarding, and after backup import. Registry changes never ship as drift migrations.
-- `SmsImportNotifier.scan(full)` is the only scanner: single-flight lock, 90-day full window, incremental from `lastScanAt − 120 s`, loops while `truncated`, `lastScanAt` = largest `receivedAtMs` returned.
-- `TransactionRepository.importSms` idempotent on UNIQUE `sourceHash` (inbox: `sha256(address\nbody\nreceivedAtMs)`; paste: `sha256("paste\n" + trimmedUppercasedRawSender + "\n" + body)`); stores `rawBody`, raw `sender`, `senderKey`. Rows with `sourceHash` are never hard-deleted (delete → `ignored` tombstone). Approve → `status = manual`. Content match (`senderKey` + normalized body) only for a paste, an inbox message vs an unclaimed paste row, and the post-restore rescan; a match claims the row (takes over its `sourceHash`), so one row absorbs one message.
-- Flavors: inbox reader and `READ_SMS` in shared `src/sms/` source set; v1 declares only the `fdroid` flavor (opts in). `smsInboxAvailableProvider` (`unavailable | available | denied | restricted`) derived from `appFlavor` and permission state.
+- `SmsImportNotifier.drain()` is the only importer: single-flight with rerun, pages while `more`, acks processed messages only; drops `-P`, invalid and inactive senders (the drain is the authority); failed only on `DataError` (retried); a zero-processed page ends the drain; guard re-checked per page; triggers are app start, resume, live tick, pull-to-refresh, onboarding commit and restore end.
+- `TransactionRepository.importSms` idempotent on UNIQUE `sourceHash` (captured: `sha256("sms\n" + senderKey + "\n" + normalizeBody(body) + "\n" + receivedAtMs)` with `capturedAt = min(receivedAtMs, createdAt)`; paste: `sha256("paste\n" + trimmedUppercasedRawSender + "\n" + normalizeBody(body))`; `normalizeBody` trims, normalises line endings and collapses whitespace); stores `rawBody`, raw `sender`, `senderKey`. Rows with `sourceHash` are never hard-deleted (delete → `ignored` tombstone). Approve → `status = manual`. Content match (`senderKey` + normalized body) only for a paste, and a captured message vs an unclaimed paste row; a match claims the row (takes over its `sourceHash` and sets `capturedAt` when null), so one row absorbs one message.
+- Flavors: listener and channel in shared `src/notify/` source set; v1 declares only the `fdroid` flavor (opts in); no flavor declares an SMS permission. `smsCaptureAvailableProvider` (`unavailable` with reason `noNotifyFlavor | lowRamLegacy | noDefaultSmsApp`, `available`, `off`) from `classifySmsCapture(flavorHasNotify, status)`, with `flavorHasNotify` = `BuildConfig.HAS_NOTIFY` via the `budgetmane/platform` channel; restricted-settings guidance shown on API ≥ 33 after one Settings visit left it off.
 
 **Backup (AD-11)**
 
-- Export `budgetmane-backup-<yyyyMMdd-HHmm>.zip` with `manifest.json {format: 1, schemaVersion, appVersion, exportedAt}` and `budgetmane.sqlite` made via `VACUUM INTO`. Unencrypted.
-- Import fixed order: pause `AwardEvaluator` → close DB → swap file → open and migrate → reconcile `readSms` with actual permission/flavor, clear `lastScanAt`, set `rescanAfterRestore`, run `applyRegistry()` → invalidate all providers → resume evaluator (runs once). Port GymMane's backup code to newer file_picker / share_plus APIs rather than copying.
+- Export `budgetmane-backup-<yyyyMMdd-HHmmss>.zip` (device-local time; `exportedAt` UTC) with `manifest.json {format: 1, schemaVersion, appVersion, exportedAt}` and `budgetmane.sqlite` made via `VACUUM INTO`. Unencrypted.
+- Import (AD-11 steps 1–9): set `restoringProvider`, hold the drain lock, pause `AwardEvaluator` → `VACUUM INTO` tmp + fsync + rename copy, then marker → close DB → delete WAL/SHM/journal, atomic swap → open and migrate → reconcile `readSms` from the step-1 capture state, reset `notificationAccessAsked`, `applyRegistry()` (no channel call) → invalidate DB provider and dependents (mirror re-pushes) → resume evaluator (runs once) → delete marker then copy, release lock, clear flag, `drain()`. Rollback split by step range; `recoverOnLaunch` restores only a copy passing `integrity_check`. Port GymMane's backup code to newer file_picker / share_plus APIs rather than copying.
 
 **CI, signing, release (AD-10, AD-13)**
 
 - GitHub Actions modelled on GymMane's `build-apk.yml`: pinned `FLUTTER_VERSION`, `pub get --enforce-lockfile`, fixed `PUB_CACHE`, `--split-debug-info`, `--split-per-abi`.
-- Jobs: analyze; test (architecture test, drift migration tests, bank fixture and shared-vector tests, Kotlin JVM test); build every declared flavor; manifest checks (fail on `INTERNET` in any release manifest, or `READ_SMS` in a flavor not opted into `src/sms/`); regenerate `*.g.dart` and fail on diff.
+- Jobs: analyze; test (architecture test, drift migration tests, bank fixture and shared-vector tests, Kotlin JVM test); build every declared flavor; manifest checks (fail on `INTERNET` or any SMS permission in any release manifest, a notification-listener service in a flavor not opted into `src/notify/`, missing `allowBackup=false`/`dataExtractionRules`/`fullBackupContent` excludes, or a notify flavor without the `SMS_DELIVER` `<queries>`); regenerate `*.g.dart` and fail on diff. CI runs on demand; the local gate is analyze + test, plus Kotlin JVM tests and an `fdroid` release build for stories touching `android/`.
 - Build: `flutter build apk --release --flavor fdroid --split-per-abi --split-debug-info=build/symbols`, `default-flavor: fdroid`; F-Droid recipe matches `app-<abi>-fdroid-release.apk`; `--build-id=none` for native plugins where needed.
 - Signing from GitHub Secrets; no keystores or `key.properties` committed; one `applicationId` and one key.
 - Versioning `versionCode = flutter.versionCode × 10 + abi`; release triggered by a `v<semver>` tag. Fastlane metadata follows GymMane's layout.
@@ -201,31 +201,31 @@ Source: DESIGN.md (visual identity, tokens) and EXPERIENCE.md (IA, behavior, sta
 
 **Screens and flows**
 
-- UX-DR18: Onboarding: first screen offers "Restore a backup" (skips setup); then period start day, default currency, SMS reading (permission request; Android 13+ sideloaded "Allow restricted settings" step-by-step guidance with "Open app settings"; paste fallback; never blocks), auto-add, theme; then runs the 90-day scan and shows its result ("212 added · 18 to review").
-- UX-DR19: Home: header (level badge, XP bar, day streak); health card with overall health % (colored by band) and active health bars; review prompt card ("3 messages need a look. Review ›") when queue non-empty; this period's debit and credit totals per currency; recent transactions with "See all"; FAB to add a transaction; pull to refresh scans.
-- UX-DR20: Transaction sheet: Debit/Credit toggle (Debit default), amount, currency (default preselected), merchant, category, date; "Converted amount" row with "Enter rate / Enter charged amount" switch appears when currency ≠ default; inline localized validation on Save (sheet stays open); shows raw SMS for imported rows; Delete on manual row removes with Undo snackbar; Delete on imported row sets ignored with "Ignored. It won't come back on the next scan."; Save on a review row also approves.
+- UX-DR18: Onboarding: first screen offers "Restore a backup" (skips setup); then period start day, default currency, SMS capture (opens notification access; Android 13+ "Allow restricted settings" step-by-step guidance with "Open app settings"; paste fallback; never blocks), auto-add, theme; then imports bank SMS still on screen and shows the result ("3 added · 1 to review") when non-empty.
+- UX-DR19: Home: header (level badge, XP bar, day streak); health card with overall health % (colored by band) and active health bars; review prompt card ("3 messages need a look. Review ›") when queue non-empty; this period's debit and credit totals per currency; recent transactions with "See all"; FAB to add a transaction; pull to refresh imports captured SMS.
+- UX-DR20: Transaction sheet: Debit/Credit toggle (Debit default), amount, currency (default preselected), merchant, category, date; "Converted amount" row with "Enter rate / Enter charged amount" switch appears when currency ≠ default; inline localized validation on Save (sheet stays open); shows raw SMS for imported rows; Delete on manual row removes with Undo snackbar; Delete on imported row sets ignored with "Ignored. It won't come back."; Save on a review row also approves.
 - UX-DR21: All transactions screen: full ledger, status filter (counted / review / ignored), merchant search; reached from Home "See all" and Insights category drill-down.
 - UX-DR22: Budgets tab: every active budget as a card plus "New budget".
 - UX-DR23: Budget detail: HP in `money-hero`, period dates, streak, carried amount ("₹1,200 carried from September.") when carry applies, carry toggle with inline consequence ("Overspending shrinks next month's bar."), past periods list (limit, spend, survived status chip), "Not counted yet" list of needs-rate rows; "Edit limit" in app bar; Reset and End budget buttons at bottom with confirmations: Edit limit "Applies from now on. Past months keep their old limit.", Reset "Starts a fresh bar now. Earns no XP and breaks this budget's streak.", End "Removes the bar. History and XP stay."; never offers a date for reset.
 - UX-DR24: Budget sheet (New budget / Edit limit): category picker limited to categories without an active budget, currency (locked after creation), limit, carry toggle.
-- UX-DR25: Inbox: review queue; "Paste SMS" and "Read new SMS" as secondary buttons in the app bar (Approve is the only primary action); pull to refresh scans; linear progress under app bar while scanning; Read new SMS disabled while scanning; result snackbar "4 added · 2 to review" or "Nothing new"; Ignore shows Undo snackbar; ignored rows stay findable under All transactions → Ignored; Edit opens Transaction sheet.
+- UX-DR25: Inbox: review queue; "Paste SMS" as secondary button in the app bar (Approve is the only primary action); pull to refresh imports captured SMS; linear progress under app bar while importing (past 300ms); result snackbar "4 added · 2 to review" when non-empty, "Nothing new" on an empty pull-to-refresh; Ignore shows Undo snackbar; ignored rows stay findable under All transactions → Ignored; Edit opens Transaction sheet.
 - UX-DR26: Paste SMS sheet: sender and message fields, prefilled from clipboard when it holds text; reachable from Inbox and onboarding fallback.
 - UX-DR27: Insights: Week / Month / Year switch ("Month" = budget period with real-date subtitle, e.g. "15 Oct – 14 Nov"); debit and credit totals per currency; category breakdown as horizontal bar charts (separate for debits and credits, one per currency), each bar directly labeled with category name and amount, no detached legend; one-line summary ("Food is your biggest spend this month, ₹4,850"); list alternative for TalkBack; overall health; empty state instead of empty axes; category tap drills into All transactions.
 - UX-DR28: You screen: level, total XP, log streak, awards shelf, links to Categories, Senders, Settings, Backup and About.
 - UX-DR29: Awards screen/shelf: every award (locked shows condition, unlocked shows date); opening the shelf marks every visible "NEW" badge as seen.
-- UX-DR30: Categories screen (add, rename, archive, color swatch picker); Senders screen (seeded and user-added senders, add/remove); Settings screen (period start day, default currency, auto-add, SMS reading, theme).
+- UX-DR30: Categories screen (add, rename, archive, color swatch picker); Senders screen (seeded and user-added senders, add/remove); Settings screen (period start day, default currency, auto-add, SMS capture, theme).
 - UX-DR31: Backup screen: always-visible one-line notice "Backups aren't encrypted. Anyone with the file can read your spending."; Export offers Share or Save to device then snackbar with file name; Restore picks a file → blocking replace-all confirmation ("Restoring replaces everything on this phone.") → full-screen non-dismissible "Restoring…" → Home; newer backup refused with "This backup is from a newer BudgetMane. Update the app first."
 - UX-DR32: About screen: version, GPLv3 license, credits for GymMane art and Kharcha code.
 
 **State patterns**
 
-- UX-DR33: Empty and status states: no budgets (Home hero "Give a category a health bar." + New budget; totals/recent still show); no transactions (Home, Insights: "Nothing logged yet. Add one or read your SMS." with both actions); review empty (Inbox "All clear." with actions still available); scan in progress (linear progress, bars animate as rows land); SMS unavailable/denied (card offering Paste SMS, plus "Allow SMS" if denied); SMS restricted (onboarding/Inbox guidance + paste fallback); debt HP (debt rendering, "−₹X debt", flame goes out at close); needs rate (chip + "Not counted yet" list); period boundary passing while open (bars re-render, period-close XP and unlocks via celebration queue); validation error inline; restore in progress full-screen non-dismissible.
+- UX-DR33: Empty and status states: no budgets (Home hero "Give a category a health bar." + New budget; totals/recent still show); no transactions (Home, Insights: "Nothing logged yet. Add one, or let your bank SMS land here." with Add, plus "Turn on SMS capture" when off); review empty (Inbox "All clear." with Paste SMS); import in progress (linear progress, bars animate as rows land); SMS capture off/unavailable (card offering Paste SMS, plus "Turn on SMS capture" when off); SMS capture restricted (onboarding/Inbox/Settings guidance + paste fallback); debt HP (debt rendering, "−₹X debt", flame goes out at close); needs rate (chip + "Not counted yet" list); period boundary passing while open (bars re-render, period-close XP and unlocks via celebration queue); validation error inline; restore in progress full-screen non-dismissible.
 
 **Interaction primitives**
 
 - UX-DR34: Swipe on transaction row reveals Delete/Ignore; swipe on review card reveals Approve/Ignore; a swipe only reveals labeled buttons and never completes an action on release; every swipe action has a visible control equivalent; first swipeable list shows a one-time hint.
 - UX-DR35: Haptics: light on Approve, medium on each damage hit, heavy on a hit taking HP below 0 and on award unlock; damage tick replaces band-change tick.
-- UX-DR36: Motion rules: press feedback 100ms (Material ripple within 100ms); at most two elements animate at once per screen (a damage hit counts as one); every animation interruptible; input never blocked; Save and Read new SMS disabled while their work runs.
+- UX-DR36: Motion rules: press feedback 100ms (Material ripple within 100ms); at most two elements animate at once per screen (a damage hit counts as one); every animation interruptible; input never blocked; Save disabled while its work runs.
 - UX-DR37: Snackbars stay 4s; with Undo 8s; no auto-dismiss while TalkBack is on.
 - UX-DR38: Voice and tone: friendly coach copy via gen-l10n (e.g. "Food took ₹450 damage.", "3 messages need a look.", "Needs a rate to count toward your INR budget."); game words for game things, plain words for money; no moralizing or shame language, no red "over budget" alarms.
 - UX-DR39: Platform: portrait phone only; back gesture closes sheets first, then pops to tab root, then exits from Home; edge-to-edge with the nav pill above the gesture area; no notifications.
@@ -233,7 +233,7 @@ Source: DESIGN.md (visual identity, tokens) and EXPERIENCE.md (IA, behavior, sta
 **Accessibility**
 
 - UX-DR40: TalkBack labels: health bar "Food budget, ₹3,200 of ₹8,000 left, 40 percent, low" / "₹1,200 in debt"; transaction rows read direction in words ("spent ₹450 at Swiggy"); review rows announce "needs review"; Inbox badge "Inbox, 3 messages need review".
-- UX-DR41: Live announcements: health bar announces new value only after a user-initiated change (silent for background scans); scan result announced once as a sentence; award celebration announces "Award unlocked: <name>", moves focus to dismiss, and restores focus after.
+- UX-DR41: Live announcements: health bar announces new value only after a user-initiated change (silent for captured-SMS imports); a non-empty import result announced once as a sentence; award celebration announces "Award unlocked: <name>", moves focus to dismiss, and restores focus after.
 - UX-DR42: Custom widgets (health bar, XP bar, medal, nav pill) wrapped in `Semantics` with label, value and role; no `GestureDetector` without semantics.
 - UX-DR43: Color is never the only signal: −/+ signs on amounts, text band labels in detail views, text chips for review.
 - UX-DR44: Font scale via `MediaQuery.textScalerOf`; layouts hold at 200%; health-bar labels wrap below the bar instead of truncating.
@@ -248,12 +248,12 @@ Source: DESIGN.md (visual identity, tokens) and EXPERIENCE.md (IA, behavior, sta
 - FR3: Epic 2 - Counted entry updates the matching-currency health bar immediately
 - FR4: Epic 1 - New entries default to the default currency
 - FR5: Epic 2 - Currency matching for budgets; needs-rate rows deal 0 damage
-- FR6: Epic 3 - SMS inbox import from chosen senders
+- FR6: Epic 3 - SMS capture via notification listener from chosen senders
 - FR7: Epic 3 - Seeded sender rules; Senders screen add/remove; removed never returns
 - FR8: Epic 3 - Parser: amount, direction, confidence; verified fixtures + generic patterns
-- FR9: Epic 3 - 90-day first scan, incremental scans, scan triggers
+- FR9: Epic 3 - Capture from grant time, import triggers
 - FR10: Epic 3 - Auto-add at confidence ≥ 0.9, else review
-- FR11: Epic 3 - No duplicates on rescan; deleted imports never reappear
+- FR11: Epic 3 - No duplicates on re-capture; deleted imports never reappear
 - FR12: Epic 3 - Paste SMS on every build
 - FR13: Epic 3 - Pasted SMS lands in review, dated at paste time; deduped
 - FR14: Epic 3 - Review queue: approve, edit, ignore
@@ -280,8 +280,8 @@ Source: DESIGN.md (visual identity, tokens) and EXPERIENCE.md (IA, behavior, sta
 - FR34: Epic 6 - Export single zip (share or save)
 - FR35: Epic 6 - Restore replace-all (Backup screen and onboarding), refuse newer schema
 - FR35a: Epic 6 - Non-blocking "backups aren't encrypted" notice
-- FR36: Epic 1 (core onboarding: period start day, default currency, theme) + Epic 3 (SMS reading step, auto-add, restricted-settings guidance, paste fallback, first scan)
-- FR37: Epic 1 (period start day, default currency, theme) + Epic 3 (auto-add, SMS reading)
+- FR36: Epic 1 (core onboarding: period start day, default currency, theme) + Epic 3 (SMS capture step, auto-add, restricted-settings guidance, paste fallback, first import)
+- FR37: Epic 1 (period start day, default currency, theme) + Epic 3 (auto-add, SMS capture)
 - FR38: Epic 2 - Changing period start day re-derives every bar (and later every game stat, Epic 4)
 
 ### UX-DR Coverage Map
@@ -290,7 +290,7 @@ Source: DESIGN.md (visual identity, tokens) and EXPERIENCE.md (IA, behavior, sta
 | --- | --- |
 | Epic 1 | 1–6, 12, 16 (shell), 17, 18 (core steps), 19 (Home shell, totals, recent, FAB), 20, 21, 28 (You shell), 30 (Categories, Settings), 33 (no transactions, validation), 34 (transaction-row swipe), 36–39 |
 | Epic 2 | 7, 8, 10, 11, 22–24, 33 (no budgets, debt, needs rate, max HP 0, boundary re-render), 35 (damage haptics), 40–41 (health bar), 45 (bars) |
-| Epic 3 | 13, 16 (Inbox badge), 18 (SMS step, restricted settings), 25, 26, 30 (Senders), 33 (review empty, scanning, SMS unavailable/restricted), 34 (review swipe), 35 (Approve), 40–41 (review rows, badge, scan announcement) |
+| Epic 3 | 13, 16 (Inbox badge), 18 (SMS step, restricted settings), 25, 26, 30 (Senders), 33 (review empty, importing, SMS capture off/restricted/unavailable), 34 (review swipe), 35 (Approve), 40–41 (review rows, badge, import announcement) |
 | Epic 4 | 9, 14, 15, 28 (level, awards), 29, 35 (unlock), 41 (award announcement), 45 (celebration) |
 | Epic 5 | 27 |
 | Epic 6 | 18 (restore option), 31, 32, 33 (restore in progress) |
@@ -314,9 +314,9 @@ The user gives a category a budget and watches it take damage: health bar with d
 
 ### Epic 3: Import from bank SMS
 📄 Stories: [epics/epic-3-import-from-bank-sms.md](epics/epic-3-import-from-bank-sms.md)
-The user imports transactions from the SMS inbox (fdroid flavor) and by pasting SMS (every build); confident parses auto-add and the rest wait in the Inbox review queue, with dedupe and tombstones; Senders screen; SMS onboarding step with restricted-settings guidance and paste fallback; auto-add and SMS settings.
+The user imports transactions captured from bank SMS notifications (fdroid flavor, no SMS permission) and by pasting SMS (every build); confident parses auto-add and the rest wait in the Inbox review queue, with dedupe and tombstones; Senders screen; SMS onboarding step with restricted-settings guidance and paste fallback; auto-add and SMS settings.
 **FRs covered:** FR6, FR7, FR8, FR9, FR10, FR11, FR12, FR13, FR14, FR15, FR18, FR36 (SMS), FR37 (SMS)
-**Notes:** pure-Dart parsing work (sender normalisation, `parseSms`, bank registry) can start at the Epic 1 Lanes-open milestone. Kharcha's existing parser tests (`kharcha/mobile/test/parser.test.mjs`, 7 tests) are ported as a smoke floor, plus at least one generic-pattern fixture per format (UPI, card, NEFT/IMPS, ATM) and per direction; all banks start at `generic` coverage. The SMS onboarding step registers into Epic 1's onboarding-step extension point (adding `sender_rules` writes to the onboarding transaction), and the Senders link registers as a You section. Acceptance checks counted totals and review/counted state, not health bars. Owns `SenderRepository` and the import paths of `TransactionRepository`. Registers the Inbox tab and the Home review-prompt section. **Deferred, outside Epic 3's definition of done:** "Promote banks to `verified` from Shiva's samples" (data-only story).
+**Notes:** pure-Dart parsing work (sender normalisation, `parseSms`, bank registry) can start at the Epic 1 Lanes-open milestone. Story 3.0 adds `Transaction.capturedAt` (schema v2) and game time before Stories 3.5 and 3.9. Kharcha's existing parser tests (`kharcha/mobile/test/parser.test.mjs`, 7 tests) are ported as a smoke floor, plus at least one generic-pattern fixture per format (UPI, card, NEFT/IMPS, ATM) and per direction; all banks start at `generic` coverage. The SMS onboarding step registers into Epic 1's onboarding-step extension point (adding `sender_rules` writes to the onboarding transaction), and the Senders link registers as a You section. Acceptance checks counted totals and review/counted state, not health bars. Owns `SenderRepository` and the import paths of `TransactionRepository`. Registers the Inbox tab and the Home review-prompt section. **Deferred, outside Epic 3's definition of done:** "Promote banks to `verified` from Shiva's samples" (data-only story).
 
 ### Epic 4: Level up (XP, streaks, awards)
 📄 Stories: [epics/epic-4-level-up.md](epics/epic-4-level-up.md)

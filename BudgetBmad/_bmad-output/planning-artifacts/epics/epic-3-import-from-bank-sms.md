@@ -3,7 +3,7 @@ epic: 3
 title: 'Import from bank SMS'
 lane: 'Lane B'
 status: final
-depends_on: 'Stories 3.1–3.4: Epic 1 🚦 Lanes-open (Story 1.6). Stories 3.5+: Epic 1 complete.'
+depends_on: 'Stories 3.0–3.4: Epic 1 🚦 Lanes-open (Story 1.6). Stories 3.5+: Epic 1 complete. Story 3.0 before 3.5 and 3.9.'
 index: ../epics.md
 ---
 
@@ -11,20 +11,67 @@ index: ../epics.md
 
 The user imports transactions from bank SMS without typing them. This epic delivers:
 
-- reading the SMS inbox (`fdroid` flavor) and pasting an SMS (every build)
+- capturing bank SMS from the default SMS app's notifications (`fdroid` flavor, no SMS permission) and pasting an SMS (every build)
 - confident parses auto-added, and the rest waiting in the Inbox review queue, with dedupe and tombstones
 - the Senders screen
-- an SMS onboarding step with restricted-settings guidance and a paste fallback
-- auto-add and SMS settings
+- an SMS capture onboarding step with notification-access and restricted-settings guidance and a paste fallback
+- auto-add and SMS capture settings
 
 **Release:** `v0.3` (dogfood point)
 
-**Story order:** Stories 3.1–3.4 are pure Dart and repository work that can start at Epic 1's 🚦 Lanes-open milestone. Stories 3.5–3.10 need Epic 1 merged. **Device stories (3.8–3.10)** need Kotlin skills and an Android 13+ test device that can install a sideloaded APK. **Flex rule:** if they are blocked, Lane B can pull Epic 5, or Epic 6's Stories 6.1–6.3, ahead of them. Story 3.12 is deferred and outside this epic's definition of done.
+**Story order:** Stories 3.0–3.4 are pure Dart and repository work that can start at Epic 1's 🚦 Lanes-open milestone; Story 3.0 must land before Stories 3.5 and 3.9, which write `capturedAt`. Stories 3.5–3.10 need Epic 1 merged. Story 3.8 may run before Stories 3.1–3.7: it seeds the shared sender vector and depends on no Dart parsing code. **Device stories (3.8–3.10)** need Kotlin skills and an Android 13+ test device that can install a sideloaded APK. **Flex rule:** if they are blocked, Lane B can pull Epic 5, or Epic 6's Stories 6.1–6.3, ahead of them. Story 3.12 is deferred and outside this epic's definition of done. Notification access is granted from system Settings, so device tests need no SMS permission; an emulator can drive them with `adb emu sms send`.
 
-**FRs covered:** FR6, FR7, FR8, FR9, FR10, FR11, FR12, FR13, FR14, FR15, FR18, FR36 (SMS step, auto-add), FR37 (auto-add, SMS reading)
-**UX-DRs covered:** 13, 16 (Inbox badge), 18 (SMS step, restricted settings), 25, 26, 30 (Senders), 33 (review empty, scanning, SMS unavailable/restricted), 34 (review swipe), 35 (Approve), 40–41 (review rows, badge, scan announcement)
+**FRs covered:** FR6, FR7, FR8, FR9, FR10, FR11, FR12, FR13, FR14, FR15, FR18, FR36 (SMS step, auto-add), FR37 (auto-add, SMS capture)
+**UX-DRs covered:** 13, 16 (Inbox badge), 18 (SMS step, restricted settings), 25, 26, 30 (Senders), 33 (review empty, importing, SMS capture off/restricted), 34 (review swipe), 35 (Approve), 40–41 (review rows, badge, import announcement)
 
 **Definition of done for every UI story in this epic:** UX-DR36 (motion), UX-DR38 (voice and l10n — no string literals in `ui/`), UX-DR40 (TalkBack labels), UX-DR42 (`Semantics`), UX-DR43 (color never the only signal), UX-DR44 (200% font scale), UX-DR46 (focus order, sheet focus trap), and UX-DR47 (contrast). l10n keys are prefixed `sms*`.
+
+---
+
+### Story 3.0: Captured time and game time
+
+As a developer,
+I want an immutable `Transaction.capturedAt` and one game-time rule in `terms.dart`,
+So that an SMS drained late is judged on when it arrived, and no period is scored before its grace ends.
+
+**Requirements:** FR31 (grace); AD-8 (Inputs, Immutable inputs, Game time, Grace), AD-12, AD-2
+**Shared files:** `lib/domain/ledger/model/transaction.dart`, `lib/data/db/**` (transactions table, `app_database.dart`), `drift_schemas/**`, generated migration tests, `lib/data/repositories/transaction_repository.dart`, `lib/domain/game/rules/terms.dart`, `lib/domain/game/rules/period_status.dart`
+**Must land before:** Stories 3.5 and 3.9.
+
+**Acceptance Criteria:**
+
+**Given** the `transactions` table
+**When** this story lands
+**Then** it gains a nullable `capturedAt INTEGER` column (UTC epoch ms), `schemaVersion` goes from 1 to 2 through `dart run drift_dev make-migrations`, and the schema snapshot and generated migration test are committed
+**And** existing rows keep `capturedAt = null`, and no table is dropped or recreated
+
+**Given** `Transaction`
+**When** it is built
+**Then** it has `capturedAt: int?`, included in equality and `hashCode`
+**And** `TransactionRepository`'s update path never changes `capturedAt`, `createdAt` or `origin`; a test edits a row and asserts all three are unchanged
+
+**Given** a manual entry or a paste
+**When** it is created
+**Then** `capturedAt` is null; only Story 3.9's captured import and Story 3.5's claim ever set it
+
+**Given** `gameTime(t)` in `domain/game/rules/terms.dart`
+**When** it is called
+**Then** it returns `t.capturedAt ?? t.createdAt`, and it is the only definition of game time
+
+**Given** `survivalHp`
+**When** it builds the survival ledger
+**Then** it keeps rows with `gameTime(t) < graceEnd(period)` (previously `createdAt`)
+**And** a test shows a debit with `capturedAt` inside an overspending period and `createdAt` after `graceEnd` still counts, so the period is not survived
+**And** a test shows a manual back-dated debit created after `graceEnd` still changes HP but not survival
+
+**Given** a period whose grace window has not ended
+**When** it is judged
+**Then** `periodStatus` returns `inGrace` (pending), `isSurvived` is false, `periodStreak` skips it, and the doc comments call this "pending" per AD-8; a test asserts the status leaves `inGrace` exactly at `graceEnd`
+**And** "day logged" still uses `createdAt` (the `terms.dart` header says so)
+
+**Given** `GameSnapshot`
+**When** its field test runs
+**Then** transactions carry `capturedAt`
 
 ---
 
@@ -45,7 +92,7 @@ So that Dart and Kotlin agree on which bank a message came from.
 
 **Given** a normalized `senderKey`
 **When** it does not match `^[A-Z0-9-]{3,25}$` (for example `+919876543210`)
-**Then** it is reported invalid, and an inbox scan ignores the message (a paste still accepts it, per Story 3.5)
+**Then** it is reported invalid, and a captured message is ignored (a paste still accepts it, per Story 3.5)
 
 **Given** a helper `isPromotional(raw)`
 **When** the raw header, trimmed and uppercased, ends in `-P`
@@ -175,10 +222,11 @@ So that seeded senders appear once and removed senders never come back.
 
 As a user,
 I want to paste a bank SMS and have it land in my Inbox for review,
-So that I can import transactions on any build, even without SMS permission.
+So that I can import transactions on any build, even without SMS capture.
 
-**Requirements:** FR12, FR13, FR18; AD-9 (Importing: paste); UX-DR25 (Inbox shell), UX-DR26
-**Shared files:** Inbox tab registration, `lib/ui/screens/inbox/**`, `lib/ui/screens/paste_sms_sheet/**`, `transaction_repository.dart` (`importSms` path), `lib/state/sms/**`
+**Requirements:** FR12, FR13, FR18; AD-9 (Importing: paste, Body normalisation, Content match), AD-8 (`capturedAt` on claim); UX-DR25 (Inbox shell), UX-DR26
+**Shared files:** Inbox tab registration, `lib/ui/screens/inbox/**`, `lib/ui/screens/paste_sms_sheet/**`, `transaction_repository.dart` (`importSms` path), `lib/domain/parsing/rules/normalize_body.dart`, `lib/state/sms/**`
+**Depends on:** Story 3.0
 
 **Acceptance Criteria:**
 
@@ -195,22 +243,24 @@ So that I can import transactions on any build, even without SMS permission.
 **When** the user submits
 **Then** a transaction is stored with `origin = paste`, `status = review`, `rawBody`, the raw `sender`, and its `senderKey` (null when the sender is empty or invalid, in which case only generic patterns are used)
 **And** `occurredAt = now` (FR13); the review card shows the date, and Edit can change it before approval, so an old message can be moved to the right period
-**And** `sourceHash = sha256("paste\n" + trimmedUppercasedRawSender + "\n" + normalizedBody)`, where `normalizedBody` is the body trimmed with line endings converted to `\n`
+**And** `sourceHash = sha256("paste\n" + trimmedUppercasedRawSender + "\n" + normalizeBody(body))`
+**And** `normalizeBody` is one pure function in `domain/parsing/rules/` that trims, converts line endings to `\n` and collapses every whitespace run to one space; both hashes and every content match use it, and `rawBody` keeps the raw text
 
 **Given** a pasted message with a valid `senderKey`
 **When** an existing row of any origin and status has the same `senderKey` and the same normalized body
 **Then** no row is created, and the user is told "Already in your Inbox." when that row is in review, or "Already imported." otherwise
 **And** a paste with a null `senderKey` is matched by `sourceHash` only, so pasting the same text from the same sender twice still creates one row
 
-**Given** an inbox message reaches `importSms` (`origin = sms`) with a new `sourceHash`
+**Given** a captured message reaches `importSms` (`origin = sms`) with a new `sourceHash`
 **When** an unclaimed paste row has the same `senderKey` and normalized body
-**Then** no row is created, and the paste row is claimed: its `sourceHash` is replaced with the inbox message's `sourceHash`, so one paste absorbs at most one inbox message
+**Then** no row is created, and the paste row is claimed: its `sourceHash` is replaced with the captured message's `sourceHash`, and its `capturedAt` is set to `min(receivedAtMs, now)` when null; `origin`, `status` and every other column are kept, so one paste absorbs at most one captured message
 **And** a paste row is unclaimed while its `sourceHash` still equals the paste hash recomputed from its `sender` and `rawBody`
+**And** captured messages are paired in drain order (`id` order) against candidate paste rows in `(createdAt, id)` order
 
-**Given** two inbox messages with the same `senderKey` and body but different `receivedAtMs`
-**When** they are imported outside a post-restore rescan
-**Then** two rows are created; `sourceHash` is the only duplicate check between inbox messages (the post-restore exception is in Story 3.9)
-**And** `importSms` tests, which call it directly without the SMS channel, cover: paste twice; paste after an inbox import; an inbox import after a paste; two identical inbox messages after one paste (one is absorbed, one becomes a new row); two identical inbox messages with no paste (two rows); and an ignored row that stays ignored
+**Given** two captured messages with the same `senderKey` and body but different `receivedAtMs`
+**When** they are imported
+**Then** two rows are created; `sourceHash` is the only duplicate check between captured messages
+**And** `importSms` tests, which call it directly without the SMS channel, cover: paste twice; paste after a captured import; a captured import after a paste; two identical captured messages after one paste (one is absorbed, one becomes a new row); two identical captured messages with no paste (two rows); a captured message whose notification text differs from the pasted text only in whitespace (it still claims the paste row); and an ignored row that stays ignored
 
 **Given** a parsed category slug
 **When** it is resolved through `CategoryRepository`
@@ -256,7 +306,7 @@ So that only transactions I trust count toward my budgets.
 
 **Given** an imported row (non-null `sourceHash`)
 **When** the user deletes it from the Transaction sheet
-**Then** it is set to `ignored` instead of being removed, and the snackbar reads "Ignored. It won't come back on the next scan."
+**Then** it is set to `ignored` instead of being removed, and the snackbar reads "Ignored. It won't come back."
 
 **Given** review items exist
 **When** the nav pill and Home render
@@ -303,171 +353,275 @@ So that I control exactly which messages are imported.
 
 **Given** a sender has just been added or re-enabled
 **When** the add action completes
-**Then** the screen exposes a single post-add hook, which Story 3.9 uses to import that sender's history; this story ships with the hook doing nothing
+**Then** a snackbar says new messages from that sender will be captured from now on, and older ones can be pasted
+**And** the capture filter picks up the change through Story 3.9's sender-key sync, with no call from this screen
 
 ---
 
-### Story 3.8: SMS inbox channel and flavor
+### Story 3.8: SMS notification listener and flavor
 
 As a developer,
-I want a raw-only Kotlin SMS channel in a flavor-gated source set, with permission state exposed to Dart,
-So that only builds that opt in can read the inbox, and Dart owns all parsing.
+I want a raw-only Kotlin notification listener in a flavor-gated source set that buffers bank SMS for Dart, with capture state exposed to Dart,
+So that BudgetMane imports bank SMS without any SMS permission, stores nothing it doesn't need, and Dart owns all parsing.
 
-**Requirements:** FR6; AD-9 (Kotlin channel, Flavors, Shared vector), AD-10 (manifest checks)
-**Shared files:** `android/app/src/sms/**`, `android/app/build.gradle` (flavor source set), `lib/data/sms/sms_channel_client.dart`, `lib/state/sms/sms_inbox_available_provider.dart`, `.github/workflows/build.yml` (Kotlin test job)
-**Device story:** needs an Android 13+ test device.
+**Requirements:** FR6; AD-9 (Shared vector, Listener, Kotlin channel, Flavors, Availability, Settings navigation), AD-10 (Platform backup, Enforcement), AD-13 (Local gate), AD-2 (native capture state)
+**Shared files:** `android/app/src/notify/**`, `android/app/src/main/**` (`budgetmane/platform` channel, backup XML), `android/app/build.gradle.kts` (`notifyFlavors`, `BuildConfig.HAS_NOTIFY`, manifest check, `androidx.core` pin), `lib/data/sms/sms_channel_client.dart`, `lib/data/platform/platform_channel_client.dart`, `lib/state/sms/sms_capture_available_provider.dart`, `lib/state/sms/sms_import_notifier.dart` (created here: settings navigation and recovery only; Story 3.9 adds draining), `lib/domain/parsing/rules/classify_sms_capture.dart`, `lib/domain/settings/model/app_settings.dart`, `test/fixtures/sender_normalisation.yaml`, `.github/workflows/build.yml`
+**Device story:** needs a real Android device with Google Messages, one OEM SMS app, and API 35 and 36 images.
+**May start before Stories 3.1–3.7.**
 
 **Acceptance Criteria:**
 
-**Given** `SmsChannel` (MethodChannel `budgetmane/sms`) in `android/app/src/sms/kotlin/`
-**When** it is called with `{senderKeys, sinceMs, afterId?}`
-**Then** it returns raw `{id, address, body, receivedAtMs}` for loosely matched addresses with `receivedAtMs ≥ sinceMs` (inclusive), ordered by `(receivedAtMs, id)`, at most 1500 per call, plus a `truncated` flag
-**And** when `afterId` is given, messages at exactly `sinceMs` with an id at or before `afterId` are skipped, so a page boundary inside a run of same-millisecond messages never loops or skips
-**And** it skips bodies over 4000 characters, and contains no parsing and no `-P` filtering
+*Device spike (first task)*
 
-**Given** the permission is revoked while a call is running
-**When** Android throws a `SecurityException`
-**Then** the channel returns an error instead of crashing, and `smsInboxAvailableProvider` re-reads the permission state
+**Given** a real device and emulator images
+**When** the spike runs before the listener code is final
+**Then** for Google Messages and at least one OEM SMS app it records, per app and API level: whether bank SMS use `MessagingStyle`; the sender name or title form shown for a DLT header (for example `VM-HDFCBK-T`, `HDFCBK`, a saved contact name); whether incoming messages ever have a null sender Person or one equal to `style.user`; and how `Notification.when` changes when the notification is re-posted
+**And** each recorded title form is added to `test/fixtures/sender_normalisation.yaml` as a notification-title case
+**And** the component-toggle rebind is tested on API 35 and 36: the back-to-back disable+enable keeps notification access and the listener reconnects, and a deliberate gap test (disable, trigger a package change, then enable) confirms the revocation AD-9 guards against; one image at API ≤ 29 and one at API 33 or 34 confirm the toggle rebinds there too
+**And** the findings go in the story's spike notes; if any finding contradicts AD-9 (the MessagingStyle contract, or the toggle not rebinding), development stops and a correct-course on AD-9 is raised instead of a code workaround
 
-**Given** the Kotlin JVM test
-**When** CI runs it
-**Then** it reads `test/fixtures/sender_normalisation.yaml` and its loose matching agrees with every case
+*Shared vector*
 
-**Given** the `fdroid` flavor
-**When** its release manifest is merged
-**Then** it includes `READ_SMS` from `src/sms/`, and CI's manifest check still passes
+**Given** `test/fixtures/sender_normalisation.yaml` does not exist yet
+**When** this story lands
+**Then** it creates it in Story 3.1's format (input, expected key or invalid, promotional flag) with the AD-9 cases (`HDFCBK`, `VM-HDFCBK-T`, `JM-SBIINB-S`, `VM-123456-P`, `vm-hdfcbk-p `, `+919876543210`), the near-miss negatives (`HDFCBKX`, `AXHDFCBK1`) and the spike's title forms; Story 3.1 adds the Dart test over the same file
 
-**Given** `smsInboxAvailableProvider`
-**When** it is read
-**Then** it returns one of:
-- `unavailable` for a flavor without `src/sms/`
-- `available` when permission is granted
-- `denied` when the user refused and Android will still show the prompt
-- `permanentlyDenied` when the user chose "Don't allow" again, so Android no longer shows the prompt
-- `restricted` when Android 13+ blocks the permission for a sideloaded install
+*Listener*
 
-**And** because Android has no API that reports `restricted` directly, it is inferred: API ≥ 33, the installer isn't a store (`getInstallSourceInfo`), and the first request returned denied without showing a dialog (`shouldShowRequestPermissionRationale` false before and after)
-**And** a device test matrix covers a sideloaded install, an F-Droid install, and a previously denied permission
+**Given** `BankSmsListener` in `android/app/src/notify/kotlin/`, in the app's default process
+**When** a notification is posted
+**Then** it is considered only when its package equals `Telephony.Sms.getDefaultSmsPackage()` (cached, refreshed at most once a minute) and it isn't a group summary; when the default package is null, or anything else is posted, it is discarded unread and never logged
+**And** the `src/notify/` manifest declares `<queries>` for the `android.provider.Telephony.SMS_DELIVER` intent
 
-**Given** `requestSmsPermission()` in the data/state layer
-**When** it is called on the `fdroid` flavor
-**Then** it shows the Android `READ_SMS` permission prompt (or does nothing when `restricted`, `permanentlyDenied`, or `unavailable`) and `smsInboxAvailableProvider` updates to the resulting state
-**And** a temporary debug-only trigger (stripped from release builds) lets the developer call it before Story 3.10 adds the onboarding and Settings UI
+**Given** one pure Kotlin function that extracts messages from a plain data class filled from the `StatusBarNotification`
+**When** the notification has a `NotificationCompat.MessagingStyle`
+**Then** each message yields `{address, body, receivedAtMs}` from its sender Person's name, its text and its own timestamp, and a message whose sender Person is null or equals `style.user` is skipped as the device user's own
+**And** without a messaging style, `address` is `EXTRA_TITLE`, `body` is `EXTRA_BIG_TEXT` (else `EXTRA_TEXT`), and `receivedAtMs` is the time the listener first saw that `(sbn.key, address, body)`, taken from `Notification.when` (or `postTime` when `when` is 0) on that first sighting and reused on every re-post
+
+**Given** the seen-set (last 500 kept messages, keyed by `(address, body, receivedAtMs)` for messaging-style messages and by `(sbn.key, address, body)` with its first-seen `receivedAtMs` for the rest)
+**When** a message is already in it
+**Then** it is skipped, so a re-post is stored once and hashes the same
+
+**Given** an extracted message
+**When** it is matched
+**Then** it is kept only when the Kotlin port of `normalizeSender(address)` is a valid `senderKey` exactly equal to one in the mirror, and its body is at most 4000 characters; there is no parsing and no `-P` filtering
+
+*Store and mirror*
+
+**Given** `PendingStore`
+**When** it is used
+**Then** it is one process-wide object holding the pending messages, the mirror and the seen-set in `noBackupFilesDir`, loaded before the listener handles any post; every operation (append, fetch, ack, clear, mirror replace, seen-set update) runs under one lock, and each change is written atomically (temp file + rename) before the lock is released
+**And** kept messages get a monotonically increasing 64-bit `id` within an `epoch`, a random 64-bit value regenerated only when the store file is missing or unreadable; ids are never reused within an epoch
+**And** an exact `(address, body, receivedAtMs)` already pending is skipped, and beyond 2000 messages the oldest are dropped and added to `dropped`
+
+**Given** the mirror
+**When** `setSenderKeys(keys)` replaces it
+**Then** pending messages are never deleted, an empty mirror keeps nothing new, and a replacement that adds a key re-runs the Connect pass
+
+**Given** `clearPending()`
+**When** it is called
+**Then** it empties the pending messages and resets `dropped` but keeps the seen-set and the `epoch`
+
+*Connect and recovery*
+
+**Given** the listener connects (access just granted, a rebind, or a toggle)
+**When** `onListenerConnected` runs
+**Then** `getActiveNotifications()` goes through the same path, and a process-wide `connected` flag is set (cleared in `onListenerDisconnected`)
+
+**Given** `recoverListener()`
+**When** it is called
+**Then** it acts only when access is enabled, `connected` has been false for at least 10 s since process start, and no toggle ran in the last minute
+**And** it disables then re-enables the listener component with `setComponentEnabledSetting(…, DONT_KILL_APP)` back to back in one synchronous method, with the enable in a `finally`; `requestRebind` is not used
+
+*Channels*
+
+**Given** `SmsChannel` (MethodChannel `budgetmane/sms`)
+**When** Dart calls it
+**Then** `fetchPending(afterId, limit)` returns `{epoch, messages, more, dropped}` with raw `{id, address, body, receivedAtMs}` where `id > afterId`, ordered by `id`, at most 500
+**And** `ack(epoch, ids)` removes exactly those ids and `ackDropped(epoch, n)` subtracts `min(n, dropped)`; both are no-ops on a stale `epoch`
+**And** `clearPending()`, `setSenderKeys(keys)` and `recoverListener()` behave as above
+**And** `status()` returns `{listenerEnabled, listenerConnected, apiLevel, lowRam, hasDefaultSmsApp}`, with `listenerEnabled` from `NotificationManagerCompat.getEnabledListenerPackages`, `lowRam` from `ActivityManager.isLowRamDevice()` and `hasDefaultSmsApp` from `getDefaultSmsPackage() != null`
+**And** `openAccessSettings()` tries `ACTION_NOTIFICATION_LISTENER_DETAIL_SETTINGS` (API 30+), then `ACTION_NOTIFICATION_LISTENER_SETTINGS`, then the app details page, each guarded against a missing activity; `openAppDetails()` opens app info
+**And** `budgetmane/sms_events` emits a tick when a message is stored while an engine is attached, and every failure returns a channel error instead of crashing
+
+**Given** the `budgetmane/platform` MethodChannel in `src/main/`
+**When** Dart asks whether this build has SMS capture
+**Then** it returns `BuildConfig.HAS_NOTIFY`, generated from the Gradle `notifyFlavors` list; there is no Dart list of flavors and no inference from a missing plugin
+
+*Availability and settings navigation*
+
+**Given** `classifySmsCapture(flavorHasNotify, status)` in `domain/parsing/rules/` and `smsCaptureAvailableProvider`
+**When** they are read
+**Then** the state is `unavailable` with a reason (`noNotifyFlavor`; `lowRamLegacy` when `lowRam` and `apiLevel ≤ 29`; `noDefaultSmsApp`), `available` when `listenerEnabled`, else `off`
+**And** the provider is the only holder of the state and re-derives it on app resume, on return from Settings and after any channel error
+
+**Given** `SmsImportNotifier` (created here)
+**When** the app starts or resumes
+**Then** it calls `recoverListener()`
+**And** `openSmsCaptureSettings()` sets `notificationAccessAsked` and calls `openAccessSettings()`, and `openAppDetails()` opens app info; they are the only routes to Settings
+**And** a temporary debug-only trigger (stripped from release builds) lets the developer call `openSmsCaptureSettings()` before Story 3.10 adds the UI
+
+**Given** `AppSettings`
+**When** this story lands
+**Then** `lastScanAt`, `rescanAfterRestore`, `smsPermissionAsked` and `smsRationaleSeen` are removed, `notificationAccessAsked` (default false) is added, and a test shows stale keys in the `settings` table are ignored
+
+*Build and manifest (AD-10)*
+
+**Given** `build.gradle.kts`
+**When** this story lands
+**Then** `smsFlavors` is renamed `notifyFlavors`, `fdroid` is in it, flavors in it get the `src/notify/` source set and `HAS_NOTIFY = true`, and `androidx.core` is pinned to 1.18.0 with Gradle `strictly` (compileSdk 36)
+
+**Given** every release manifest
+**When** it is merged
+**Then** it sets `android:allowBackup="false"`, `android:dataExtractionRules` and `android:fullBackupContent`, and those XML files carry explicit `<exclude>` rules for every domain in `<cloud-backup>`, `<device-transfer>` and `<cross-platform-transfer>`
+**And** the `fdroid` release manifest declares the listener service guarded by `BIND_NOTIFICATION_LISTENER_SERVICE`, the `SMS_DELIVER` `<queries>` entry, and no SMS permission
+
+**Given** `verify<Variant>Permissions`
+**When** a release build runs
+**Then** it fails when a merged release manifest contains `INTERNET` or any SMS permission (`READ_SMS`, `RECEIVE_SMS`, `SEND_SMS`, `RECEIVE_MMS`, `RECEIVE_WAP_PUSH`); lacks the platform-backup settings (it reads the referenced XML, not just the attribute); declares a `BIND_NOTIFICATION_LISTENER_SERVICE` service in a flavor outside `notifyFlavors`; or is in `notifyFlavors` and lacks the `SMS_DELIVER` `<queries>` entry
+**And** `build.yml`'s mutation test proves each of those checks still fails the build
+**And** the `deferred-work.md` Auto Backup item from Story 1.1 is closed
+
+*Tests and gate*
+
+**Given** the Kotlin JVM tests (no Robolectric)
+**When** they run
+**Then** they read `test/fixtures/sender_normalisation.yaml` and the Kotlin `normalizeSender` port agrees with every case, including near-miss negatives and title forms
+**And** they cover extraction for a `MessagingStyle` notification, a null or self sender (skipped), a plain notification, a group summary (skipped), and a re-post with a changed `when` (same `receivedAtMs`, stored once)
+**And** they cover `PendingStore`: id monotonicity, epoch regeneration on an unreadable file, stale-epoch `ack`/`ackDropped` no-ops, the 2000 cap and `dropped`, `clearPending` keeping the seen-set and epoch, and a mirror replacement that never deletes pending
+
+**Given** this story touches `android/`
+**When** it is marked done
+**Then** `flutter analyze` (zero issues), `flutter test`, the Kotlin JVM tests and `flutter build apk --release --flavor fdroid` have passed locally
+
+**And** a device test matrix covers an F-Droid-style install, a sideloaded install on Android 13+ (restricted-settings path), Google Messages and one OEM SMS app, the conversation open when the SMS arrives (missed, documented), and a reboot (listener reconnects, or `recoverListener()` rebinds it)
 
 ---
 
-### Story 3.9: Scan the SMS inbox
+### Story 3.9: Import captured SMS
 
 As a user,
-I want my bank SMS read automatically on resume and when I ask,
-So that new spending lands without typing.
+I want bank SMS that arrive to land in BudgetMane on their own,
+So that new spending shows up without typing.
 
-**Requirements:** FR6, FR9, FR10, FR11; AD-9 (Scanning, Importing: inbox); UX-DR25 (Read new SMS, progress, result), UX-DR33 (scanning), UX-DR41 (scan announcement)
-**Shared files:** `lib/state/sms/sms_import_notifier.dart` (including the optional `senderKeys` filter on `scan`), `transaction_repository.dart` (`importSms` post-restore match), `AppSettings` (`rescanAfterRestore`), Inbox app bar, Home and Inbox pull-to-refresh, Senders screen add action (backfill hook)
-**Device story:** needs an Android 13+ test device.
+**Requirements:** FR6, FR9, FR10, FR11; AD-9 (Mirror, Draining, Importing), AD-8 (`capturedAt`, Late SMS), AD-11 (`restoringProvider` guard); UX-DR25 (progress, result), UX-DR33 (importing), UX-DR41 (import announcement)
+**Shared files:** `lib/state/sms/sms_import_notifier.dart` (adds draining), `lib/state/sms/sms_sender_mirror_provider.dart`, Home and Inbox pull-to-refresh, app lifecycle hook
+**Depends on:** Stories 3.0, 3.3, 3.4, 3.5, 3.8
+**Device story:** needs an Android 13+ test device or emulator.
 
 **Acceptance Criteria:**
 
-**Given** `SmsImportNotifier.scan(full: bool)`
-**When** a scan is already running
-**Then** a second call returns without starting another (single-flight)
+*Sender mirror*
 
-**Given** a scan is triggered
-**When** `readSms` is off, SMS is not `available`, onboarding isn't done, or a restore is in progress
-**Then** it returns without calling the channel
+**Given** `smsSenderMirrorProvider`, the only caller of `setSenderKeys`
+**When** onboarding is done
+**Then** it pushes the active `SenderRule` keys when `readSms` is on, else an empty set (Story 3.10 adds the during-onboarding rule)
+**And** it pushes only from loaded data, never from a loading or error state, and pushes again on every later emission, including the first after the database provider is invalidated
+**And** a test cold-starts with messages pending and asserts no empty push precedes the loaded push and the pending messages survive
 
-**Given** `full = true`
-**When** it scans
-**Then** the window starts 90 days ago; with `full = false` it starts at `lastScanAt − 120s`
-**And** when `lastScanAt` is null (SMS skipped at onboarding, enabled later, or cleared by a restore), an incremental scan runs as a full scan
-**And** it loops while `truncated`, passing the last message's `receivedAtMs` and `id` as the next `sinceMs` and `afterId`
-**And** it sets `lastScanAt` to the smaller of `now` and the largest `receivedAtMs` it committed, never simply to `now`, so a message dated in the future can't push the window past real messages
+*Draining*
 
-**Given** raw messages from the channel
-**When** they are processed
-**Then** `-P` headers and invalid `senderKey`s are dropped, the rest are parsed, and each parse is stored by `importSms` with `origin = sms`, `occurredAt = receivedAtMs`, `sourceHash = sha256(address + "\n" + body + "\n" + receivedAtMs)`, and `status = auto` when `autoAdd && confidence ≥ 0.9`, else `review`
+**Given** `SmsImportNotifier.drain()`
+**When** a drain is already running, or a call is guarded out while `restoringProvider` is true
+**Then** no second drain starts, a rerun flag is set, and one more drain runs when the current drain or the restore ends
+**And** the single-flight lock can be awaited and held by `BackupService` (Story 6.4)
 
-**Given** one message fails to import
-**When** the batch continues
-**Then** that message is skipped and logged, the rest are imported, and `lastScanAt` never advances past a failed message, so it is retried on the next scan
+**Given** a drain is triggered
+**When** `readSms` is off, capture is not `available`, onboarding isn't done, or `restoringProvider` is true
+**Then** it returns without calling the channel, and the guard is re-checked before each page
 
-**Given** an inbox message
+**Given** pending messages
+**When** they are drained
+**Then** each drain starts at `afterId = 0`, advances `afterId` to the last id of each page, and loops while `more`
+**And** a message is dropped when its header ends in `-P`, its `senderKey` is invalid, or its `senderKey` is not an active `SenderRule` at drain time (the drain, not the mirror, is the authority)
+**And** a parse that returns null or fails domain validation (`DomainError`) is unparsed
+**And** the rest are stored by `importSms` with `origin = sms`, `occurredAt = receivedAtMs`, `capturedAt = min(receivedAtMs, now)`, `sourceHash = sha256(utf8("sms\n" + senderKey + "\n" + normalizeBody(body) + "\n" + receivedAtMs))` with `receivedAtMs` in base-10 ASCII, and `status = auto` when `autoAdd && confidence ≥ 0.9`, else `review`
+
+**Given** a page
+**When** it has been processed
+**Then** `ack(epoch, ids)` acks only processed messages (inserted, claimed, already present by `sourceHash`, dropped or unparsed)
+**And** a message whose repository write throws a `DataError` is failed: logged in debug builds, left un-acked and retried on the next drain
+**And** a page with zero processed messages ends the drain without setting the rerun flag
+
+**Given** a captured message
 **When** it is imported
-**Then** `importSms` applies Story 3.5's checks (`sourceHash`, then the paste-row claim) and nothing more, except in a post-restore rescan
+**Then** `importSms` applies Story 3.5's checks (`sourceHash`, then the unclaimed-paste claim in `id` order) and nothing more
 
-**Given** `rescanAfterRestore` is set (by Story 6.4)
-**When** a scan runs
-**Then** it runs as a full scan, reads every page of the window before importing, and skips an inbox message with a new `sourceHash` when an existing `origin = sms` row (any status) has the same `senderKey` and normalized body, an `occurredAt` inside the window, a `sourceHash` that matches no message in this window, and no claim yet from an earlier message in this rescan
-**And** the match claims that row by replacing its `sourceHash` with the message's, so each restored row absorbs at most one message, and a retry finds it by `sourceHash`
-**And** `rescanAfterRestore` is cleared only when the scan commits with no failed message
-**And** `rescanAfterRestore` is a new `AppSettings` bool (default false) added by this story
-**And** tests cover: a restore then a full scan where the device's messages have shifted `receivedAtMs`; two identical restored rows matched to two identical device messages; a third identical device message, newer than the backup, that becomes a new row; an ignored restored row that stays ignored; and a failed message whose retry still matches
+**Given** the same message is captured again (a re-post, or still on screen at a rebind)
+**When** it is drained
+**Then** no duplicate row is created and no ignored row changes status
 
-**Given** a sender has just been added or re-enabled on the Senders screen (Story 3.7)
-**When** SMS is `available`
-**Then** `scan(full: true, senderKeys: [key])` runs a 90-day scan limited to that `senderKey`, without changing `lastScanAt`, so its history is imported (incremental scans alone would only see messages after `lastScanAt`)
+**Given** a debit received inside a period and drained after that period's grace window has ended
+**When** the period is judged
+**Then** it counts on its `capturedAt` (Story 3.0), so a late drain can't turn an overspent period into a survived one
 
-**Given** the same inbox is scanned again
-**When** messages were already imported (including ones later ignored)
-**Then** no duplicate rows are created and no ignored row changes status
+*Triggers and UI*
 
-**Given** the app resumes, the user taps "Read new SMS" in the Inbox app bar, or pulls to refresh on Home or Inbox
-**When** SMS is `available`
-**Then** an incremental scan runs with a linear progress bar under the app bar, Read new SMS disabled while it runs, then a snackbar "4 added · 2 to review" or "Nothing new"
-**And** TalkBack announces the result once as a sentence
+**Given** app start (after the first mirror push; after `recoverOnLaunch` once Story 6.4 lands), app resume, an `sms_events` tick, or pull-to-refresh on Home or Inbox
+**When** capture is `available`
+**Then** a drain runs; a linear progress bar shows under the app bar while it runs longer than 300ms; when it imported something, a snackbar shows "4 added · 2 to review"; a pull-to-refresh with nothing new shows "Nothing new"
+**And** TalkBack announces a non-empty result once as a sentence
 
-**Given** the permission is revoked during a scan
+**Given** `dropped` is greater than zero
+**When** a drain returns it
+**Then** a one-time snackbar says some messages were missed while the app was closed for a long time and can be pasted, and after it is shown `ackDropped(epoch, n)` is called with the count shown
+
+**Given** notification access is revoked
 **When** the channel returns an error
-**Then** the scan stops, the progress bar clears, already-imported rows stay, and the state becomes `denied`
+**Then** the drain stops, the progress bar clears, already-imported rows stay, and `smsCaptureAvailableProvider` re-derives `off`; the drainer never sets the state itself
 
 ---
 
 ### Story 3.10: SMS onboarding and settings
 
 As a new user,
-I want onboarding to set up SMS reading and auto-add, with clear help when Android restricts it,
-So that I can import 90 days of history on day one, or fall back to paste.
+I want onboarding to turn on SMS capture and auto-add, with clear help when Android restricts it,
+So that my bank SMS start landing from day one, or I fall back to paste.
 
-**Requirements:** FR36 (SMS step, auto-add), FR37 (auto-add, SMS reading); AD-3 (onboarding command), AD-9 (Flavors, `applyRegistry` in onboarding); UX-DR18, UX-DR33 (SMS unavailable/denied/restricted)
-**Shared files:** onboarding-step registration, Settings additions, `lib/ui/widgets/sms_unavailable_card.dart`, Home empty-state action
+**Requirements:** FR36 (SMS step, auto-add), FR37 (auto-add, SMS capture); AD-3 (onboarding command), AD-9 (Mirror during onboarding, Clearing, Availability, Restricted settings, Draining triggers, `applyRegistry` in onboarding); UX-DR18, UX-DR33 (SMS capture off/restricted/unavailable)
+**Shared files:** onboarding-step registration, Settings additions, `lib/ui/widgets/sms_capture_card.dart`, Home empty-state action
+**Depends on:** Story 3.9
 **Device story:** needs an Android 13+ test device with a sideloaded APK.
 
 **Acceptance Criteria:**
 
-**Given** onboarding on a flavor with `src/sms/`
+**Given** onboarding on a flavor with `src/notify/`
 **When** it reaches the registered SMS step (after default currency, before theme)
-**Then** it asks for SMS permission through Story 3.8's `requestSmsPermission()` and offers an auto-add toggle (default on), with paste explained as the alternative
-**And** the debug-only permission trigger from Story 3.8 is removed
+**Then** it explains in one short paragraph that BudgetMane reads only bank SMS notifications from known senders and nothing leaves the phone, offers "Turn on SMS capture" (Story 3.8's `openSmsCaptureSettings()`), and offers an auto-add toggle (default on), with paste explained as the alternative
+**And** the debug-only trigger from Story 3.8 is removed
+**And** tapping "Turn on SMS capture" sets `readSms` in the onboarding draft; from then until the onboarding command commits or onboarding is abandoned, whatever step is showing, `smsSenderMirrorProvider` pushes the registry-derived keys, and otherwise an empty set, so SMS arriving during onboarding are buffered
 
-**Given** a flavor without `src/sms/`
-**When** onboarding runs
-**Then** the SMS step is not registered, and Inbox explains that this build imports by paste only
+**Given** the user returns from Settings
+**When** capture is `available`
+**Then** the step shows "SMS capture is on" and continues
 
-**Given** permission is `restricted` (sideloaded, Android 13+)
-**When** the step renders
+**Given** the API level is ≥ 33, `notificationAccessAsked` is true, and capture is still `off`
+**When** the step, the Inbox card or Settings renders
 **Then** it shows step-by-step "Allow restricted settings" guidance with an "Open app settings" button, and the user can continue with paste and is never blocked
 
-**Given** permission is denied
-**When** the user continues
-**Then** onboarding finishes without import and offers Paste SMS
+**Given** capture is `unavailable`
+**When** onboarding, Inbox or Settings renders
+**Then** for `noNotifyFlavor` (from `budgetmane/platform`) the SMS step is not registered and Inbox explains that this build imports by paste only
+**And** for `lowRamLegacy` or `noDefaultSmsApp` the SMS step and the Inbox card explain that reason in one sentence and offer paste
 
 **Given** the user finishes onboarding
 **When** the onboarding command commits
-**Then** the settings writes (`readSms`, `autoAdd`) and `SenderRepository.applyRegistry()` run in the same `db.transaction`
-**And** if SMS is available, a full 90-day scan runs and its result ("212 added · 18 to review") is shown before Home
+**Then** the settings writes (`readSms`, `autoAdd`, `onboardingDone`) and `SenderRepository.applyRegistry()` run in the same `db.transaction`; the command never calls the channel, and `smsSenderMirrorProvider` switches from the draft keys to the active rules on the next emission
+**And** if capture is `available`, the commit triggers a drain; when it imported anything (messages buffered during onboarding or still on screen), its result ("3 added · 1 to review") is shown before Home, and otherwise Home opens with "New bank SMS will land here as they arrive."
 
 **Given** Settings
-**When** the user toggles auto-add or SMS reading
-**Then** the setting persists; turning SMS reading on requests permission and, if granted, runs an incremental scan
+**When** the user toggles auto-add or SMS capture
+**Then** the setting persists; turning SMS capture on when access is `off` opens the access settings, and on return with access enabled a drain runs
+**And** turning SMS capture off is a settings command that writes `readSms = false` and calls `SmsChannel.clearPending()` (its only caller); the mirror then pushes an empty set, so nothing new is buffered, and the row explains how to revoke notification access in Settings
+**And** turning it back on never re-imports cleared messages
 
-**Given** SMS is unavailable, denied, or permanently denied
+**Given** capture is `off` or `unavailable`
 **When** Inbox or Settings renders
-**Then** a card offers Paste SMS and, when permission is denied, also offers "Allow SMS" to request it again
-**And** when permission is permanently denied, the card offers "Open app settings" instead of "Allow SMS"
+**Then** a card offers Paste SMS and, when `off`, also "Turn on SMS capture"
 
 **Given** Home with no transactions
-**When** SMS is available
-**Then** the empty state adds a "Read your SMS" action next to Add
+**When** capture is `off`
+**Then** the empty state adds a "Turn on SMS capture" action next to Add
 
 ---
 
@@ -484,7 +638,7 @@ So that the health bar reacts to spending wherever it came from.
 
 **Acceptance Criteria:**
 
-**Given** a scan on app resume that auto-adds counted debits to a budgeted category
+**Given** a drain (on app resume, or live while the app is open) that auto-adds counted debits to a budgeted category
 **When** Home renders
 **Then** the bar plays the damage hits per UX-DR8 (combo rules included), with no TalkBack announcement
 

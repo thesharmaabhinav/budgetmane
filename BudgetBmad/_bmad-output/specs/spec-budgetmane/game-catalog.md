@@ -40,7 +40,7 @@ At the maximum earning rate, a player reaches level 10 in about 6 months and lev
 | --- | --- |
 | `first-log` | ≥ 1 counted transaction exists |
 | `first-budget` | ≥ 1 budget exists (active or ended) |
-| `first-sms` | ≥ 1 counted transaction with `isImported` (from the SMS inbox or a paste) |
+| `first-sms` | ≥ 1 counted transaction with `isImported` (captured from a bank SMS notification or pasted) |
 | `log-streak-7` | `logStreak` ≥ 7 |
 | `log-streak-30` | `logStreak` ≥ 30 |
 | `log-streak-100` | `logStreak` ≥ 100 |
