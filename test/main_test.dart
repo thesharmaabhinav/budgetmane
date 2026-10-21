@@ -1,5 +1,7 @@
 import 'package:budgetmane/data/db/app_database.dart';
+import 'package:budgetmane/data/platform/platform_channel_client.dart';
 import 'package:budgetmane/data/repositories/settings_repository.dart';
+import 'package:budgetmane/data/sms/sms_channel_client.dart';
 import 'package:budgetmane/domain/ledger/model/category_seed.dart';
 import 'package:budgetmane/domain/settings/model/app_settings.dart';
 import 'package:budgetmane/main.dart';
@@ -8,12 +10,17 @@ import 'package:budgetmane/ui/shell/registrations.dart';
 import 'package:budgetmane/ui/theme/category_icons.dart';
 import 'package:budgetmane/ui/theme/category_palette.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'support/test_database.dart';
 
 void main() {
+  // bootstrap creates SmsImportNotifier, which listens to the app lifecycle
+  // and calls the (here unregistered) platform channels.
+  TestWidgetsFlutterBinding.ensureInitialized();
+
   late AppDatabase db;
 
   setUp(() => db = openTestDatabase());
@@ -82,5 +89,41 @@ void main() {
     final container = await bootstrap(db);
     addTearDown(container.dispose);
     expect(container.read(settingsProvider).theme, ThemeChoice.dark);
+  });
+
+  test('bootstrap starts SMS listener recovery once', () async {
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    const platform = MethodChannel(kPlatformChannel);
+    const sms = MethodChannel(kSmsChannel);
+    final smsCalls = <String>[];
+    messenger.setMockMethodCallHandler(platform, (call) async {
+      expect(call.method, 'hasNotify');
+      return true;
+    });
+    messenger.setMockMethodCallHandler(sms, (call) async {
+      smsCalls.add(call.method);
+      return switch (call.method) {
+        'recoverListener' => 'connected',
+        'status' => {
+          'listenerEnabled': true,
+          'listenerConnected': true,
+          'apiLevel': 34,
+          'lowRam': false,
+          'hasDefaultSmsApp': true,
+        },
+        _ => null,
+      };
+    });
+    addTearDown(() {
+      messenger.setMockMethodCallHandler(platform, null);
+      messenger.setMockMethodCallHandler(sms, null);
+    });
+
+    final container = await bootstrap(db);
+    addTearDown(container.dispose);
+    await pumpEventQueue();
+
+    expect(smsCalls.where((m) => m == 'recoverListener'), hasLength(1));
   });
 }

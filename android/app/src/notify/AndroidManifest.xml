@@ -1,0 +1,25 @@
+<!-- Merged only into flavors listed in Gradle's `notifyFlavors` (AD-9 Flavors). No SMS
+     permission: capture uses notification access, granted by the user in Settings. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <!-- Runs in the app's default process (no android:process). Only the system,
+             holding BIND_NOTIFICATION_LISTENER_SERVICE, can bind it. -->
+        <service
+            android:name=".notify.BankSmsListener"
+            android:exported="false"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService" />
+            </intent-filter>
+        </service>
+    </application>
+    <!-- Makes the default SMS app visible (every one declares a SENDTO smsto activity), so
+         Telephony.Sms.getDefaultSmsPackage() is not null on API 30+. A query for the
+         SMS_DELIVER receiver does not work: it is a protected broadcast (Story 3.8 spike). -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.SENDTO" />
+            <data android:scheme="smsto" />
+        </intent>
+    </queries>
+</manifest>

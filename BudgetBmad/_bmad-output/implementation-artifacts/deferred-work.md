@@ -1,9 +1,6 @@
 # Deferred Work
 
 - source_spec: `spec-1-1-bootstrap-the-flutter-android-project.md`
-  summary: Turn off Android Auto Backup (`android:allowBackup="false"` or data-extraction rules that exclude the database) when the drift ledger lands.
-  evidence: The main manifest leaves Auto Backup at its default (on), which would copy the ledger to Google Drive and break the offline promise; there is no app data yet in Story 1.1.
-- source_spec: `spec-1-1-bootstrap-the-flutter-android-project.md`
   summary: Have CI build the `fdroid` release and fail if the merged manifest contains `android.permission.INTERNET`.
   evidence: Debug and profile manifests add INTERNET and plugins merge their own manifests; no test or workflow checks the release manifest. Belongs to Story 1.2 (CI guardrails).
 - source_spec: `spec-1-6-app-shell-with-extension-points.md`
@@ -21,3 +18,13 @@
 - source_spec: `spec-1-10-add-a-transaction.md`
   summary: Accept a `,` decimal separator in the transaction sheet's amount and converted fields when the keyboard emits one (unverified, medium if true).
   evidence: `parseMoney` and `convert` accept only `.`, and `TextInputType.numberWithOptions(decimal: true)` may show `,` on some Android keyboards in comma-decimal locales, which would make every fractional entry fail as `ledgerAmountInvalid`. Settle by typing a fraction on Gboard and Samsung Keyboard with a German system locale; a fix must also decide how `1,000` grouping is read.
+
+- source_spec: `spec-3-8-sms-notification-listener-and-flavor.md`
+  summary: Plain-style (non-MessagingStyle) SMS notifications collapse two identical messages from one conversation, because AD-9 keys the seen-set by `(sbn.key, address, body)`.
+  evidence: Review finding 14 (Story 3.8). The spike saw MessagingStyle on every emulator image, so the plain path is a fallback; revisit in AD-9 if a real-phone or OEM SMS app posts plain notifications.
+- source_spec: `spec-3-8-sms-notification-listener-and-flavor.md`
+  summary: `BankSmsListener.toFields` and the Activity-bound `SmsChannel` routes have no automated test.
+  evidence: Review finding 15. They need Android or Robolectric, which AD-13 avoids; the device matrix covers them manually.
+- source_spec: `spec-3-8-sms-notification-listener-and-flavor.md`
+  summary: Add the Kotlin JVM test command (`./gradlew :app:testFdroidDebugUnitTest`) to AGENTS.md "Running and verifying".
+  evidence: Review finding 9. AD-13's local gate requires it for stories touching `android/`, but AGENTS.md lists only analyze and test; agent-context edits are deferred.

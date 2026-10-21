@@ -877,4 +877,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get onboardingThemeBody => 'You can change this later in Settings.';
+
+  @override
+  String get smsDebugOpenCaptureSettings => 'Debug: open SMS capture settings';
 }

@@ -1,0 +1,153 @@
+# Shared sender-normalisation vector (AD-9). Created by Story 3.8; the Kotlin JVM
+# test (android/app/src/test/.../SenderVectorTest.kt) runs it now, and Story 3.1
+# adds the Dart test for normalizeSender over the same file.
+#
+# normalizeSender: trim, uppercase, strip the operator prefix ^[A-Z]{2}- and then
+# the TRAI category suffix -[PSTG]$. The result is a senderKey only when it matches
+# ^[A-Z0-9-]{3,25}$.
+#
+# Each case:
+#   input        the raw header or notification title
+#   key          the expected senderKey, or null when the input is not a valid key
+#   promotional  the trimmed, uppercased input ends in -P (Dart drops these before
+#                parsing; Kotlin never filters them)
+#   inMirror     the Kotlin listener keeps a message from this sender when the mirror
+#                is the `mirror` list below (exact key equality)
+#   kind         header: a DLT sender header; title: a notification title form that
+#                the Story 3.8 device spike recorded from a real SMS app
+#
+# Spike results only add `kind: title` cases (docs/spikes/notification-listener.md).
+
+mirror:
+  - HDFCBK
+  - SBIINB
+  - ICICIT
+
+cases:
+  # AD-9 cases
+  - input: "HDFCBK"
+    key: "HDFCBK"
+    promotional: false
+    inMirror: true
+    kind: header
+  - input: "VM-HDFCBK-T"
+    key: "HDFCBK"
+    promotional: false
+    inMirror: true
+    kind: header
+  - input: "JM-SBIINB-S"
+    key: "SBIINB"
+    promotional: false
+    inMirror: true
+    kind: header
+  - input: "VM-123456-P"
+    key: "123456"
+    promotional: true
+    inMirror: false
+    kind: header
+  - input: "vm-hdfcbk-p "
+    key: "HDFCBK"
+    promotional: true
+    inMirror: true
+    kind: header
+  - input: "+919876543210"
+    key: null
+    promotional: false
+    inMirror: false
+    kind: header
+
+  # Near-miss negatives: valid keys that must not match the mirror.
+  - input: "HDFCBKX"
+    key: "HDFCBKX"
+    promotional: false
+    inMirror: false
+    kind: header
+  - input: "AXHDFCBK1"
+    key: "AXHDFCBK1"
+    promotional: false
+    inMirror: false
+    kind: header
+  - input: "VM-HDFCBK1-T"
+    key: "HDFCBK1"
+    promotional: false
+    inMirror: false
+    kind: header
+
+  # Other prefix and suffix forms
+  - input: "AD-ICICIT-G"
+    key: "ICICIT"
+    promotional: false
+    inMirror: true
+    kind: header
+  - input: "VM-HDFCBK"
+    key: "HDFCBK"
+    promotional: false
+    inMirror: true
+    kind: header
+  - input: "HDFCBK-T"
+    key: "HDFCBK"
+    promotional: false
+    inMirror: true
+    kind: header
+  - input: "  bx-sbiinb-s\t"
+    key: "SBIINB"
+    promotional: false
+    inMirror: true
+    kind: header
+  - input: "VM-HDFCBK-X"
+    key: "HDFCBK-X"
+    promotional: false
+    inMirror: false
+    kind: header
+
+  # Invalid keys
+  - input: ""
+    key: null
+    promotional: false
+    inMirror: false
+    kind: header
+  - input: "AB"
+    key: null
+    promotional: false
+    inMirror: false
+    kind: header
+  - input: "VM-AB-T"
+    key: null
+    promotional: false
+    inMirror: false
+    kind: header
+  - input: "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+    key: null
+    promotional: false
+    inMirror: false
+    kind: header
+  - input: "HDFC BANK"
+    key: null
+    promotional: false
+    inMirror: false
+    kind: header
+  - input: "HDFC_BK"
+    key: null
+    promotional: false
+    inMirror: false
+    kind: header
+
+  # Notification title forms recorded by the Story 3.8 spike
+  # (docs/spikes/notification-listener.md). Google Messages, API 24/35/36/37
+  # emulators, sender not a contact: the title and the MessagingStyle sender Person
+  # name are the raw header as received.
+  - input: "VM-HDFCBK-T"
+    key: "HDFCBK"
+    promotional: false
+    inMirror: true
+    kind: title
+  - input: "VM-SBIINB-S"
+    key: "SBIINB"
+    promotional: false
+    inMirror: true
+    kind: title
+  - input: "VMHDFC"
+    key: "VMHDFC"
+    promotional: false
+    inMirror: false
+    kind: title

@@ -62,6 +62,11 @@ class SettingsNotifier extends Notifier<AppSettings> {
   Future<void> markSwipeHintSeen() =>
       _commit((s) => s.copyWith(swipeHintSeen: true));
 
+  /// Records that the user was sent to the notification-access settings.
+  /// Only `SmsImportNotifier.openSmsCaptureSettings` calls it (AD-9).
+  Future<void> markNotificationAccessAsked() =>
+      _commit((s) => s.copyWith(notificationAccessAsked: true));
+
   /// Loads first if needed (a failed load writes nothing and rethrows), then
   /// applies [change] to the current state, saves, and only then assigns it.
   Future<void> _commit(AppSettings Function(AppSettings) change) async {

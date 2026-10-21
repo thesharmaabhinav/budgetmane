@@ -1031,5 +1031,9 @@
   "onboardingThemeBody": "You can change this later in Settings.",
   "@onboardingThemeBody": {
     "description": "One-line explanation under the theme step title."
+  },
+  "smsDebugOpenCaptureSettings": "Debug: open SMS capture settings",
+  "@smsDebugOpenCaptureSettings": {
+    "description": "Debug builds only (Story 3.8): You tab row that opens the notification-access settings. Story 3.10 replaces it with the real SMS capture UI."
   }
 }

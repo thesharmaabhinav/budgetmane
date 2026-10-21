@@ -7,6 +7,7 @@ import '../screens/home/register_health_card.dart';
 import '../screens/home/register_transactions.dart';
 import '../screens/onboarding/register_onboarding.dart';
 import '../screens/settings/register_settings.dart';
+import '../screens/sms/register_sms_debug.dart';
 import '../screens/you/you_screen.dart';
 import 'shell_entries.dart';
 
@@ -28,6 +29,9 @@ abstract final class YouOrder {
   static const int settings = 40;
   static const int backup = 50;
   static const int about = 60;
+
+  /// Story 3.8's debug-only SMS capture trigger; Story 3.10 removes it.
+  static const int smsDebug = 70;
 }
 
 /// Onboarding step positions. Gaps of ten leave room between steps. The
@@ -65,6 +69,7 @@ AppRegistrations buildRegistrations() {
   registerTransactions(r);
   registerHealthCard(r);
   registerOnboarding(r);
+  registerSmsDebug(r);
   return r;
 }
 

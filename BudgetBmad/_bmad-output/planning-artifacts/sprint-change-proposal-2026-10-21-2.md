@@ -525,3 +525,11 @@ ADD before 3-1: 3-0-captured-time-and-game-time: backlog
 - The memlog's last open question ("Stories behind the spine after update3") is fully covered by an edit or a story AC.
 - Story 3.8 done: spike notes recorded, shared vector seeded, Kotlin JVM tests and `fdroid` release build pass, AD-10 mutation test proves every check.
 - Story 3.0 done: schema v2 migration test passes; `terms.dart` uses `gameTime`; late-SMS and back-dated tests pass.
+
+## Addendum (2026-10-21): Story 3.8 spike finding
+
+**Trigger.** Story 3.8's emulator spike (API 36, Google Messages; `docs/spikes/notification-listener.md`, Finding 1) showed that the `<queries>` entry for the `SMS_DELIVER` intent does not make the default SMS app visible: `Telephony.Sms.getDefaultSmsPackage()` returned null and `AppsFilter` logged the interaction as `BLOCKED`, so every notification was discarded. A query for `SENDTO` with the `smsto` data scheme (an activity every default SMS app must declare) made it visible, and capture worked.
+
+**Decision (Shiva, 2026-10-21).** Amend AD-9 (Listener filter) and AD-10 (Enforcement) to require the `SENDTO smsto` `<queries>` entry instead of `SMS_DELIVER`.
+
+**Applied to:** `ARCHITECTURE-SPINE.md` (AD-9 Filter, AD-10 Enforcement), `.memlog.md`, Story 3.8 ACs in `epics/epic-3-import-from-bank-sms.md`, `epics.md` (AD-9 and CI summaries), `epic-3-context.md`, and the Story 3.8 spec. The `<queries>` wording earlier in this proposal is superseded by this addendum.

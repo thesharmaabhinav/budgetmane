@@ -62,7 +62,25 @@ void main() {
     await repository.save(nonDefaultSettings());
     await repository.save(AppSettings());
     expect(await repository.load(), AppSettings());
-    expect(await db.select(db.settings).get(), hasLength(12));
+    expect(
+      await db.select(db.settings).get(),
+      hasLength(AppSettings().toJson().length),
+    );
+  });
+
+  test('stale keys from retired settings are ignored', () async {
+    // The inbox-scan settings removed by Story 3.8 may still be stored.
+    await putRaw('lastScanAt', '1760000000000');
+    await putRaw('rescanAfterRestore', 'true');
+    await putRaw('smsPermissionAsked', 'true');
+    await putRaw('smsRationaleSeen', 'true');
+    await putRaw('readSms', 'true');
+
+    expect(await repository.load(), AppSettings(readSms: true));
+
+    // Saving leaves the stale rows alone and they stay ignored.
+    await repository.save(AppSettings(notificationAccessAsked: true));
+    expect(await repository.load(), AppSettings(notificationAccessAsked: true));
   });
 
   test('corrupt rows take their defaults and the others load', () async {

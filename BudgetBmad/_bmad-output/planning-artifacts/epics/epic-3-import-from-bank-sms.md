@@ -391,7 +391,7 @@ So that BudgetMane imports bank SMS without any SMS permission, stores nothing i
 **Given** `BankSmsListener` in `android/app/src/notify/kotlin/`, in the app's default process
 **When** a notification is posted
 **Then** it is considered only when its package equals `Telephony.Sms.getDefaultSmsPackage()` (cached, refreshed at most once a minute) and it isn't a group summary; when the default package is null, or anything else is posted, it is discarded unread and never logged
-**And** the `src/notify/` manifest declares `<queries>` for the `android.provider.Telephony.SMS_DELIVER` intent
+**And** the `src/notify/` manifest declares `<queries>` for the `android.intent.action.SENDTO` intent with the `smsto` data scheme (a query for the `SMS_DELIVER` receiver does not make the SMS app visible; Story 3.8 spike)
 
 **Given** one pure Kotlin function that extracts messages from a plain data class filled from the `StatusBarNotification`
 **When** the notification has a `NotificationCompat.MessagingStyle`
@@ -474,11 +474,11 @@ So that BudgetMane imports bank SMS without any SMS permission, stores nothing i
 **Given** every release manifest
 **When** it is merged
 **Then** it sets `android:allowBackup="false"`, `android:dataExtractionRules` and `android:fullBackupContent`, and those XML files carry explicit `<exclude>` rules for every domain in `<cloud-backup>`, `<device-transfer>` and `<cross-platform-transfer>`
-**And** the `fdroid` release manifest declares the listener service guarded by `BIND_NOTIFICATION_LISTENER_SERVICE`, the `SMS_DELIVER` `<queries>` entry, and no SMS permission
+**And** the `fdroid` release manifest declares the listener service guarded by `BIND_NOTIFICATION_LISTENER_SERVICE`, the `SENDTO smsto` `<queries>` entry, and no SMS permission
 
 **Given** `verify<Variant>Permissions`
 **When** a release build runs
-**Then** it fails when a merged release manifest contains `INTERNET` or any SMS permission (`READ_SMS`, `RECEIVE_SMS`, `SEND_SMS`, `RECEIVE_MMS`, `RECEIVE_WAP_PUSH`); lacks the platform-backup settings (it reads the referenced XML, not just the attribute); declares a `BIND_NOTIFICATION_LISTENER_SERVICE` service in a flavor outside `notifyFlavors`; or is in `notifyFlavors` and lacks the `SMS_DELIVER` `<queries>` entry
+**Then** it fails when a merged release manifest contains `INTERNET` or any SMS permission (`READ_SMS`, `RECEIVE_SMS`, `SEND_SMS`, `RECEIVE_MMS`, `RECEIVE_WAP_PUSH`); lacks the platform-backup settings (it reads the referenced XML, not just the attribute); declares a `BIND_NOTIFICATION_LISTENER_SERVICE` service in a flavor outside `notifyFlavors`; or is in `notifyFlavors` and lacks the `SENDTO smsto` `<queries>` entry
 **And** `build.yml`'s mutation test proves each of those checks still fails the build
 **And** the `deferred-work.md` Auto Backup item from Story 1.1 is closed
 
