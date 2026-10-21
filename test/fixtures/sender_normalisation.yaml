@@ -1,6 +1,8 @@
-# Shared sender-normalisation vector (AD-9). Created by Story 3.8; the Kotlin JVM
-# test (android/app/src/test/.../SenderVectorTest.kt) runs it now, and Story 3.1
-# adds the Dart test for normalizeSender over the same file.
+# Shared sender-normalisation vector (AD-9). Created by Story 3.8. The Kotlin JVM
+# test (android/app/src/test/.../SenderVectorTest.kt) and the Dart test
+# (test/domain/parsing/sender_test.dart) both run it, so the two agree on every
+# case here. Agreement is not proven for non-ASCII input: Dart and Kotlin trim and
+# uppercase some characters differently (U+FEFF, U+0085, U+001C-U+001F, ß).
 #
 # normalizeSender: trim, uppercase, strip the operator prefix ^[A-Z]{2}- and then
 # the TRAI category suffix -[PSTG]$. The result is a senderKey only when it matches
@@ -96,6 +98,23 @@ cases:
     kind: header
   - input: "VM-HDFCBK-X"
     key: "HDFCBK-X"
+    promotional: false
+    inMirror: false
+    kind: header
+
+  # Each strip happens at most once, prefix first
+  - input: "VM-AD-HDFCBK"
+    key: "AD-HDFCBK"
+    promotional: false
+    inMirror: false
+    kind: header
+  - input: "HDFCBK-T-S"
+    key: "HDFCBK-T"
+    promotional: false
+    inMirror: false
+    kind: header
+  - input: "AB-CD"
+    key: null
     promotional: false
     inMirror: false
     kind: header
