@@ -1113,6 +1113,102 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Debug: open SMS capture settings'**
   String get smsDebugOpenCaptureSettings;
+
+  /// Nav pill label for the Inbox tab, where imported SMS wait for review.
+  ///
+  /// In en, this message translates to:
+  /// **'Inbox'**
+  String get smsTab;
+
+  /// Title of the Inbox tab, which lists imported SMS transactions waiting for review.
+  ///
+  /// In en, this message translates to:
+  /// **'Inbox'**
+  String get smsInboxTitle;
+
+  /// Inbox empty state: no imported SMS is waiting for review.
+  ///
+  /// In en, this message translates to:
+  /// **'All clear.'**
+  String get smsInboxEmpty;
+
+  /// Shown on the Inbox tab when its transactions can't be read from storage.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t load your Inbox.'**
+  String get smsInboxLoadFailed;
+
+  /// Inbox button that opens the sheet for pasting a bank SMS.
+  ///
+  /// In en, this message translates to:
+  /// **'Paste SMS'**
+  String get smsPaste;
+
+  /// Title of the sheet where the user pastes a bank SMS to import it.
+  ///
+  /// In en, this message translates to:
+  /// **'Paste an SMS'**
+  String get smsPasteTitle;
+
+  /// Label of the Paste SMS sheet's sender field: the SMS header the message came from.
+  ///
+  /// In en, this message translates to:
+  /// **'Sender (optional)'**
+  String get smsPasteSender;
+
+  /// Hint inside the Paste SMS sheet's empty sender field, showing an example SMS header. Keep the example header untranslated.
+  ///
+  /// In en, this message translates to:
+  /// **'e.g. VM-HDFCBK-T'**
+  String get smsPasteSenderHint;
+
+  /// Label of the Paste SMS sheet's multiline field holding the SMS text.
+  ///
+  /// In en, this message translates to:
+  /// **'Message'**
+  String get smsPasteMessage;
+
+  /// Primary button of the Paste SMS sheet: reads the message and adds it to the Inbox for review.
+  ///
+  /// In en, this message translates to:
+  /// **'Add to Inbox'**
+  String get smsPasteSubmit;
+
+  /// Inline error under the Paste SMS message field when it is empty on submit.
+  ///
+  /// In en, this message translates to:
+  /// **'Paste or type the message.'**
+  String get smsPasteMessageEmpty;
+
+  /// Shown in the Paste SMS sheet when the pasted text can't be read as a bank transaction. Nothing is saved.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t find a transaction in this message.'**
+  String get smsPasteUnreadable;
+
+  /// Shown in the Paste SMS sheet when the same message is already waiting for review.
+  ///
+  /// In en, this message translates to:
+  /// **'Already in your Inbox.'**
+  String get smsPasteAlreadyInInbox;
+
+  /// Shown in the Paste SMS sheet when the same message was already imported and reviewed, added or ignored.
+  ///
+  /// In en, this message translates to:
+  /// **'Already imported.'**
+  String get smsPasteAlreadyImported;
+
+  /// Shown in the Paste SMS sheet when storage fails while importing.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t save the message. Try again.'**
+  String get smsPasteFailed;
+
+  /// Snackbar after a pasted SMS was added to the Inbox for review.
+  ///
+  /// In en, this message translates to:
+  /// **'Added to your Inbox.'**
+  String get smsPasteAdded;
 }
 
 class _AppLocalizationsDelegate

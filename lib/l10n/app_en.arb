@@ -1035,5 +1035,69 @@
   "smsDebugOpenCaptureSettings": "Debug: open SMS capture settings",
   "@smsDebugOpenCaptureSettings": {
     "description": "Debug builds only (Story 3.8): You tab row that opens the notification-access settings. Story 3.10 replaces it with the real SMS capture UI."
+  },
+  "smsTab": "Inbox",
+  "@smsTab": {
+    "description": "Nav pill label for the Inbox tab, where imported SMS wait for review."
+  },
+  "smsInboxTitle": "Inbox",
+  "@smsInboxTitle": {
+    "description": "Title of the Inbox tab, which lists imported SMS transactions waiting for review."
+  },
+  "smsInboxEmpty": "All clear.",
+  "@smsInboxEmpty": {
+    "description": "Inbox empty state: no imported SMS is waiting for review."
+  },
+  "smsInboxLoadFailed": "Couldn't load your Inbox.",
+  "@smsInboxLoadFailed": {
+    "description": "Shown on the Inbox tab when its transactions can't be read from storage."
+  },
+  "smsPaste": "Paste SMS",
+  "@smsPaste": {
+    "description": "Inbox button that opens the sheet for pasting a bank SMS."
+  },
+  "smsPasteTitle": "Paste an SMS",
+  "@smsPasteTitle": {
+    "description": "Title of the sheet where the user pastes a bank SMS to import it."
+  },
+  "smsPasteSender": "Sender (optional)",
+  "@smsPasteSender": {
+    "description": "Label of the Paste SMS sheet's sender field: the SMS header the message came from."
+  },
+  "smsPasteSenderHint": "e.g. VM-HDFCBK-T",
+  "@smsPasteSenderHint": {
+    "description": "Hint inside the Paste SMS sheet's empty sender field, showing an example SMS header. Keep the example header untranslated."
+  },
+  "smsPasteMessage": "Message",
+  "@smsPasteMessage": {
+    "description": "Label of the Paste SMS sheet's multiline field holding the SMS text."
+  },
+  "smsPasteSubmit": "Add to Inbox",
+  "@smsPasteSubmit": {
+    "description": "Primary button of the Paste SMS sheet: reads the message and adds it to the Inbox for review."
+  },
+  "smsPasteMessageEmpty": "Paste or type the message.",
+  "@smsPasteMessageEmpty": {
+    "description": "Inline error under the Paste SMS message field when it is empty on submit."
+  },
+  "smsPasteUnreadable": "Couldn't find a transaction in this message.",
+  "@smsPasteUnreadable": {
+    "description": "Shown in the Paste SMS sheet when the pasted text can't be read as a bank transaction. Nothing is saved."
+  },
+  "smsPasteAlreadyInInbox": "Already in your Inbox.",
+  "@smsPasteAlreadyInInbox": {
+    "description": "Shown in the Paste SMS sheet when the same message is already waiting for review."
+  },
+  "smsPasteAlreadyImported": "Already imported.",
+  "@smsPasteAlreadyImported": {
+    "description": "Shown in the Paste SMS sheet when the same message was already imported and reviewed, added or ignored."
+  },
+  "smsPasteFailed": "Couldn't save the message. Try again.",
+  "@smsPasteFailed": {
+    "description": "Shown in the Paste SMS sheet when storage fails while importing."
+  },
+  "smsPasteAdded": "Added to your Inbox.",
+  "@smsPasteAdded": {
+    "description": "Snackbar after a pasted SMS was added to the Inbox for review."
   }
 }
