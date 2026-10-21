@@ -75,7 +75,7 @@ development_status:
   3-2-bank-registry: done
   3-3-sms-parser: done
   3-4-sender-rules: done
-  3-5-paste-an-sms: backlog
+  3-5-paste-an-sms: done
   3-6-review-queue: backlog
   3-7-senders-screen: backlog
   3-8-sms-notification-listener-and-flavor: review
