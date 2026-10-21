@@ -11,7 +11,7 @@ const _primaryKeyFailed = 1555; // SQLITE_CONSTRAINT_PRIMARYKEY
 const _uniqueFailed = 2067; // SQLITE_CONSTRAINT_UNIQUE
 const _foreignKeyFailed = 787; // SQLITE_CONSTRAINT_FOREIGNKEY
 
-/// Every v1 table's columns as `name: (type, notNull, pkPosition)`.
+/// Every v2 table's columns as `name: (type, notNull, pkPosition)`.
 const _expectedColumns = <String, Map<String, (String, bool, int)>>{
   'transactions': {
     'id': ('TEXT', true, 1),
@@ -24,6 +24,7 @@ const _expectedColumns = <String, Map<String, (String, bool, int)>>{
     'category_id': ('TEXT', true, 0),
     'occurred_at': ('INTEGER', true, 0),
     'created_at': ('INTEGER', true, 0),
+    'captured_at': ('INTEGER', false, 0),
     'origin': ('TEXT', true, 0),
     'status': ('TEXT', true, 0),
     'source_hash': ('TEXT', false, 0),
@@ -146,13 +147,13 @@ void main() {
   );
 
   group('fresh open', () {
-    test('user_version is 1', () async {
+    test('user_version is 2', () async {
       final row = await db.customSelect('PRAGMA user_version').getSingle();
-      expect(row.read<int>('user_version'), 1);
-      expect(db.schemaVersion, 1);
+      expect(row.read<int>('user_version'), 2);
+      expect(db.schemaVersion, 2);
     });
 
-    test('defines exactly the eight v1 tables', () async {
+    test('defines exactly the eight spine tables', () async {
       final rows = await db
           .customSelect(
             "SELECT name FROM sqlite_master WHERE type = 'table' "

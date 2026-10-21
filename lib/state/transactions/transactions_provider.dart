@@ -161,8 +161,8 @@ class TransactionsNotifier extends Notifier<void> {
   }
 
   /// Edits [original] with the same inputs and validation as [add] and
-  /// returns the stored result. Its id, `createdAt`, `origin`, `status` and
-  /// import fields never change.
+  /// returns the stored result. Its id, `createdAt`, `capturedAt`, `origin`,
+  /// `status` and import fields never change.
   ///
   /// When [date] is the local day [original] already falls on, its
   /// `occurredAt` is kept; another day is dated like [add].

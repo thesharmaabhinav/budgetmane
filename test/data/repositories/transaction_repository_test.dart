@@ -78,9 +78,11 @@ void main() {
       expect(t.origin, TransactionOrigin.manual);
       expect(t.status, TransactionStatus.manual);
       expect(t.sourceHash, isNull);
+      expect(t.capturedAt, isNull);
       expect(t.createdAt, 2000);
 
       final row = await db.select(db.transactions).getSingle();
+      expect(row.capturedAt, isNull);
       expect(row.id, t.id);
       expect(row.direction, 'debit');
       expect(row.amountMinor, 45000);
@@ -264,6 +266,7 @@ void main() {
         categoryId: food,
         occurredAt: 1000,
         createdAt: 2000,
+        capturedAt: 1500,
         origin: TransactionOrigin.sms,
         status: TransactionStatus.auto,
         sourceHash: 'hash',
@@ -280,6 +283,9 @@ void main() {
         categoryId: food,
         occurredAt: 1000,
       );
+      expect(updated.amount, Money(50000, 'INR'));
+      expect(updated.capturedAt, 1500);
+      expect(updated.createdAt, 2000);
       expect(updated.origin, TransactionOrigin.sms);
       expect(updated.status, TransactionStatus.auto);
       expect(updated.sourceHash, 'hash');
@@ -287,6 +293,10 @@ void main() {
       expect(updated.sender, 'AX-HDFC');
       expect(updated.senderKey, 'hdfc');
       expect(await repository.watchRecent(5).first, [updated]);
+      final stored = await db.select(db.transactions).getSingle();
+      expect(stored.capturedAt, 1500);
+      expect(stored.createdAt, 2000);
+      expect(stored.origin, 'sms');
     });
 
     test('an invalid edit is refused and nothing is written', () async {

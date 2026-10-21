@@ -12,6 +12,7 @@ enum PeriodStatus {
   /// structural reason: a partial first period or one ended by a reset.
   partial,
 
-  /// Its grace window is still open, so it is not final yet.
+  /// Its grace window is still open, so it is not final yet and its survival
+  /// is pending (AD-8).
   inGrace,
 }

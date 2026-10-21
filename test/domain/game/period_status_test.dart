@@ -5,6 +5,7 @@ import 'package:budgetmane/domain/budget/model/past_period.dart';
 import 'package:budgetmane/domain/budget/model/period_status.dart';
 import 'package:budgetmane/domain/budget/rules/max_hp.dart';
 import 'package:budgetmane/domain/game/rules/period_status.dart';
+import 'package:budgetmane/domain/game/rules/terms.dart';
 import 'package:budgetmane/domain/ledger/model/transaction.dart';
 import 'package:budgetmane/domain/ledger/model/transaction_direction.dart';
 import 'package:budgetmane/domain/ledger/model/transaction_origin.dart';
@@ -40,16 +41,26 @@ void main() {
   );
   final limits = [limit(8000, istMs(2026, 3, 1))];
 
-  Transaction debit(String id, int amount, int at) => Transaction(
+  Transaction debit(
+    String id,
+    int amount,
+    int at, {
+    int? createdAt,
+    int? capturedAt,
+    TransactionOrigin origin = TransactionOrigin.manual,
+  }) => Transaction(
     id: id,
     direction: TransactionDirection.debit,
     amount: inr(amount),
     merchant: 'Shop',
     categoryId: 'food',
     occurredAt: at,
-    createdAt: at,
-    origin: TransactionOrigin.manual,
-    status: TransactionStatus.manual,
+    createdAt: createdAt ?? at,
+    capturedAt: capturedAt,
+    origin: origin,
+    status: origin == TransactionOrigin.manual
+        ? TransactionStatus.manual
+        : TransactionStatus.auto,
   );
 
   final march = TimeRange(istMs(2026, 3, 1), istMs(2026, 4, 1));
@@ -103,6 +114,32 @@ void main() {
           debit('b', 9000, istMs(2026, 3, 10)),
         ], at: istMs(2026, 4, 2, 10)),
         PeriodStatus.inGrace,
+      );
+    });
+
+    test('survival is pending until exactly graceEnd', () {
+      final ledger = [debit('a', 7420, istMs(2026, 3, 10))];
+      final end = graceEnd(march, clock);
+      expect(statusOf(march, ledger, at: end - 1), PeriodStatus.inGrace);
+      expect(statusOf(march, ledger, at: end), PeriodStatus.survived);
+    });
+
+    test('an SMS captured in March but imported after grace is judged on '
+        'game time, so March is debt', () {
+      final ledger = [
+        debit('a', 7000, istMs(2026, 3, 15)),
+        debit(
+          'sms',
+          2000,
+          istMs(2026, 3, 31),
+          createdAt: istMs(2026, 4, 10),
+          capturedAt: istMs(2026, 3, 31),
+          origin: TransactionOrigin.sms,
+        ),
+      ];
+      expect(
+        statusOf(march, ledger, at: istMs(2026, 4, 15)),
+        PeriodStatus.debt,
       );
     });
 

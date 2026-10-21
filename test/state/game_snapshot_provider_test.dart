@@ -174,6 +174,7 @@ void main() {
       categoryId: ids['food']!,
       occurredAt: istMs(2026, 10, 10, 9),
       createdAt: istMs(2026, 10, 10, 9, 1),
+      capturedAt: istMs(2026, 10, 10, 9),
       origin: TransactionOrigin.sms,
       status: TransactionStatus.auto,
       sourceHash: 'hash',
@@ -200,6 +201,7 @@ void main() {
     expect(s.transactions, unorderedEquals([sms, manual]));
     final storedSms = s.transactions.singleWhere((t) => t.id == 'sms');
     expect(storedSms.createdAt, sms.createdAt);
+    expect(storedSms.capturedAt, sms.capturedAt);
     expect(storedSms.origin, TransactionOrigin.sms);
     expect(storedSms.status, TransactionStatus.auto);
     expect(storedSms.occurredAt, sms.occurredAt);

@@ -46,6 +46,8 @@ void main() {
     int amount,
     int occurredAt, {
     int? createdAt,
+    int? capturedAt,
+    TransactionOrigin origin = TransactionOrigin.manual,
   }) => Transaction(
     id: id,
     direction: direction,
@@ -54,11 +56,29 @@ void main() {
     categoryId: 'food',
     occurredAt: occurredAt,
     createdAt: createdAt ?? occurredAt,
-    origin: TransactionOrigin.manual,
-    status: TransactionStatus.manual,
+    capturedAt: capturedAt,
+    origin: origin,
+    status: origin == TransactionOrigin.manual
+        ? TransactionStatus.manual
+        : TransactionStatus.auto,
   );
   Transaction debit(String id, int amount, int at, {int? createdAt}) =>
       tx(id, TransactionDirection.debit, amount, at, createdAt: createdAt);
+  Transaction smsDebit(
+    String id,
+    int amount,
+    int at, {
+    required int createdAt,
+    required int capturedAt,
+  }) => tx(
+    id,
+    TransactionDirection.debit,
+    amount,
+    at,
+    createdAt: createdAt,
+    capturedAt: capturedAt,
+    origin: TransactionOrigin.sms,
+  );
   Transaction credit(String id, int amount, int at, {int? createdAt}) =>
       tx(id, TransactionDirection.credit, amount, at, createdAt: createdAt);
 
@@ -119,6 +139,30 @@ void main() {
     clock: clock,
     nowUtcMs: now,
   );
+
+  group('gameTime', () {
+    test('is capturedAt when set', () {
+      final t = smsDebit(
+        's',
+        100,
+        istMs(2026, 3, 20),
+        createdAt: istMs(2026, 4, 10),
+        capturedAt: istMs(2026, 3, 31),
+      );
+      expect(gameTime(t), istMs(2026, 3, 31));
+    });
+
+    test('is createdAt when capturedAt is null, never occurredAt', () {
+      final t = debit(
+        'm',
+        100,
+        istMs(2026, 3, 1),
+        createdAt: istMs(2026, 3, 5),
+      );
+      expect(t.capturedAt, isNull);
+      expect(gameTime(t), istMs(2026, 3, 5));
+    });
+  });
 
   group('grace', () {
     test('graceEnd is local 00:00 three dates after the period end', () {
@@ -186,6 +230,49 @@ void main() {
         netSpend(budget, march, ledger),
       );
       expect(liveHp, inr(1000));
+      expect(survivalOf(march, ledger), inr(-1000));
+      expect(survived(march, ledger, now: istMs(2026, 4, 15)), isFalse);
+    });
+
+    test('a back-dated debit created after grace changes HP but not '
+        'survival', () {
+      final before = [debit('m', 7000, istMs(2026, 3, 15))];
+      final ledger = [
+        ...before,
+        debit('late', 2000, istMs(2026, 3, 20), createdAt: istMs(2026, 4, 10)),
+      ];
+      final budget = food();
+      Money liveHp(List<Transaction> l) => hp(
+        maxHp(
+          budget,
+          march,
+          limits: limits,
+          resets: const [],
+          ledger: l,
+          periodStartDay: 1,
+          clock: clock,
+        ),
+        netSpend(budget, march, l),
+      );
+      expect(liveHp(before), inr(1000));
+      expect(liveHp(ledger), inr(-1000));
+      expect(survivalOf(march, ledger), inr(1000));
+      expect(survived(march, ledger, now: istMs(2026, 4, 15)), isTrue);
+    });
+
+    test('an SMS captured in March but imported after grace still counts, '
+        'so March is not survived', () {
+      final ledger = [
+        ...spend7000,
+        smsDebit(
+          'sms',
+          2000,
+          istMs(2026, 3, 31),
+          createdAt: istMs(2026, 4, 10),
+          capturedAt: istMs(2026, 3, 31),
+        ),
+      ];
+      expect(graceEnd(march, clock), istMs(2026, 4, 4));
       expect(survivalOf(march, ledger), inr(-1000));
       expect(survived(march, ledger, now: istMs(2026, 4, 15)), isFalse);
     });
@@ -408,6 +495,36 @@ void main() {
       expect(graceEnd(march, clock), istMs(2026, 4, 4));
       expect(survivalOf(march, ledger), inr(1000));
       expect(survived(march, ledger, now: now), isTrue);
+    });
+
+    test('a row captured exactly at graceEnd is excluded', () {
+      final ledger = [
+        debit('m', 7000, istMs(2026, 3, 15)),
+        smsDebit(
+          'late',
+          2000,
+          istMs(2026, 3, 31),
+          createdAt: istMs(2026, 4, 10),
+          capturedAt: graceEnd(march, clock),
+        ),
+      ];
+      expect(survivalOf(march, ledger), inr(1000));
+      expect(survived(march, ledger, now: now), isTrue);
+    });
+
+    test('a row captured just before graceEnd is included', () {
+      final ledger = [
+        debit('m', 7000, istMs(2026, 3, 15)),
+        smsDebit(
+          'late',
+          2000,
+          istMs(2026, 3, 31),
+          createdAt: istMs(2026, 4, 10),
+          capturedAt: graceEnd(march, clock) - 1,
+        ),
+      ];
+      expect(survivalOf(march, ledger), inr(-1000));
+      expect(survived(march, ledger, now: now), isFalse);
     });
 
     test("another budget's reset at a boundary is ignored", () {

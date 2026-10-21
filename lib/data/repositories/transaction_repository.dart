@@ -77,8 +77,8 @@ class TransactionRepository {
 
   /// Edits the transaction [id] and returns it as stored. Only `direction`,
   /// `amount`, `converted`, `merchant` (trimmed), `categoryId` and
-  /// `occurredAt` are written; `id`, `createdAt`, `origin`, `status` and the
-  /// import fields keep their stored values.
+  /// `occurredAt` are written; `id`, `createdAt`, `capturedAt`, `origin`,
+  /// `status` and the import fields keep their stored values.
   ///
   /// The merged entry is validated by the [Transaction] constructor first, so
   /// its `DomainError`s write nothing. Throws a [DataError] when no row has
@@ -103,6 +103,7 @@ class TransactionRepository {
         categoryId: categoryId,
         occurredAt: occurredAt,
         createdAt: existing.createdAt,
+        capturedAt: existing.capturedAt,
         origin: existing.origin,
         status: existing.status,
         sourceHash: existing.sourceHash,
@@ -165,6 +166,7 @@ class TransactionRepository {
         categoryId: t.categoryId,
         occurredAt: t.occurredAt,
         createdAt: t.createdAt,
+        capturedAt: Value(t.capturedAt),
         origin: t.origin.name,
         status: t.status.name,
         sourceHash: Value(t.sourceHash),
@@ -187,6 +189,7 @@ class TransactionRepository {
       categoryId: r.categoryId,
       occurredAt: r.occurredAt,
       createdAt: r.createdAt,
+      capturedAt: r.capturedAt,
       origin: TransactionOrigin.values.byName(r.origin),
       status: TransactionStatus.values.byName(r.status),
       sourceHash: r.sourceHash,

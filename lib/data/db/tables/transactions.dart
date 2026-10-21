@@ -6,8 +6,10 @@ import 'package:drift/drift.dart';
 import 'categories.dart';
 
 /// The ledger (AD-4, AD-8, AD-9). Timestamps are UTC epoch ms; money is a
-/// `…Minor` integer plus a 3-letter currency. `createdAt` and `origin` are
-/// immutable; manual entries have a null `sourceHash`.
+/// `…Minor` integer plus a 3-letter currency. `createdAt`, `capturedAt` and
+/// `origin` are immutable. `capturedAt` is when a captured SMS arrived, set
+/// only by SMS import (including a paste row that import claims); manual
+/// entries have a null `sourceHash` and a null `capturedAt`.
 @DataClassName('TransactionRow')
 @TableIndex(name: 'transactions_occurred_at', columns: {#occurredAt})
 @TableIndex(name: 'transactions_category_id', columns: {#categoryId})
@@ -25,6 +27,7 @@ class Transactions extends Table {
   TextColumn get categoryId => text().references(Categories, #id)();
   IntColumn get occurredAt => integer()();
   IntColumn get createdAt => integer()();
+  IntColumn get capturedAt => integer().nullable()();
   TextColumn get origin =>
       text().check(origin.isIn(const ['manual', 'sms', 'paste']))();
   TextColumn get status => text().check(
