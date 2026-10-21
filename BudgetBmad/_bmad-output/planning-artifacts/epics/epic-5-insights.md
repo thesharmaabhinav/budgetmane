@@ -55,7 +55,7 @@ So that I can see where my money went over different spans.
 
 **Given** no counted transactions in the range
 **When** Insights renders
-**Then** it shows "Nothing logged yet. Add one or read your SMS." with both actions (the SMS action only when SMS is available) instead of empty totals
+**Then** it shows "Nothing logged yet. Add one, or let your bank SMS land here." with Add (plus "Turn on SMS capture" only when capture is off) instead of empty totals
 
 ---
 

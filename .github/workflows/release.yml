@@ -172,6 +172,12 @@ jobs:
         if: always()
         run: rm -f android/key.properties "$RUNNER_TEMP/release.jks"
 
+      # The Kotlin JVM tests of the notify source set (AD-13), as in build.yml. Gradle is
+      # configured by the build above; they run after it so the release APKs are untouched.
+      - name: Kotlin JVM tests
+        working-directory: android
+        run: ./gradlew :app:testFdroidDebugUnitTest
+
       # Same no-download, prebuilt-hash and build-id checks as repro-build.
       - name: Check SQLite was compiled from source
         run: tool/ci/check_native_libs.sh "$RUNNER_TEMP/build.log"

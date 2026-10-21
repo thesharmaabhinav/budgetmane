@@ -7,10 +7,10 @@ paradigm: 'functional core / imperative shell (pure-Dart domain; data + state + 
 scope: 'BudgetMane: an offline Android Flutter app with Kharcha''s ledger, SMS import, budgets and insights, rendered with GymMane''s gamified UX (budgets as health bars, XP, levels, streaks, awards)'
 status: final
 created: '2026-10-15'
-updated: '2026-10-16'
+updated: '2026-10-21'
 binds: [all]
 sources:
-  - 'kharcha (MIT): mobile/src/lib/{model,parser,sms,database}.ts, mobile/modules/kharcha-sms'
+  - 'kharcha (MIT): mobile/src/lib/{model,parser,database}.ts (its READ_SMS inbox module is not ported)'
   - 'GymMane (GPLv3 code, CC BY-SA 4.0 art): lib/{screens,catalog,state/awards_state.dart,services/backup_zip.dart}, .github/workflows/build-apk.yml'
 companions:
   - '../../../specs/spec-budgetmane/game-catalog.md'
@@ -26,10 +26,11 @@ companions:
 | --- | --- | --- | --- |
 | Core types | `lib/domain/**/model/` | `Money`, entities, value objects, `AppSettings` | Dart SDK, `meta`, `collection` |
 | Core rules | `lib/domain/**/rules/` | period math, HP / carry / `hpRatio`, ledger aggregates, game terms and rules, SMS parser, sender normalisation | `domain/**/model/`, Dart SDK, `collection`, `crypto` |
-| Data shell | `lib/data/` | drift database, repositories, SMS channel client, backup service | `domain/`, drift, `path_provider`, `archive`, `file_picker`, `share_plus` |
-| State | `lib/state/` | Riverpod providers / notifiers, `gameSnapshotProvider`, `AwardEvaluator`, commands | `domain/`, `data/`, Riverpod |
-| UI shell | `lib/ui/` | GymMane-derived screens, widgets, health-bar art, theme | `domain/**/model/` only, `state/`, Flutter, `l10n/` |
-| Platform | `android/app/src/sms/kotlin/` | `SmsChannel` (raw inbox read) | Android SDK |
+| Data shell | `lib/data/` | drift database, repositories, SMS channel client, backup service | `domain/`, drift, `path_provider`, `archive`, `file_picker`, `share_plus`, `uuid` |
+| State | `lib/state/` | Riverpod providers / notifiers, `gameSnapshotProvider`, `AwardEvaluator`, commands, ordered registries | `domain/`, `data/`, Riverpod, `uuid` |
+| UI shell | `lib/ui/` | GymMane-derived screens, shell, widgets, animation, health-bar art, theme | `domain/**/model/` only, `state/`, Flutter, `flutter_riverpod`, `intl`, bundled icon / font packages, `l10n/` |
+| Composition root | `lib/main.dart` | app start: `recoverOnLaunch`, database, `ProviderScope` | any layer |
+| Platform | `android/app/src/notify/kotlin/` (+ `src/main/kotlin/` for the `budgetmane/platform` flavor-flag channel) | `BankSmsListener` (`NotificationListenerService`), `PendingStore`, `SmsChannel` (raw only) | Android SDK, `androidx.core` |
 
 ```mermaid
 flowchart TD
@@ -39,7 +40,7 @@ flowchart TD
   state --> rules[domain/**/rules]
   data --> rules
   rules --> model
-  data --> sms[[Kotlin SmsChannel]]
+  data --> sms[[Kotlin SmsChannel + BankSmsListener]]
   data --> db[(SQLite via drift)]
 ```
 
@@ -49,13 +50,15 @@ flowchart TD
 
 - **Binds:** all
 - **Prevents:** budget or game maths leaking into widgets or SQL, so two screens compute the same bar differently.
-- **Rule:** follow the import table above. Nothing in `domain/` imports Flutter, drift, Riverpod or `dart:io`. `ui/` imports only `domain/**/model/`, and never `domain/**/rules/`, `data/` or drift. Any computation of HP, ratio, totals, XP, level, streak, carry or award eligibility lives only in `domain/**/rules/`. `test/architecture_test.dart` enforces this by scanning imports.
+- **Rule:** follow the import table above. Nothing in `domain/` imports Flutter, drift, Riverpod or `dart:io`. From `domain/`, `ui/` imports only `domain/**/model/`, and it never imports `domain/**/rules/`, `data/`, drift, SQLite or a data-shell package. Any computation of HP, ratio, totals, XP, level, streak, carry or award eligibility lives only in `domain/**/rules/`. `test/architecture_test.dart` enforces this by scanning imports.
 
 ### AD-2: Ledger is the single source of truth; game state is derived [ADOPTED]
 
 - **Binds:** budgets, health bars, totals, insights, XP, levels, streaks, penalty carry
 - **Prevents:** stored HP, XP or totals drifting from the ledger after an edit, delete, recategorise or import; add-then-delete XP farming.
-- **Rule:** only these facts are persisted: transactions, categories, budgets and their limit versions, budget resets, sender rules, settings and award unlocks (AD-8). Everything else is recomputed by pure `domain/**/rules/` functions and is **never** persisted (no columns, cache tables or `shared_preferences`): HP, max HP, ratio, carry, totals, XP, level and streaks. Providers may memoize in memory only. **The single exception** is the home-screen widget snapshot (if a widget ships). `WidgetBridge` writes it only from domain output, nothing reads it back, and it can be thrown away at any time.
+- **Rule:** only these facts are persisted: transactions, categories, budgets and their limit versions, budget resets, sender rules, settings and award unlocks (AD-8). Everything else is recomputed by pure `domain/**/rules/` functions and is **never** persisted (no columns, cache tables or `shared_preferences`): HP, max HP, ratio, carry, totals, XP, level and streaks. Providers may memoize in memory only. There are exactly two exceptions, and both are disposable:
+  - the home-screen widget snapshot (if a widget ships). `WidgetBridge` writes it only from domain output, and nothing reads it back.
+  - native capture state (AD-9): `PendingStore`, the sender-key mirror and the seen-set. This is transport state, kept in `noBackupFilesDir`. It is never read to compute a derived value and never included in a backup.
 
 ### AD-3: Single writer per table; commands for multi-table writes
 
@@ -114,9 +117,14 @@ flowchart TD
   - two features defining "survived", "day under budget" or "streak" differently;
   - writers forgetting to evaluate awards, and awards flickering or re-celebrating.
 - **Rule:**
-  - **Inputs:** every game rule is a pure function in `domain/game/rules/` over one `GameSnapshot` (counted transactions, active and ended budgets, periods, resets, limits, settings) plus `now`. Rules read `hpRatio`, counts, dates and non-money transaction attributes (`origin`, `status`, `createdAt`), never absolute `Money`.
-  - **Immutable inputs:** `Transaction.createdAt` and `Transaction.origin` (`manual | sms | paste`) are set once and never edited. Manual entries have a null `sourceHash`.
-  - **Grace:** a closed period is judged for game purposes only on transactions created before `period.end + 3 days`. A later back-dated edit still changes HP (AD-5) but never survival, streaks or unlocks for that period.
+  - **Inputs:** every game rule is a pure function in `domain/game/rules/` over one `GameSnapshot` (counted transactions, active and ended budgets, periods, resets, limits, settings) plus `now`. Rules read `hpRatio`, counts, dates and non-money transaction attributes (`origin`, `status`, `createdAt`, `capturedAt`), never absolute `Money`.
+  - **Immutable inputs:** `Transaction.createdAt`, `Transaction.origin` (`manual | sms | paste`) and `Transaction.capturedAt` are set once and never edited. `capturedAt` is the message's `receivedAtMs` for `origin = sms`, and null otherwise. Manual entries have a null `sourceHash`.
+  - **Game time:** a transaction's game time is `capturedAt ?? createdAt`.
+  - **Grace:**
+    - **When a period is judged:** only once `now ≥ period.end + 3 days`. Until then its survival is pending: no streak change, no period-close XP, and no award that depends on it can be satisfied.
+    - **What it is judged on:** only transactions whose game time is before `period.end + 3 days`. A back-dated transaction created later still changes HP (AD-5) but never survival, streaks or unlocks for that period.
+    - **Late SMS:** a captured SMS drained late counts on its game time, so not opening the app can't turn an overspent period into a survived one.
+    - **Corrections:** editing or deleting a transaction that was already counted can still change a past judgement and the derived XP. Unlocks stay sticky.
   - **Terms:** game terms are defined once in `domain/game/rules/terms.dart`. The catalog sets thresholds and XP formulas over these terms, never new terms:
     - **survived period:** a period that ended on a calendar boundary (not a reset or `endedAt`), started on a calendar boundary (so a budget's partial first period doesn't count), and closed with `hp ≥ 0`.
     - **day under budget** (per budget, local date d in a period): cumulative `netSpend` at the end of d is at most `maxHp × elapsedDays / periodDays`.
@@ -132,80 +140,136 @@ flowchart TD
   - **Unlocks:** they are never deleted or revoked, except by a backup import (AD-11). `seenAt` drives only the celebration queue, and only `AwardRepository` writes it. The "NEW" badge is `unlockedAt > AppSettings.awardsShelfOpenedAt` (every unlock when that is null), which is set only when the awards shelf opens.
   - **Catalog:** award ids, XP sources and the level curve live in a versioned `domain/game/model/catalog.dart`. The spec companion `game-catalog.md` is the authority, and `test/domain/game/catalog_test.dart` asserts every id and number listed there. An id is never reused. A test asserts that no reset, end or new budget ever increases total XP.
 
-### AD-9: SMS and paste ingestion pipeline
+### AD-9: SMS capture and paste ingestion pipeline
 
-- **Binds:** SMS reader, paste SMS, parser, sender rules, import, review queue, flavors
-- **Prevents:** parsing or normalisation split between Kotlin and Dart; duplicate or resurrected imports; scan logic in three places; READ_SMS leaking into builds that must not have it.
+- **Binds:** SMS listener, paste SMS, parser, sender rules, import, review queue, flavors
+- **Prevents:** parsing or normalisation split between Kotlin and Dart; duplicate or resurrected imports; import logic in three places; SMS permissions or notification access leaking into builds that must not have them; the app storing notifications it has no use for.
 - **Rule:**
   - **Normalisation:** `normalizeSender` lives in `domain/parsing/rules/sender.dart`. It trims, uppercases, strips the operator prefix `^[A-Z]{2}-` and the TRAI category suffix `-[PSTG]$` (so `VM-HDFCBK-T` → `HDFCBK`). The result is the `senderKey`, and a valid one matches `^[A-Z0-9-]{3,25}$` (a defensive cap; header length is not fixed by TRAI). A message whose `senderKey` is invalid (for example a phone number) is ignored, and paste is the fallback. Dart drops headers ending in `-P` (promotional) before parsing. Any change to `normalizeSender` ships with a migration that re-normalises and merges `sender_rules`.
-  - **Shared vector:** `test/fixtures/sender_normalisation.yaml` holds the normalisation cases (including `HDFCBK`, `VM-HDFCBK-T`, `JM-SBIINB-S`, `VM-123456-P`, `+919876543210`). A Dart test and a Kotlin JVM test both run it in CI.
-  - **Kotlin channel:** `SmsChannel` (MethodChannel `budgetmane/sms`) takes `{senderKeys, sinceMs, afterId?}` and returns `{messages, truncated, next?}`.
-    - **Fields:** each message is raw `{id, address, body, receivedAtMs}`. `id` is the inbox `_id` as a 64-bit int, always compared numerically. `receivedAtMs` is the inbox `date` column (never `date_sent`), because it feeds the inbox `sourceHash`.
-    - **Walk:** it walks inbox rows with `date > sinceMs OR (date = sinceMs AND _id > afterId)` (with no `afterId`, `date ≥ sinceMs`), sorted by `date, _id`. It matches addresses loosely (prefix and suffix stripped per the shared vector) and skips bodies over 4000 characters. The cap is enforced by stopping the cursor, never by SQL `LIMIT` on unfiltered rows: it stops after 1500 returned or 20000 examined rows.
-    - **Cursor:** `next = {sinceMs, afterId}` is the last *examined* row, present iff `truncated`, so a page with no matches still advances. Dart passes `next` back unchanged.
-    - **Limits:** it contains no parsing and does no `-P` filtering. A `SecurityException` (permission revoked mid-call) is returned as a channel error, never a crash.
+  - **Shared vector:** `test/fixtures/sender_normalisation.yaml` holds the normalisation cases (including `HDFCBK`, `VM-HDFCBK-T`, `JM-SBIINB-S`, `VM-123456-P`, `+919876543210`), near-miss negatives (such as `HDFCBKX` and `AXHDFCBK1`) and the notification title forms that Story 3.8 records from real SMS apps. A Dart test and a Kotlin JVM test both run it (AD-13).
+  - **Listener:** `BankSmsListener` (a `NotificationListenerService` declared with `android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE"`) runs in the background without a Flutter engine, in the app's default process (no `android:process`).
+    - **Filter:** it accepts a notification only when its package is `Telephony.Sms.getDefaultSmsPackage()` (cached, refreshed at most once a minute) and it isn't a group summary. The `src/notify/` manifest declares `<queries>` for the `android.intent.action.SENDTO` intent with the `smsto` data scheme (an activity every default SMS app must declare), without which that call returns null on API 30+. A query for the `SMS_DELIVER` receiver is not enough: package visibility ignores receivers of protected broadcasts (Story 3.8 spike, API 36). When the default package is null, the notification is discarded. Everything else is discarded unread and never logged.
+    - **Fields:** extraction is one pure Kotlin function over a plain data class that the listener fills from the `StatusBarNotification`, and the AD-13 JVM test covers it without Robolectric.
+      - From `NotificationCompat.MessagingStyle`, each message gives `address` (its sender person's name), `body` (its text) and `receivedAtMs` (its own timestamp). A message whose sender person is null, or equals `style.user`, is the device user's own and is skipped (the platform contract). The Story 3.8 spike records any SMS app that breaks this contract.
+      - Without a messaging style, `address` is `EXTRA_TITLE` and `body` is `EXTRA_BIG_TEXT`, else `EXTRA_TEXT`. `receivedAtMs` is the time the listener first saw that `(sbn.key, address, body)`, taken from `Notification.when` (or `postTime` when `when` is 0) on that first sighting, because SMS apps rebuild the notification and change `when`.
+    - **Seen-set:** the last 500 kept messages, keyed by `(address, body, receivedAtMs)` for messaging-style messages and by `(sbn.key, address, body)` with its first-seen `receivedAtMs` for the rest. The listener skips a message already in the set and reuses the stored `receivedAtMs` on a re-post, so re-posts store once and hash the same.
+    - **Match:** it keeps a message only when the Kotlin port of `normalizeSender(address)` is a valid `senderKey` and is in the mirror (exact equality; the shared vector proves the port agrees with Dart). It skips bodies over 4000 characters. It does no parsing and no `-P` filtering.
+    - **Mirror:** a copy of the `senderKey`s to capture. An empty mirror keeps nothing. Replacing the mirror never deletes pending messages.
+      - **Writer:** one Dart provider, `smsSenderMirrorProvider`, pushes it with `setSenderKeys`. `SenderRepository` remains the only writer of `sender_rules`.
+      - **What it pushes:**
+        - After onboarding, it pushes the active `SenderRule`s when `readSms` is on, else an empty set.
+        - During onboarding, it pushes the registry-derived keys from the moment the onboarding draft sets `readSms` ("Turn on SMS capture" tapped) until the onboarding command commits or onboarding is abandoned, whatever step is showing. Otherwise it pushes an empty set.
+      - **When it pushes:** only from loaded data, never from a loading or error state. It pushes again on every later emission, including the first after the database provider is invalidated.
+      - **Connect re-run:** a push that adds a key re-runs the Connect pass.
+    - **Clearing:** pending messages are cleared only by `SmsChannel.clearPending()`, which empties the messages and resets `dropped` but keeps the seen-set and the `epoch`. Only the settings command that turns `readSms` from on to off calls it. A restore never clears them.
+    - **Store:** `PendingStore` is one process-wide object that holds the pending messages, the mirror and the seen-set in `noBackupFilesDir`. The listener loads it before handling any post. Every operation (append, fetch, ack, clear, mirror replace, seen-set update) runs under one lock, and each change is written atomically before the lock is released.
+      - **Ids:** kept messages get a monotonically increasing 64-bit `id` within an `epoch`, a random 64-bit value regenerated only when the store file has to be recreated (missing or unreadable). Ids are never reused within an epoch.
+      - **Duplicates and cap:** an exact `(address, body, receivedAtMs)` already pending is skipped. The store holds at most 2000 messages and drops the oldest beyond that, adding them to `dropped`.
+      - **`dropped`:** it stays cumulative until `ackDropped(epoch, n)` subtracts `min(n, dropped)`. `SmsImportNotifier` calls that after the UI has shown the count.
+    - **Connect:** `onListenerConnected` runs the same path over `getActiveNotifications()`, which imports what is still on screen at grant time and after a rebind. A process-wide `connected` flag is set in `onListenerConnected` and cleared in `onListenerDisconnected`.
+    - **Recovery:** `SmsImportNotifier` calls `recoverListener()` on app start and on resume. Kotlin acts only when access is enabled, `connected` has been false for at least 10 s since process start, and no toggle ran in the last minute.
+      - **How:** it disables then re-enables the listener component with `setComponentEnabledSetting(…, DONT_KILL_APP)`, back to back in one synchronous method with the enable in a `finally`, so the system rebinds it. On API 35+ a package-change broadcast that lands while the component is disabled revokes the access grant. (`requestRebind` works only after the app's own `requestUnbind`.)
+      - **Proof:** Story 3.8's device spike confirms the rebind on API 24–36, including a deliberate gap test on API 35/36.
+  - **Kotlin channel:** `SmsChannel` (MethodChannel `budgetmane/sms`) exposes:
+    - `fetchPending(afterId, limit)` → `{epoch, messages, more, dropped}`: raw `{id, address, body, receivedAtMs}` with `id > afterId`, ordered by `id`, at most 500.
+    - `ack(epoch, ids)` and `ackDropped(epoch, n)`: each is a no-op when `epoch` is stale.
+    - `clearPending()`, `setSenderKeys(keys)`, `recoverListener()`.
+    - `status()` → `{listenerEnabled, listenerConnected, apiLevel, lowRam, hasDefaultSmsApp}`. `listenerEnabled` comes from `NotificationManagerCompat.getEnabledListenerPackages`, `lowRam` from `ActivityManager.isLowRamDevice()`, and `hasDefaultSmsApp` from `getDefaultSmsPackage() != null`.
+    - `openAccessSettings()`: tries `ACTION_NOTIFICATION_LISTENER_DETAIL_SETTINGS` (API 30+), then `ACTION_NOTIFICATION_LISTENER_SETTINGS`, then the app details page, each guarded against a missing activity.
+    - `openAppDetails()`.
+
+    An EventChannel `budgetmane/sms_events` emits a tick whenever the listener stores a message while an engine is attached. Channel failures return as errors, never crashes.
   - **Parsing:** `parseSms(senderKey, body, registry)` is one pure function in `domain/parsing/rules/` (ported from Kharcha `parser.ts`). It tries the sender's bank format rows first, then the generic patterns, and the first match wins. It returns a `ParsedSms` with a category **slug** and a confidence. `autoAddThreshold = 0.9` lives there. `FormatRow` is defined once in `domain/parsing/model/format_row.dart`. Bank formats are data rows, never per-bank functions.
   - **Bank registry:** `domain/parsing/model/banks.dart` is the only list of supported Indian banks (`bankId`, name, one or more `senderKey`s, `coverage: verified | generic`, optional format rows). Every `verified` bank has at least one debit and one credit fixture in `test/fixtures/sms/<bankId>.yaml`, covering both `-T` and `-S` headers where the bank uses both. Each fixture asserts the amount, direction and confidence band, and the test fails for a `verified` bank without them. `generic` banks rely on the generic patterns until samples exist.
   - **Sender rules:** `SenderRule{senderKey UNIQUE, bankId?, origin: registry | user, disabledAt?}`. Removing a rule sets `disabledAt`, so it never returns. A pure `reconcileSenderRules(registry, rules)` in `domain/parsing/rules/` computes the additions. Only `SenderRepository.applyRegistry()` writes them, and it runs at app start, in the onboarding command and after backup import (AD-11 step 6). Registry changes never ship as drift migrations.
-  - **Scanning:** only `SmsImportNotifier.scan(full: bool, senderKeys?)` scans. It owns the single-flight lock, the window and the `lastScanAt` update.
-    - **Guard:** it returns without calling the channel when `readSms` is off, SMS is not `available`, onboarding isn't done, or `restoringProvider` is true (AD-11). A scan already running when a restore starts is waited for, not interrupted (AD-11 step 1).
-    - **Single-flight:** a call made while a scan runs doesn't start another. A backfill call is not dropped: its `senderKeys` stay pending and run once the current scan ends, and a failed backfill keeps them pending for the next trigger.
-    - **Window:** `full` covers 90 days; incremental starts at `lastScanAt − 120 s`, and runs as full when `lastScanAt` is null.
-    - **Paging:** it loops while `truncated`, passing the channel's `next` back unchanged.
-    - **Outcomes:** a message is *processed* when it is inserted, claimed, already present by `sourceHash`, dropped (`-P` header or invalid `senderKey`) or unparsed. It is *failed* only when the repository write throws.
-    - **`lastScanAt`:** set only by a scan without `senderKeys`, to `min(now, largest processed receivedAtMs, earliest failed receivedAtMs)`, and left unchanged when nothing was processed. It never simply becomes `now`, so a future-dated message can't push the window past real ones, and a failed message is retried on the next scan.
-    - **Backfill:** `senderKeys` limits a full scan to those senders (a sender just added or re-enabled). It never changes `lastScanAt` or `rescanAfterRestore`.
-    - **Triggers:** onboarding, app resume, the manual "Read new SMS" action and pull-to-refresh, plus backfill.
-    - **Revocation:** a channel error mid-scan stops the scan and keeps rows already imported. The scanner never sets the availability state; `smsInboxAvailableProvider` re-derives it.
-    - **Post-restore:** while `rescanAfterRestore` is set, every scan is full and post-restore, `senderKeys` is ignored (a backfill runs as the unrestricted rescan), and it reads every page of the window before importing. The flag is cleared when such a scan reads all pages without a channel error and has no failed message, even if nothing was inserted.
+  - **Draining:** only `SmsImportNotifier.drain()` imports captured messages. It owns the single-flight lock and the ack.
+    - **Guard:** it returns without calling the channel when `readSms` is off, capture is not `available`, onboarding isn't done, or `restoringProvider` is true (AD-11). It re-checks the guard before each page. A drain already running when a restore starts is waited for, not interrupted (AD-11 step 1).
+    - **Single-flight:** a call made while a drain runs, or one guarded out while `restoringProvider` is true, sets a rerun flag. The drain runs once more when the running drain or the restore ends, so a tick is never lost.
+    - **Paging:** each drain starts at `afterId = 0` and advances `afterId` to the last id of each page, looping while `more`. A page with zero processed messages ends the drain without setting the rerun flag, so a failing write can't spin while holding the lock.
+    - **Outcomes:**
+      - A message is *processed* when it is inserted, claimed, already present by `sourceHash`, dropped or unparsed.
+      - *Dropped* means a `-P` header, an invalid `senderKey`, or a `senderKey` that is not an active `SenderRule` at drain time. The drain, not the mirror, is the authority on sender rules.
+      - *Unparsed* includes a parse result that fails domain validation (a `DomainError`).
+      - A message is *failed* only when the repository write throws a `DataError`.
+    - **Ack:** after each page it acks the ids of processed messages only, with the page's `epoch`. A failed message stays pending and is retried on the next drain. There is no `lastScanAt` and no time window.
+    - **Triggers:**
+      - app start (after `recoverOnLaunch` and the first mirror push);
+      - app resume;
+      - an `sms_events` tick;
+      - pull-to-refresh on Home and Inbox;
+      - the onboarding command's commit, when capture is `available`;
+      - the end of a restore (AD-11 step 9).
+    - **Revocation:** a channel error stops the drain and keeps rows already imported. The drainer never sets the availability state; `smsCaptureAvailableProvider` re-derives it.
   - **Importing:** `TransactionRepository.importSms` is idempotent on a UNIQUE `sourceHash`.
-    - Inbox messages (`origin = sms`) hash `sha256(utf8(address) + "\n" + utf8(body) + "\n" + receivedAtMs)`, and their `status` is `auto` when `autoAdd && confidence ≥ 0.9`, else `review`.
-    - Paste messages (`origin = paste`) hash `sha256("paste\n" + trimmedUppercasedRawSender + "\n" + normalizeBody(body))`, always get `status = review`, and default `occurredAt` to the paste time (editable).
-    - **Body normalisation:** one pure `normalizeBody` in `domain/parsing/rules/` trims and converts line endings to `\n`. The paste hash and every content match use it; the inbox hash uses the raw body.
+    - **Captured messages** (`origin = sms`):
+      - **Hash:** `sha256(utf8("sms\n" + senderKey + "\n" + normalizeBody(body) + "\n" + receivedAtMs))`, with `receivedAtMs` written as base-10 ASCII.
+      - **Times:** `occurredAt = receivedAtMs` (editable) and `capturedAt = min(receivedAtMs, createdAt)` (immutable, AD-8; the clamp stops a skewed clock from pushing game time forward).
+      - **Status:** `auto` when `autoAdd && confidence ≥ 0.9`, else `review`.
+    - **Paste messages** (`origin = paste`):
+      - **Hash:** `sha256("paste\n" + trimmedUppercasedRawSender + "\n" + normalizeBody(body))`.
+      - **Status:** always `review`.
+      - **Time:** `occurredAt` defaults to the paste time (editable).
+    - **Body normalisation:** one pure `normalizeBody` in `domain/parsing/rules/` trims it, converts line endings to `\n` and collapses every run of whitespace to one space, because SMS apps reflow notification text. Both hashes and every content match use it, and `rawBody` keeps the raw text.
     - Both store `rawBody`, the raw `sender` and its `senderKey` (string copies, not foreign keys). All grouping and joins use `senderKey`.
-    - **Content match** (same `senderKey` and `normalizeBody` result, ignoring `sourceHash`) applies only in three cases:
+    - **Content match** (same `senderKey` and `normalizeBody` result, ignoring `sourceHash`) applies only in two cases:
       1. A paste against any existing row. A paste with a null `senderKey` uses `sourceHash` only.
-      2. An inbox message against an unclaimed paste row. A paste row is unclaimed iff its `sourceHash` equals the paste hash recomputed from its `sender` and `rawBody`.
-      3. An inbox message during the post-restore rescan, against an `origin = sms` row whose `occurredAt` is in the window and whose `sourceHash` matches no message in that window.
-      A match in case 2 or 3 claims the row by replacing only its `sourceHash` with the inbox message's (`origin`, `status` and every other column are kept), so each row absorbs at most one message. Messages are paired in `(receivedAtMs, id)` order against candidate rows in `(createdAt, id)` order. Between inbox messages, `sourceHash` is otherwise the only duplicate key, so identical messages at different times stay separate rows.
+      2. A captured message against an unclaimed paste row. A paste row is unclaimed iff its `sourceHash` equals the paste hash recomputed from its `sender` and `rawBody`.
+      A match in case 2 claims the row by replacing its `sourceHash` with the captured message's and setting `capturedAt` as for a captured message when it is null (`origin`, `status` and every other column are kept), so each row absorbs at most one message. Messages are paired in drain order (`id` order) against candidate rows in `(createdAt, id)` order. Between captured messages, `sourceHash` is otherwise the only duplicate key, so identical messages at different times stay separate rows.
     - Approving a review item sets `status = manual`.
   - **Tombstones:** rows with a `sourceHash` are never hard-deleted. Deleting one sets `status = ignored`, which keeps it as a tombstone.
-  - **Flavors:** the inbox reader and the `READ_SMS` permission live in a shared `src/sms/` source set that a flavor opts into. v1 declares only `fdroid`, which opts in. A later `play` flavor is additive and opts in only after Google approval. Dart reads availability only from `smsInboxAvailableProvider`, the only holder of the state. It is computed by one pure `classifySmsAvailability(...)` in `domain/parsing/rules/` from `appFlavor`, API level, the granted state, `shouldShowRequestPermissionRationale`, the install `packageSource`, and two persisted facts, `AppSettings.smsPermissionAsked` and `smsRationaleSeen` (the rationale was ever true). It is re-derived on app resume and after any channel error.
-    - `unavailable`: the flavor has no `src/sms/`.
-    - `available`: permission granted.
-    - `denied`: not granted, and Android will still show the prompt (never asked, or the rationale is currently true).
-    - `permanentlyDenied`: asked, the rationale is now false, and it was true before; Android no longer prompts. The UI offers "Open app settings" instead of "Allow SMS".
-    - `restricted`: SMS is a restricted setting, which applies to `READ_SMS` from **Android 15 (API 35)**. Android doesn't report it directly, so it is inferred: API ≥ 35, asked, denied, and the rationale was never true. A `packageSource` of `LOCAL_FILE` or `DOWNLOADED_FILE` supports the inference but doesn't decide it, and F-Droid installs are not exempt (OEM installer allowlists vary). On API < 35 the same facts classify as `permanentlyDenied`. Onboarding shows localized "Allow restricted settings" steps and falls back to paste.
-
-    Only `requestSmsPermission()` asks for the permission, and only `SmsImportNotifier` exposes it. It sets `smsPermissionAsked` (and `smsRationaleSeen` once the rationale is observed true), and the provider updates to the result. It does nothing when `permanentlyDenied` or `unavailable`. In `restricted` it runs only when the user returns from the restricted-settings guidance, because the normal prompt works again once they allow it. Paste SMS is always available in every flavor.
+  - **Flavors:** the listener service, its manifest entries (the service and the `<queries>` element) and `SmsChannel` live in a shared `src/notify/` source set that a flavor opts into. v1 declares only `fdroid`, which opts in. No flavor ever declares `READ_SMS`, `RECEIVE_SMS` or another SMS permission.
+  - **Availability:** Dart reads availability only from `smsCaptureAvailableProvider`, the only holder of the state. One pure `classifySmsCapture(flavorHasNotify, status)` in `domain/parsing/rules/` computes it. The state is re-derived on app resume, on return from Settings and after any channel error.
+    - **Flavor flag:** `flavorHasNotify` has one source, the Gradle `notifyFlavors` list. It is compiled into `BuildConfig.HAS_NOTIFY` and read through a one-method channel `budgetmane/platform` in `src/main/`, so there is no Dart list of flavors and no inference from a missing plugin.
+    - `unavailable`, with a reason the UI explains before offering paste:
+      - the flavor has no `src/notify/`;
+      - the device is low-RAM at API ≤ 29, where Android never binds notification listeners;
+      - there is no default SMS app (`hasDefaultSmsApp` is false).
+    - `available`: notification access is enabled for BudgetMane.
+    - `off`: not enabled. The UI offers "Turn on SMS capture", which opens the access settings.
+  - **Settings navigation:** only `SmsImportNotifier` sends the user to Settings, through `openSmsCaptureSettings()` and `openAppDetails()`. `openSmsCaptureSettings()` sets `AppSettings.notificationAccessAsked`.
+  - **Restricted settings:** Android 13+ treats notification access as a restricted setting for some sideloaded installs and gives no API to detect it. So when the API level is ≥ 33 and `notificationAccessAsked` is true while the state is still `off`, the UI also shows the localized "If Android said this setting is restricted" steps with "Open app settings".
+  - **Paste:** Paste SMS is always available in every flavor.
 
 ### AD-10: No network, ever [ADOPTED]
 
 - **Binds:** all release builds, dependencies
-- **Prevents:** accidental telemetry, FX lookups, crash reporters or fonts fetched at runtime.
+- **Prevents:** accidental telemetry, FX lookups, crash reporters or fonts fetched at runtime, and the platform's cloud backup or device transfer copying the ledger off the phone.
 - **Rule:**
   - **Manifests:** no merged **release** manifest of any flavor declares `INTERNET`. Debug and profile builds keep the Flutter default for tooling.
+  - **Platform backup:** every release manifest sets `android:allowBackup="false"`, plus `dataExtractionRules` and `fullBackupContent`. Those XML files carry explicit `<exclude>` rules for every domain in `<cloud-backup>`, `<device-transfer>` and `<cross-platform-transfer>`, because a missing section means that mode is enabled. Auto Backup and device transfer therefore never copy the database outside AD-11.
   - **Dependencies:** no dependency that needs network at runtime is added. Fonts and art are bundled assets.
-  - **CI:** CI fails the build when a merged release manifest contains `INTERNET`, or when `READ_SMS` appears in a flavor that has not opted into `src/sms/` (AD-13).
+  - **Enforcement:** the Gradle release-manifest check (`verify<Variant>Permissions`) runs on every release build, locally and in any workflow. It fails when a merged release manifest:
+    - contains `INTERNET`;
+    - contains any SMS permission (`READ_SMS`, `RECEIVE_SMS`, `SEND_SMS`, `RECEIVE_MMS`, `RECEIVE_WAP_PUSH`);
+    - lacks the platform-backup settings above (the check reads the referenced XML files, not just the attribute);
+    - declares a service guarded by `BIND_NOTIFICATION_LISTENER_SERVICE` in a flavor that has not opted into `src/notify/`;
+    - is in an opted-in flavor and lacks the `SENDTO smsto` `<queries>` entry.
+
+    The CI workflow (AD-13) adds a mutation test that proves each check still fails the build.
 
 ### AD-11: Backup is one offline file, replace-all
 
 - **Binds:** backup / restore, schema migrations, award unlocks
-- **Prevents:** partial or merged restores corrupting derived state, the evaluator or a scan writing while the database is swapped, archives from a newer app version or a corrupt file being half-read, a crash mid-restore losing the user's data, and restored flags lying about permissions.
+- **Prevents:** partial or merged restores corrupting derived state, the evaluator or a drain writing while the database is swapped, archives from a newer app version or a corrupt file being half-read, a crash mid-restore losing the user's data, and restored flags lying about permissions.
 - **Rule:**
   - **Export:** writes `budgetmane-backup-<yyyyMMdd-HHmmss>.zip` (device-local time; `exportedAt` is UTC ISO-8601) containing `manifest.json {format: 1, schemaVersion, appVersion, exportedAt}` and `budgetmane.sqlite` (made with `VACUUM INTO`). Any leftover `VACUUM INTO` target is deleted first. The file is unencrypted and is shared via the share sheet or saved through the file picker. The temporary zip and database copy are deleted on success, failure and cancel.
   - **Validation:** before anything changes, an archive is refused when its manifest `format` isn't 1, its `schemaVersion` is missing, not an integer or newer than the app's, or its database (opened read-only) fails `PRAGMA integrity_check`, has a `PRAGMA user_version` different from the manifest `schemaVersion`, or lacks any of the eight v1 tables (`transactions`, `categories`, `budgets`, `budget_limits`, `budget_resets`, `sender_rules`, `settings`, `award_unlocks`).
   - **Ownership:** `BackupService` alone runs the steps below. It owns `restoringProvider` (the in-memory restore-in-progress flag) and is the only code that sets or clears it. Only startup recovery reads the marker file.
   - **Import:** this is the only exception to AD-3 and to AD-8's never-revoked rule. Steps, in fixed order:
-    1. set `restoringProvider`, which scans (AD-9) and the celebration queue check; wait for `SmsImportNotifier`'s single-flight lock and hold it until the restore ends; pause `AwardEvaluator`
+    1. set `restoringProvider`, which drains (AD-9) and the celebration queue check; wait for `SmsImportNotifier`'s single-flight lock and hold it until the restore ends; pause `AwardEvaluator`
     2. `VACUUM INTO <appdir>/restore-backup.sqlite.tmp`, fsync, rename it to `restore-backup.sqlite`, and only then write the `restore-in-progress` marker file
     3. close the database
     4. delete the `-wal`, `-shm` and `-journal` files beside the database, and swap the validated file in by atomic rename
     5. open and migrate
-    6. reconcile `readSms` with the actual permission and flavor, reset `smsPermissionAsked` and `smsRationaleSeen`, clear `lastScanAt`, set `rescanAfterRestore`, and run `SenderRepository.applyRegistry()` (AD-9)
-    7. invalidate the database provider and its dependents; `BackupService`, `restoringProvider`, the scan lock and `AwardEvaluator` are never disposed
+    6. reconcile settings and sender rules, using only the capture state read in step 1 and no platform-channel call in this step:
+       - if the capture state is not `available`, set `readSms` to false;
+       - reset `notificationAccessAsked`;
+       - run `SenderRepository.applyRegistry()`.
+
+       `PendingStore` is left alone; its messages dedupe by `sourceHash` on the next drain.
+    7. invalidate the database provider and its dependents, after which `smsSenderMirrorProvider` re-pushes the restored keys (AD-9). `BackupService`, `restoringProvider`, the drain lock and `AwardEvaluator` are never disposed.
     8. resume the evaluator, which runs once
-    9. delete the marker, then `restore-backup.sqlite`; release the scan lock and clear `restoringProvider`
+    9. delete the marker, then `restore-backup.sqlite`; release the drain lock, clear `restoringProvider`, and call `drain()` once
   - **Rollback:**
     - A failure in steps 1–3 leaves the database untouched: delete any copy and marker, reopen if closed, resume the evaluator, release the lock and clear the flag.
     - A failure in steps 4–6: close, delete the `-wal`/`-shm`/`-journal` files, put `restore-backup.sqlite` back, reopen, invalidate as in step 7, resume the evaluator, delete the marker then the copy, release the lock and clear the flag. If putting it back fails, the copy and marker are kept for startup recovery.
@@ -221,11 +285,23 @@ flowchart TD
 ### AD-13: CI, signing and release follow GymMane's pipeline
 
 - **Binds:** builds, distribution, versioning
-- **Prevents:** unreproducible F-Droid builds, toolchain drift between machines, and flavors or keys that block switching between F-Droid and Play.
+- **Prevents:** unreproducible F-Droid builds, toolchain drift between machines, flavors or keys that block switching between F-Droid and Play, and stories marked done without the checks having run.
 - **Rule:**
   - **Pipeline:** GitHub Actions, modelled on GymMane's `build-apk.yml`. Flutter is pinned to one exact version (`FLUTTER_VERSION` in the workflow, which matches the Stack), with `pub get --enforce-lockfile`, a fixed `PUB_CACHE`, `--split-debug-info` and `--split-per-abi`.
-  - **Jobs:** analyze, test (including `architecture_test`, the drift migration tests, the AD-9 bank fixture and shared-vector tests, and the Kotlin JVM test), building every declared flavor, and the AD-10 manifest checks. A step regenerates the committed `*.g.dart` files and fails on any diff.
-  - **Build:** `flutter build apk --release --flavor fdroid --split-per-abi --split-debug-info=build/symbols`, with `default-flavor: fdroid` in `pubspec.yaml`. The F-Droid recipe matches `app-<abi>-fdroid-release.apk`. Native plugins in `pubspec.lock` get GymMane's `--build-id=none` treatment where needed.
+  - **When CI runs:** CI is on demand. `build.yml` runs only on `workflow_dispatch`, and `release.yml` runs on `v<semver>` tags (analyze, test, signed build). Nothing gates a push or a pull request.
+    - **Local gate:** before a story is marked done, its author runs `flutter analyze` (zero issues) and `flutter test` locally. A story that touches `android/` also runs the Kotlin JVM tests and `flutter build apk --release --flavor fdroid`, which runs the Gradle manifest check.
+    - **Before a release tag:** `build.yml` is dispatched on the commit to be tagged and must pass.
+    - **Always enforced:** the AD-10 manifest rules hold on every release build regardless, through the Gradle check.
+  - **`build.yml` jobs:**
+    - analyze;
+    - test, which covers `architecture_test`, the drift migration tests, the AD-9 bank fixture and shared-vector tests, and the Kotlin JVM tests (sender matching and the pure notification field extraction);
+    - building every declared flavor;
+    - the AD-10 manifest mutation test;
+    - a step that regenerates the committed `*.g.dart` files and fails on any diff;
+    - the reproducibility check.
+  - **Build:** `flutter build apk --release --flavor fdroid --split-per-abi --split-debug-info=build/symbols`, with `default-flavor: fdroid` in `pubspec.yaml`. The F-Droid recipe matches `app-<abi>-fdroid-release.apk`.
+    - **SQLite:** the `sqlite3` build hook compiles the vendored amalgamation in `third_party/sqlite/` with `--build-id=none`, so no prebuilt `libsqlite3.so` is downloaded or shipped. CI verifies the amalgamation hashes and the absence of prebuilt native libraries.
+    - **Other native plugins** in `pubspec.lock` get GymMane's `--build-id=none` treatment where needed.
   - **Signing:** done in CI from GitHub Secrets. `key.properties` and keystores are never committed. There is one `applicationId` and one signing key, and any later flavor reuses both.
   - **Distribution:** v1 ships only through F-Droid (reproducible build) and GitHub Releases APKs.
   - **Versioning:** `versionCode = flutter.versionCode × 10 + abi`. A release is triggered by a `v<semver>` tag.
@@ -237,13 +313,14 @@ flowchart TD
 | Entity names | `Transaction`, `Category`, `Budget`, `BudgetLimit`, `BudgetReset`, `SenderRule`, `AwardUnlock`, and `AppSettings` (a value object). Kharcha's names are kept (`direction: debit\|credit`, `status: auto\|review\|ignored\|manual`, `sourceHash`, `rawBody`). |
 | IDs | UUID v4 strings for entity ids. `Category.slug` is UNIQUE and stable. `awardId` is a stable slug from the catalog. |
 | Categories | Seeded from Kharcha's eight with stable slugs. Users may add, rename or archive (`archivedAt`), but never hard-delete while a category is referenced. `Transaction.categoryId` is non-null. The parser's slug resolves through `CategoryRepository`, and an unknown or archived slug falls back to `transfers`. Colours and icons live with the category in the seed and in `ui/theme`. |
-| Settings | `AppSettings` in `domain/settings/model/` is the only shape: `periodStartDay` (default 1), `defaultCurrency` (default `INR`), `autoAdd` (default true), `readSms` (default false), `lastScanAt` (nullable), `rescanAfterRestore` (default false), `smsPermissionAsked` (default false), `smsRationaleSeen` (default false), `onboardingDone` (default false), `theme` (`system | light | dark | amoled`, default `system`), `swipeHintSeen` (default false), `awardsShelfOpenedAt` (nullable). Each field has a default and a codec. The table is `settings(key TEXT PK, valueJson TEXT)`. `SettingsRepository` alone maps between them, and `settingsProvider` exposes `AppSettings`, never raw keys. A new setting means a new field. |
+| Settings | `AppSettings` in `domain/settings/model/` is the only shape: `periodStartDay` (default 1), `defaultCurrency` (default `INR`), `autoAdd` (default true), `readSms` (default false: import captured bank SMS), `notificationAccessAsked` (default false), `onboardingDone` (default false), `theme` (`system | light | dark | amoled`, default `system`), `swipeHintSeen` (default false), `awardsShelfOpenedAt` (nullable). Each field has a default and a codec. The table is `settings(key TEXT PK, valueJson TEXT)`. `SettingsRepository` alone maps between them, and `settingsProvider` exposes `AppSettings`, never raw keys. A new setting means a new field. Keys no longer in `AppSettings` are ignored when read. |
 | Validation | Entry validation (amount > 0, merchant required, currency valid) lives in the domain model constructors. Repositories reject invalid models. |
 | Time | `Clock` is injected from `domain/time/model/clock.dart`, and tests use a fixed clock. Local-time conversion happens only in `domain/time/rules/`. |
 | Files | `snake_case.dart`, one public type per file in `domain/`. Providers are named `<thing>Provider` and notifiers `<Thing>Notifier`. |
 | User-facing text | Only through `AppLocalizations` (gen-l10n, `lib/l10n/app_en.arb`). There are no string literals in `ui/`. Money uses `intl` `NumberFormat.currency(name: money.currency)`, and dates use `intl` `DateFormat`. |
 | Errors | Domain functions return values or throw typed `DomainError` subclasses. Repositories rethrow drift exceptions as `DataError`. The UI shows localized messages, never raw exceptions. |
-| Data at rest | The drift database relies on Android device encryption. No app-level encryption (no SQLCipher). |
+| Data at rest | The drift database relies on Android device encryption. No app-level encryption (no SQLCipher). Platform backup is off (AD-10). |
+| Extension points | Features register into ordered registries (`state/registries/`, such as the onboarding step registry). Shell slots come from the slot ids in `ui/shell/registrations.dart`. A feature never edits another feature's screen to add itself. |
 | Logging | `debugPrint`, debug builds only. No log files and no remote logging (AD-10). |
 | UI toolkit | The Material library that ships with the pinned Flutter SDK, styled with a GymMane-derived theme in `ui/theme/`. |
 | Licensing | GPLv3. Reused GymMane code keeps its headers. GymMane art (CC BY-SA 4.0) and Kharcha code (MIT) are attributed in `CREDITS.md`. |
@@ -255,15 +332,19 @@ flowchart TD
 | --- | --- |
 | Flutter (stable, pinned in CI) | 3.47.7 |
 | Dart | bundled with Flutter 3.47.7 (`sdk: ^3.13.0`) |
-| drift / drift_dev / drift_flutter | ^2.35.2 / ^2.35.1 / ^0.3.1 (`sqlite3_flutter_libs` is EOL and not used) |
+| drift / drift_dev / drift_flutter | ^2.35.2 / ^2.35.1 / ^0.3.1 (`sqlite3_flutter_libs` only as the transitive `0.6.0+eol` stub, never a direct dependency) |
+| SQLite (vendored amalgamation, built by the `sqlite3` hook) | 3.54.0 |
 | build_runner | ^2.16.1 |
+| flutter_lints / integration_test | ^6.0.0 / SDK |
+| phosphoricons_flutter (bundled icons, MIT) | ^1.1.1 |
 | flutter_riverpod | ^3.4.3 |
 | intl / flutter_localizations | ^0.20.3 / SDK |
 | archive / path_provider | ^4.5.2 / ^2.1.6 |
 | file_picker / share_plus | ^13.1.0 / ^13.3.1 (newer APIs than GymMane's, so port the backup code rather than copy it) |
 | uuid / crypto | ^4.6.0 / ^3.0.7 |
-| Android minSdk / targetSdk | 24 / 36 |
-| Kotlin (SmsChannel) | as bundled by the Flutter 3.47.7 template |
+| Android minSdk / targetSdk / compileSdk | 24 / 36 / 36 |
+| Kotlin Gradle plugin / AGP / Gradle | 2.4.0 / 9.1.0 / 9.3.1 |
+| androidx.core (`NotificationCompat`, `NotificationManagerCompat`), declared with Gradle `strictly` | 1.18.0 (1.19+ needs compileSdk 37) |
 
 ## Structural Seed
 
@@ -278,12 +359,13 @@ erDiagram
 
 ```mermaid
 flowchart LR
-  inbox[(Android SMS inbox)] --> ch[SmsChannel Kotlin: raw only]
-  ch --> scan[SmsImportNotifier.scan]
+  smsapp[(Default SMS app notifications)] --> nls[BankSmsListener Kotlin: raw only] --> pend[(PendingStore + mirror + seen-set)]
+  mirror[smsSenderMirrorProvider] -- setSenderKeys --> pend
+  pend --> ch[SmsChannel] --> drain[SmsImportNotifier.drain]
   paste[Paste SMS] --> repo
   manual[Manual entry] --> repo
-  scan --> repo[TransactionRepository<br/>dedupe on sourceHash]
-  parse[domain parseSms] --> scan
+  drain --> repo[TransactionRepository<br/>dedupe on sourceHash]
+  parse[domain parseSms] --> drain
   parse --> paste
   repo --> db[(drift DB)]
   db -- watch streams --> snap[gameSnapshotProvider]
@@ -295,16 +377,17 @@ flowchart LR
 
 ```text
 lib/
-  main.dart
-  domain/      # <area>/{model,rules}/ for money, time, ledger, budget, game, parsing, settings
-  data/        # db/ (drift tables, migrations, schema snapshots), repositories/, sms/, backup/
-  state/       # providers, notifiers, commands/, award_evaluator.dart
-  ui/          # screens/, widgets/ (health_bar, xp_bar, award_medal), theme/
-  l10n/        # app_en.arb (gen-l10n)
-android/app/src/sms/      # SmsChannel + READ_SMS manifest; opted into by flavors
-android/app/src/fdroid/   # the only v1 flavor overlay (includes sms)
-.github/workflows/        # build.yml per AD-13
-test/                     # architecture_test.dart, domain/, data/, drift schema tests, fixtures/sms/<bankId>.yaml
+  main.dart    # composition root
+  domain/      # <area>/{model,rules}/ for money, time, ledger, budget, game, parsing, settings, errors
+  data/        # db/ (drift tables, migrations, schema snapshots), repositories/, errors/, sms/, backup/
+  state/       # providers, notifiers, commands/, registries/, award_evaluator.dart
+  ui/          # shell/ (registrations.dart), screens/, widgets/ (health_bar, xp_bar, award_medal), animation/, theme/
+  l10n/        # app_en.arb + generated app_localizations*.dart (gen-l10n)
+android/app/src/notify/   # BankSmsListener, PendingStore, SmsChannel + listener service and <queries> manifest; opted into by flavors
+android/app/src/fdroid/   # the only v1 flavor overlay (includes notify)
+third_party/sqlite/       # vendored SQLite amalgamation (AD-13)
+.github/workflows/        # build.yml (on demand) and release.yml (v* tags), AD-13
+test/                     # architecture_test.dart, domain/, data/, drift schema tests, fixtures/sms/<bankId>.yaml, fixtures/sender_normalisation.yaml
 ```
 
 **Repository ownership:**
@@ -316,9 +399,9 @@ test/                     # architecture_test.dart, domain/, data/, drift schema
 - `AwardRepository`: award_unlocks
 - `BackupService`: whole-database export and import, under AD-11
 
-**Environments:** there is no server, so the only environments are debug and release builds. The only v1 flavor is `fdroid` (F-Droid reproducible builds, plus GitHub Releases APKs), which includes SMS. Fastlane metadata follows GymMane's layout.
+**Environments:** there is no server, so the only environments are debug and release builds. The only v1 flavor is `fdroid` (F-Droid reproducible builds, plus GitHub Releases APKs), which includes SMS capture. Fastlane metadata follows GymMane's layout.
 
-**Bootstrap:** the current repository is a `dart create` console template. It gets replaced with `flutter create --platforms=android --org <org>` before the first story.
+**Bootstrap:** done in Story 1.1 (`flutter create --platforms=android`). The code now owns the tree.
 
 ## Deferred
 
@@ -329,9 +412,13 @@ test/                     # architecture_test.dart, domain/, data/, drift schema
 | Home-screen widget, budget alert notifications | Optional features. A widget must use AD-2's single disposable-snapshot exception. Background alerts must compute through `domain/` rules, never stored HP. |
 | Migration to `material_ui` 1.0 (out of the SDK) | Stays on the SDK Material of pinned 3.47.7. Revisit when the Flutter pin moves to a release that deprecates the SDK library. |
 | Additional languages | gen-l10n is in place, so translations are additive. |
-| Android 17 OTP filtering | Apps targeting API 37 can't see OTP-bearing SMS for 3 hours, and they reappear with their original `date`. Before `targetSdk` moves past 36, widen AD-9's incremental overlap to at least 3 hours. |
-| RCS bank messages | Stored by Google Messages and invisible to `READ_SMS`. Paste covers them. Revisit if banks move alerts to RCS. |
-| Google developer verification | Enforcement covers sideloaded and F-Droid installs and reaches India in 2027. Decide on registering the `applicationId` and key before then. |
+| RCS bank messages | Google Messages posts notifications for them too, so they are captured when the sender name normalises to a valid `senderKey`. Branded sender names with spaces are dropped; paste covers them. Revisit if banks move alerts to RCS. |
+| Android 15+ sensitive-notification redaction | Untrusted listeners get notifications that the system marks sensitive (mostly OTPs) redacted. A redacted message has an empty sender, so it is discarded at Match and can be pasted. Revisit if fixtures show real misses. |
+| OEM battery managers unbinding the listener | The AD-9 component toggle recovers a listener whose binding the system has dropped. It can't help when the system still holds a binding to a killed process; the next system rebind does. A "keep BudgetMane running" help page per OEM can follow if users report gaps. |
+| SMS-app notification title forms | A sender saved as a contact, or a title the SMS app rewrites, normalises to an invalid or unknown key and is dropped; paste covers it. The Story 3.8 device spike records the real forms in the shared vector. Revisit with its results. |
+| Captures after a backup's date | Restoring an older backup loses SMS imports acked after it was taken (there is no inbox to rescan). The restore confirm copy says so; paste covers them. |
+| UPI and bank app push notifications | Out of v1 scope (SMS app only). A later capture source would add a package allow-list and its own format rows. |
+| Google developer verification | Started 2026-09-30 in four countries, with a global rollout in 2027 (no India date yet). Unregistered apps stay installable through the advanced flow. Registering the existing `applicationId` and key covers both F-Droid and GitHub, since F-Droid ships the developer-signed APK. Decide before the 2027 rollout. |
 | Timezone travel edge cases | Local-time period math is the v1 rule (AD-6). Revisit if bars shift while users travel. |
 | Recurring transactions, account transfers, an accounts entity | Not in Kharcha v1. If added, they must feed AD-5 through `Transaction` rows. |
-| Google Play distribution (`play` flavor, READ_SMS declaration) | Post-v1. It is additive under AD-9 and AD-13: a new flavor that opts into `src/sms/` only after approval and reuses the `applicationId` and key. |
+| Google Play distribution (`play` flavor) | Post-v1 and a risk, not an additive step. Play's SMS policy forbids getting SMS data by "alternative methods", which covers notification access. A `play` flavor therefore does **not** opt into `src/notify/` and ships paste-only. Capture on Play would need the "SMS-based money management" exception, granted after review. That exception covers `READ_SMS`/`RECEIVE_SMS`, so taking it means amending AD-9 and AD-10 first. The flavor reuses the `applicationId` and key (AD-13). |

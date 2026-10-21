@@ -111,29 +111,26 @@ jobs:
       - name: Configure Gradle
         run: flutter build apk --config-only
 
+      # The Kotlin JVM tests of the notify source set (AD-13): the shared sender vector
+      # (test/fixtures/sender_normalisation.yaml), notification field extraction,
+      # PendingStore and the recovery guard. No Robolectric.
+      - name: Kotlin JVM tests
+        working-directory: android
+        run: ./gradlew :app:testFdroidDebugUnitTest
+
       # assembleRelease builds the release variant of every declared flavor. Each one runs
-      # verify<Variant>Permissions, which fails on INTERNET, or on READ_SMS in a flavor
-      # that is not in smsFlavors (AD-10).
+      # verify<Variant>Permissions, which fails on INTERNET or any SMS permission, missing
+      # platform-backup rules, a notification listener outside notifyFlavors, or a notify
+      # flavor without the SENDTO smsto <queries> entry (AD-10).
       - name: Assemble release variants
         working-directory: android
         run: ./gradlew :app:assembleRelease
 
-      # Prove the check still bites: each forbidden permission must fail the release build.
-      - name: Manifest check rejects forbidden permissions
+      # Prove each check still bites: every mutation must fail the release build. It also
+      # builds a throwaway flavor outside notifyFlavors, so src/noNotify/ compiles.
+      - name: Manifest check rejects each mutation
         working-directory: android
-        run: |
-          manifest=app/src/main/AndroidManifest.xml
-          for permission in INTERNET READ_SMS; do
-            sed -i "s|<manifest xmlns:android=\"http://schemas.android.com/apk/res/android\">|&<uses-permission android:name=\"android.permission.$permission\"/>|" "$manifest"
-            grep -q "android.permission.$permission" "$manifest"
-            if ./gradlew :app:assembleRelease > "$RUNNER_TEMP/$permission.log" 2>&1; then
-              echo "::error::assembleRelease passed with $permission in the release manifest"
-              exit 1
-            fi
-            grep -q "android.permission.$permission" "$RUNNER_TEMP/$permission.log"
-            grep -q "fdroidRelease manifest declares forbidden permissions" "$RUNNER_TEMP/$permission.log"
-            git checkout -- "$manifest"
-          done
+        run: bash ../tool/ci/check_manifest_mutations.sh
 
   # AD-13 reproducibility proof (Story 1.7, docs/spikes/fdroid-repro.md). Two independent
   # runners build the release APKs from the same commit at the workspace path F-Droid

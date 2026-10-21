@@ -1107,6 +1107,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'You can change this later in Settings.'**
   String get onboardingThemeBody;
+
+  /// Debug builds only (Story 3.8): You tab row that opens the notification-access settings. Story 3.10 replaces it with the real SMS capture UI.
+  ///
+  /// In en, this message translates to:
+  /// **'Debug: open SMS capture settings'**
+  String get smsDebugOpenCaptureSettings;
 }
 
 class _AppLocalizationsDelegate

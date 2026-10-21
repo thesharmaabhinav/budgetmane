@@ -20,8 +20,8 @@ A vision to realize: one offline Android app that combines Kharcha's ledger, ban
   - **intent:** The user can add, edit and delete debit or credit transactions with a category, merchant, amount in any currency, and an optional user-entered converted amount.
   - **success:** A valid entry updates the health bar of the matching-currency budget immediately. An entry with amount ≤ 0, no merchant or an invalid currency is rejected with a localized message.
 - **CAP-2**
-  - **intent:** On builds with SMS access, the user can import transactions from the SMS of any Indian bank, read from chosen senders. High-confidence parses are added automatically, and the rest wait for review.
-  - **success:** Default sender rules are seeded for every covered bank. For a fixture set of real debit and credit SMS per covered bank, each message parses to the correct amount and direction. The first scan covers 90 days. Parses at confidence ≥ 0.9 land as counted only when auto-add is on, and all others land in review. Rescanning the same inbox creates no duplicates, and a deleted import never reappears. Scans run at onboarding, on app resume and on "Read new SMS".
+  - **intent:** On builds with SMS capture, the user can import transactions from the bank SMS of any Indian bank as they arrive, captured from the default SMS app's notifications for chosen senders. The app never reads the SMS inbox. High-confidence parses are added automatically, and the rest wait for review.
+  - **success:** Default sender rules are seeded for every covered bank. For a fixture set of real debit and credit SMS per covered bank, each message parses to the correct amount and direction. Capture starts when the user turns on notification access, and matching notifications still on screen at that moment are imported. Messages captured while the app is closed are imported on the next resume; while the app is open they land within seconds. Parses at confidence ≥ 0.9 land as counted only when auto-add is on, and all others land in review. Capturing the same message again creates no duplicate, and a deleted import never reappears. Older messages are imported by paste (CAP-3).
 - **CAP-3**
   - **intent:** On every build, the user can paste an SMS text to create a transaction.
   - **success:** A pasted SMS always lands in review, dated at paste time (editable). Pasting the same text from the same sender twice creates one row.
@@ -47,13 +47,13 @@ A vision to realize: one offline Android app that combines Kharcha's ledger, ban
   - **intent:** The user can export all data to one file and restore it on any device.
   - **success:** Export writes a single zip that can be shared or saved. Restoring it on a fresh install reproduces identical bars, XP, streaks and awards. A backup from a newer schema is refused. Restore replaces all data and never merges.
 - **CAP-11**
-  - **intent:** The user completes onboarding and can set period start day, default currency, auto-add, SMS reading and theme.
+  - **intent:** The user completes onboarding and can set period start day, default currency, auto-add, SMS capture and theme.
   - **success:** Changing the period start day (1–31, clamped to month length) re-derives every bar and game stat from history. New entries default to the default currency.
 
 ## Constraints
 
 - No network, ever. Release builds declare no `INTERNET` permission, and there are no FX lookups, telemetry or runtime-fetched assets. CI enforces this.
-- Android only, built with Flutter. v1 is distributed only through F-Droid (reproducible builds) and GitHub Releases APKs, both with SMS inbox reading. Paste SMS works in every build.
+- Android only, built with Flutter. v1 is distributed only through F-Droid (reproducible builds) and GitHub Releases APKs, both with SMS capture through notification access. No build declares READ_SMS or any other SMS permission. Paste SMS works in every build.
 - India is the primary market. The parser targets Indian bank SMS formats, and the default currency is INR.
 - The database relies on Android device encryption at rest. There is no app-level database encryption.
 - The ledger is the single source of truth. HP, max HP, carry, totals, XP, level and streaks are always derived and never persisted.
@@ -76,15 +76,16 @@ A vision to realize: one offline Android app that combines Kharcha's ledger, ban
 
 ## Success signal
 
-- On a fresh `fdroid` release install with no network permission, a user imports 90 days of bank SMS, reviews the uncertain ones, and sets a budget. The health bar drops by exactly the counted spend. Deleting one transaction restores the HP and XP. A backup restored on a second device shows identical bars, XP, streaks and awards.
+- On a fresh `fdroid` release install with no network or SMS permission, a user turns on SMS capture, sees new bank SMS land automatically or in review, pastes an older one, and sets a budget. The health bar drops by exactly the counted spend. Deleting one transaction restores the HP and XP. A backup restored on a second device shows identical bars, XP, streaks and awards.
 
 ## Assumptions
 
 - The Why is inferred as a vision of merging Kharcha and GymMane. The source states scope, not motivation.
 - Single user and single device, with no login.
 - The home widget and alert notifications are out of v1. The spine lists them as optional and deferred.
-- iOS is out of scope. The spine targets Android only, and SMS import is Android-specific.
+- iOS is out of scope. The spine targets Android only, and SMS capture is Android-specific.
 - "Every Indian bank" means all RBI scheduled commercial banks (public sector, private sector, small finance, payments, and foreign banks with Indian retail), plus regional rural and cooperative banks through generic patterns, verified against whatever samples exist for them.
+- Bank SMS are captured from the notification the default SMS app posts. A message that posts no notification (conversation open, notifications blocked, listener unbound by the OEM) is missed and can be pasted.
 - The game catalog (`game-catalog.md`) was authored here at your request. Its numbers are a first tuning pass.
 
 ## Open Questions

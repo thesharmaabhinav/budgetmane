@@ -12,7 +12,8 @@ const Object _unset = Object();
 ///
 /// Each field has a default and a JSON codec ([toJson] and
 /// [AppSettings.fromJson]). Storage keys are the field names. A new setting
-/// means a new field here.
+/// means a new field here. Keys that are no longer fields (such as the
+/// retired inbox-scan settings) are ignored when read.
 final class AppSettings {
   /// Throws [InvalidPeriodStartDayError] when [periodStartDay] is outside
   /// 1–31 and [InvalidCurrencyError] when [defaultCurrency] is not an
@@ -22,10 +23,7 @@ final class AppSettings {
     this.defaultCurrency = defaultCurrencyCode,
     this.autoAdd = true,
     this.readSms = false,
-    this.lastScanAt,
-    this.rescanAfterRestore = false,
-    this.smsPermissionAsked = false,
-    this.smsRationaleSeen = false,
+    this.notificationAccessAsked = false,
     this.onboardingDone = false,
     this.theme = ThemeChoice.system,
     this.swipeHintSeen = false,
@@ -40,7 +38,8 @@ final class AppSettings {
   }
 
   /// Decodes [json], keyed by field name. A missing, mistyped or invalid
-  /// value takes that field's default; the other fields still load.
+  /// value takes that field's default; the other fields still load. Unknown
+  /// keys are ignored.
   factory AppSettings.fromJson(Map<String, Object?> json) {
     final defaults = AppSettings();
     bool flag(String key, bool fallback) => switch (json[key]) {
@@ -62,16 +61,10 @@ final class AppSettings {
       },
       autoAdd: flag(_kAutoAdd, defaults.autoAdd),
       readSms: flag(_kReadSms, defaults.readSms),
-      lastScanAt: epochMs(_kLastScanAt),
-      rescanAfterRestore: flag(
-        _kRescanAfterRestore,
-        defaults.rescanAfterRestore,
+      notificationAccessAsked: flag(
+        _kNotificationAccessAsked,
+        defaults.notificationAccessAsked,
       ),
-      smsPermissionAsked: flag(
-        _kSmsPermissionAsked,
-        defaults.smsPermissionAsked,
-      ),
-      smsRationaleSeen: flag(_kSmsRationaleSeen, defaults.smsRationaleSeen),
       onboardingDone: flag(_kOnboardingDone, defaults.onboardingDone),
       theme: switch (json[_kTheme]) {
         final String name =>
@@ -90,10 +83,7 @@ final class AppSettings {
   static const String _kDefaultCurrency = 'defaultCurrency';
   static const String _kAutoAdd = 'autoAdd';
   static const String _kReadSms = 'readSms';
-  static const String _kLastScanAt = 'lastScanAt';
-  static const String _kRescanAfterRestore = 'rescanAfterRestore';
-  static const String _kSmsPermissionAsked = 'smsPermissionAsked';
-  static const String _kSmsRationaleSeen = 'smsRationaleSeen';
+  static const String _kNotificationAccessAsked = 'notificationAccessAsked';
   static const String _kOnboardingDone = 'onboardingDone';
   static const String _kTheme = 'theme';
   static const String _kSwipeHintSeen = 'swipeHintSeen';
@@ -112,20 +102,12 @@ final class AppSettings {
   /// Add confidently parsed SMS without review.
   final bool autoAdd;
 
-  /// Read the SMS inbox.
+  /// Import captured bank SMS.
   final bool readSms;
 
-  /// Last inbox scan, UTC epoch milliseconds.
-  final int? lastScanAt;
-
-  /// Rescan the inbox after a backup restore.
-  final bool rescanAfterRestore;
-
-  /// The SMS permission was ever requested.
-  final bool smsPermissionAsked;
-
-  /// The Android permission rationale was ever true.
-  final bool smsRationaleSeen;
+  /// The user was ever sent to the notification-access settings. With API
+  /// 33+ and capture still off, the UI shows the restricted-settings steps.
+  final bool notificationAccessAsked;
 
   /// First-run onboarding finished.
   final bool onboardingDone;
@@ -139,16 +121,13 @@ final class AppSettings {
   final int? awardsShelfOpenedAt;
 
   /// A copy with the given fields replaced, validated like the constructor.
-  /// Pass `null` to clear [lastScanAt] or [awardsShelfOpenedAt].
+  /// Pass `null` to clear [awardsShelfOpenedAt].
   AppSettings copyWith({
     int? periodStartDay,
     String? defaultCurrency,
     bool? autoAdd,
     bool? readSms,
-    Object? lastScanAt = _unset,
-    bool? rescanAfterRestore,
-    bool? smsPermissionAsked,
-    bool? smsRationaleSeen,
+    bool? notificationAccessAsked,
     bool? onboardingDone,
     ThemeChoice? theme,
     bool? swipeHintSeen,
@@ -158,12 +137,8 @@ final class AppSettings {
     defaultCurrency: defaultCurrency ?? this.defaultCurrency,
     autoAdd: autoAdd ?? this.autoAdd,
     readSms: readSms ?? this.readSms,
-    lastScanAt: identical(lastScanAt, _unset)
-        ? this.lastScanAt
-        : lastScanAt as int?,
-    rescanAfterRestore: rescanAfterRestore ?? this.rescanAfterRestore,
-    smsPermissionAsked: smsPermissionAsked ?? this.smsPermissionAsked,
-    smsRationaleSeen: smsRationaleSeen ?? this.smsRationaleSeen,
+    notificationAccessAsked:
+        notificationAccessAsked ?? this.notificationAccessAsked,
     onboardingDone: onboardingDone ?? this.onboardingDone,
     theme: theme ?? this.theme,
     swipeHintSeen: swipeHintSeen ?? this.swipeHintSeen,
@@ -178,10 +153,7 @@ final class AppSettings {
     _kDefaultCurrency: defaultCurrency,
     _kAutoAdd: autoAdd,
     _kReadSms: readSms,
-    _kLastScanAt: lastScanAt,
-    _kRescanAfterRestore: rescanAfterRestore,
-    _kSmsPermissionAsked: smsPermissionAsked,
-    _kSmsRationaleSeen: smsRationaleSeen,
+    _kNotificationAccessAsked: notificationAccessAsked,
     _kOnboardingDone: onboardingDone,
     _kTheme: theme.name,
     _kSwipeHintSeen: swipeHintSeen,
@@ -195,10 +167,7 @@ final class AppSettings {
       other.defaultCurrency == defaultCurrency &&
       other.autoAdd == autoAdd &&
       other.readSms == readSms &&
-      other.lastScanAt == lastScanAt &&
-      other.rescanAfterRestore == rescanAfterRestore &&
-      other.smsPermissionAsked == smsPermissionAsked &&
-      other.smsRationaleSeen == smsRationaleSeen &&
+      other.notificationAccessAsked == notificationAccessAsked &&
       other.onboardingDone == onboardingDone &&
       other.theme == theme &&
       other.swipeHintSeen == swipeHintSeen &&
@@ -210,10 +179,7 @@ final class AppSettings {
     defaultCurrency,
     autoAdd,
     readSms,
-    lastScanAt,
-    rescanAfterRestore,
-    smsPermissionAsked,
-    smsRationaleSeen,
+    notificationAccessAsked,
     onboardingDone,
     theme,
     swipeHintSeen,

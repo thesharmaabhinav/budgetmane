@@ -10,10 +10,7 @@ AppSettings nonDefaultSettings() => AppSettings(
   defaultCurrency: 'EUR',
   autoAdd: false,
   readSms: true,
-  lastScanAt: 1760000000000,
-  rescanAfterRestore: true,
-  smsPermissionAsked: true,
-  smsRationaleSeen: true,
+  notificationAccessAsked: true,
   onboardingDone: true,
   theme: ThemeChoice.amoled,
   swipeHintSeen: true,
@@ -28,10 +25,7 @@ void main() {
       expect(s.defaultCurrency, 'INR');
       expect(s.autoAdd, isTrue);
       expect(s.readSms, isFalse);
-      expect(s.lastScanAt, isNull);
-      expect(s.rescanAfterRestore, isFalse);
-      expect(s.smsPermissionAsked, isFalse);
-      expect(s.smsRationaleSeen, isFalse);
+      expect(s.notificationAccessAsked, isFalse);
       expect(s.onboardingDone, isFalse);
       expect(s.theme, ThemeChoice.system);
       expect(s.swipeHintSeen, isFalse);
@@ -90,10 +84,7 @@ void main() {
         'defaultCurrency',
         'autoAdd',
         'readSms',
-        'lastScanAt',
-        'rescanAfterRestore',
-        'smsPermissionAsked',
-        'smsRationaleSeen',
+        'notificationAccessAsked',
         'onboardingDone',
         'theme',
         'swipeHintSeen',
@@ -126,12 +117,27 @@ void main() {
         'INR',
       );
       expect(AppSettings.fromJson({'autoAdd': 'false'}).autoAdd, isTrue);
-      expect(AppSettings.fromJson({'lastScanAt': 'soon'}).lastScanAt, isNull);
+      expect(
+        AppSettings.fromJson({'notificationAccessAsked': 1})
+            .notificationAccessAsked,
+        isFalse,
+      );
       expect(AppSettings.fromJson({'theme': 2}).theme, ThemeChoice.system);
     });
 
     test('unknown keys are ignored', () {
       expect(AppSettings.fromJson({'unknown': 1}), AppSettings());
+      // The inbox-scan settings retired by Story 3.8.
+      expect(
+        AppSettings.fromJson({
+          'lastScanAt': 1760000000000,
+          'rescanAfterRestore': true,
+          'smsPermissionAsked': true,
+          'smsRationaleSeen': true,
+        }),
+        AppSettings(),
+      );
+      expect(AppSettings().toJson().keys, isNot(contains('lastScanAt')));
     });
   });
 
@@ -143,10 +149,9 @@ void main() {
 
     test('clears and keeps nullable fields', () {
       final s = nonDefaultSettings();
-      expect(s.copyWith().lastScanAt, s.lastScanAt);
-      expect(s.copyWith(lastScanAt: null).lastScanAt, isNull);
+      expect(s.copyWith().awardsShelfOpenedAt, s.awardsShelfOpenedAt);
       expect(s.copyWith(awardsShelfOpenedAt: null).awardsShelfOpenedAt, isNull);
-      expect(s.copyWith(lastScanAt: 5).lastScanAt, 5);
+      expect(s.copyWith(awardsShelfOpenedAt: 5).awardsShelfOpenedAt, 5);
     });
   });
 

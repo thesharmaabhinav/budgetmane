@@ -11,6 +11,7 @@ import 'state/categories/categories_provider.dart';
 import 'state/database_provider.dart';
 import 'state/onboarding/onboarding_draft_provider.dart';
 import 'state/settings/settings_provider.dart';
+import 'state/sms/sms_import_notifier.dart';
 import 'ui/animation/damage_queue.dart';
 import 'ui/screens/onboarding/onboarding_screen.dart';
 import 'ui/shell/app_shell.dart';
@@ -37,6 +38,8 @@ Future<void> main() async {
 /// the table is empty, and loads the stored settings before the first frame,
 /// so the stored theme shows without a flash. A [DataError] while seeding or
 /// loading is logged in debug builds only and leaves the defaults in place.
+/// It then creates `SmsImportNotifier`, which asks Kotlin to recover the SMS
+/// listener.
 Future<ProviderContainer> bootstrap(AppDatabase db) async {
   final container = ProviderContainer(
     overrides: [databaseProvider.overrideWithValue(db)],
@@ -51,6 +54,8 @@ Future<ProviderContainer> bootstrap(AppDatabase db) async {
   } on DataError catch (error) {
     if (kDebugMode) debugPrint('Settings failed to load: $error');
   }
+  // Created once here, so listener recovery runs at start (and on resume).
+  container.read(smsImportNotifierProvider);
   return container;
 }
 

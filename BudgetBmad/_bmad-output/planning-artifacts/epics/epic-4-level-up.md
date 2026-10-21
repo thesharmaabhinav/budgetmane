@@ -56,7 +56,7 @@ So that XP and award rules never define "logged", "eligible", or "window" differ
 **Given** `isDayLogged(date)` and `logStreak`
 **When** they are evaluated
 **Then** a day is logged if any counted transaction has `createdAt` (never `occurredAt`) on local `date`, and `logStreak` counts consecutive logged days ending today or yesterday
-**And** per FR28 ("a created transaction"), imported rows count too, including ones auto-added by a scan
+**And** per FR28 ("a created transaction"), imported rows count too, including ones auto-added by an SMS import
 
 **Given** `isImported(t)`
 **When** it is evaluated

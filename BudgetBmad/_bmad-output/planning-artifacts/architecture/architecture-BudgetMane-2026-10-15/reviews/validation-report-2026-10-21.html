@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Spine Validation Report</title>
+<style>
+:root{--bg:#fafaf8;--fg:#1d1d1b;--muted:#6b6b66;--card:#fff;--line:#e4e2dc;--crit:#b3261e;--high:#c4610a;--med:#7a6a00;--ok:#2e7d32;--accent:#3b4cca}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#151514;--fg:#ecebe6;--muted:#a3a29b;--card:#1f1f1d;--line:#34332f;--crit:#ff8a80;--high:#ffb366;--med:#e6d36a;--ok:#81c784;--accent:#9fa8ff}}
+:root[data-theme="dark"]{--bg:#151514;--fg:#ecebe6;--muted:#a3a29b;--card:#1f1f1d;--line:#34332f;--crit:#ff8a80;--high:#ffb366;--med:#e6d36a;--ok:#81c784;--accent:#9fa8ff}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.55 system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:900px;margin:0 auto;padding:32px 16px 64px}
+h1{font-size:26px;margin:0 0 4px}h2{font-size:19px;margin:36px 0 12px;border-bottom:1px solid var(--line);padding-bottom:6px}
+.meta{color:var(--muted);font-size:13px}
+.verdict{background:var(--card);border:1px solid var(--line);border-left:5px solid var(--crit);border-radius:8px;padding:16px 18px;margin:20px 0}
+.verdict b{color:var(--crit)}
+table{width:100%;border-collapse:collapse;font-size:14px;background:var(--card);border:1px solid var(--line);border-radius:8px;overflow:hidden}
+th,td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:left}th{color:var(--muted);font-weight:600}
+td.n{text-align:center;font-variant-numeric:tabular-nums}
+.wrap{overflow-x:auto}
+.f{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:12px 16px;margin:10px 0}
+.f h3{margin:0 0 6px;font-size:15px}
+.tag{display:inline-block;font-size:11px;font-weight:700;padding:1px 7px;border-radius:10px;margin-right:6px;color:#fff;vertical-align:1px}
+.c .tag{background:var(--crit)}.h .tag{background:var(--high)}
+.c{border-left:4px solid var(--crit)}.h{border-left:4px solid var(--high)}
+.by{color:var(--muted);font-size:12px}
+.fix{margin-top:6px}.fix::before{content:"Fix: ";font-weight:600;color:var(--accent)}
+code{font:13px ui-monospace,Consolas,monospace;background:color-mix(in srgb,var(--line) 55%,transparent);padding:1px 4px;border-radius:4px}
+details{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:10px 16px;margin:10px 0}
+summary{cursor:pointer;font-weight:600}
+li{margin:4px 0}
+.ok li::marker{color:var(--ok)}
+</style>
+</head>
+<body><main>
+<h1>Spine validation: BudgetMane</h1>
+<div class="meta">2026-10-21 · <code>ARCHITECTURE-SPINE.md</code> (amended for notification-listener pivot, uncommitted) · lint: 0 findings · 4 independent reviewers · spine not modified</div>
+
+<div class="verdict"><b>Not ready for Epic 3.</b> AD-1 to AD-8 and AD-12 hold and match the shipped Epics 1–2 code. The rewritten AD-9 leaves the native capture state undefined: the sender-key mirror, the seen-set, <code>PendingStore</code> ids and <code>dropped</code>. It also relies on two Android API assumptions that the platform contradicts. Close the critical findings and the AD-9 high findings before Story 3.8 starts.</div>
+
+<div class="wrap"><table>
+<tr><th>Reviewer</th><th>Verdict</th><th>C</th><th>H</th><th>M</th><th>L</th><th>File</th></tr>
+<tr><td>Rubric walker</td><td>pass-with-fixes</td><td class="n">1</td><td class="n">2</td><td class="n">8</td><td class="n">11</td><td><code>review-rubric-validate.md</code></td></tr>
+<tr><td>Versions &amp; reality</td><td>pass-with-fixes</td><td class="n">0</td><td class="n">3</td><td class="n">6</td><td class="n">5</td><td><code>review-versions-validate.md</code></td></tr>
+<tr><td>Adversary</td><td>not ready (AD-9)</td><td class="n">2</td><td class="n">4</td><td class="n">6</td><td class="n">6</td><td><code>review-adversary-validate.md</code></td></tr>
+<tr><td>Drift / brownfield</td><td>pass-with-fixes</td><td class="n">0</td><td class="n">3</td><td class="n">7</td><td class="n">9</td><td><code>review-drift-validate.md</code></td></tr>
+</table></div>
+<p class="meta">The counts are each reviewer's own. The findings below are deduplicated across reviewers.</p>
+
+<h2>Critical</h2>
+<div class="f c"><h3><span class="tag">C1</span>The sender-key mirror has no defined lifetime, and Dart never re-checks the sender</h3>
+<div class="by">AD-9 Mirror, AD-2 · rubric, adversary, drift</div>
+<ul>
+<li>The spine never says whether the mirror is saved to disk or when it is pushed apart from rule changes. After a reboot or an OEM kill, the listener can start with an empty mirror and drop every bank SMS silently. That breaks CAP-2.</li>
+<li>The drain never checks a captured message's <code>senderKey</code> against the active <code>SenderRule</code>s, so a sender the user removed is still imported until the mirror catches up.</li>
+<li>AD-2's closed list of persisted facts says nothing about the native stores (<code>PendingStore</code>, the mirror, the seen-set).</li>
+</ul>
+<div class="fix">Persist the mirror next to <code>PendingStore</code> and push it on app start, in onboarding and on every rule change. Make the drain discard messages whose <code>senderKey</code> isn't active. Extend AD-2 to name the native capture stores as disposable caches that are not game state.</div></div>
+
+<div class="f c"><h3><span class="tag">C2</span>Re-posted notifications create duplicate rows and bring ignored rows back</h3>
+<div class="by">AD-9 Fields / Importing · adversary, rubric</div>
+<p>In the fallback path <code>receivedAtMs = postTime</code>, which changes on every re-post. The 500-entry seen-set is not said to survive a process restart, so the same SMS gets a new <code>sourceHash</code>. That defeats deduplication and tombstones.</p>
+<div class="fix">Persist the seen-set, or hash fallback messages without <code>postTime</code> and dedupe on <code>(senderKey, normalizeBody)</code> within a time window.</div></div>
+
+<h2>High</h2>
+<div class="f h"><h3><span class="tag">H1</span><code>requestRebind</code> does not recover an OEM-killed listener</h3><div class="by">AD-9 Connect, Deferred · versions</div>
+<p>AOSP <code>ManagedServices.setComponentState</code> does nothing unless the app called <code>requestUnbind</code> first.</p>
+<div class="fix">Toggle the listener component with <code>setComponentEnabledSetting</code>, or call unbind then rebind. Confirm on a device spike, and correct the Deferred row.</div></div>
+
+<div class="f h"><h3><span class="tag">H2</span><code>getDefaultSmsPackage()</code> returns null on API 30+ without <code>&lt;queries&gt;</code></h3><div class="by">AD-9 Filter · versions</div>
+<p>Without the <code>&lt;queries&gt;</code> entry, every notification is rejected while access shows as granted.</p>
+<div class="fix">The <code>src/notify/</code> manifest declares <code>&lt;queries&gt;</code> for <code>android.provider.Telephony.SMS_DELIVER</code>, and the AD-10 CI check asserts it is present. A null default package is discarded and reported in <code>status()</code>.</div></div>
+
+<div class="f h"><h3><span class="tag">H3</span>The Deferred Google Play row contradicts Play's SMS policy</h3><div class="by">Deferred · versions</div>
+<p>Play forbids getting SMS data through "alternative methods". Reading bank SMS through notification access is such a method, and no separate Play policy for notification access was found. This weakens the first reason the change proposal gives for the pivot ("store / policy risk"). The privacy reason still stands.</p>
+<div class="fix">Rewrite the row: a <code>play</code> flavor ships paste-only, or applies for the "SMS-based money management" exception. Record this as a risk in the memlog and the SPEC, and decide whether the pivot rationale needs restating.</div></div>
+
+<div class="f h"><h3><span class="tag">H4</span>Turning capture off doesn't stop the listener</h3><div class="by">AD-9 Mirror, Settings · rubric, adversary</div>
+<p>With <code>readSms = false</code>, the listener keeps buffering up to 2000 messages and imports them later, which contradicts AD-9's own Prevents line. The mirror push is not tied to onboarding, so messages still on screen at grant time can be dropped.</p>
+<div class="fix">Push an empty mirror (or a disabled flag) whenever capture is off, and clear <code>PendingStore</code>. Push the mirror before <code>openSmsCaptureSettings()</code> in onboarding.</div></div>
+
+<div class="f h"><h3><span class="tag">H5</span>A message the repository rejects is never acked</h3><div class="by">AD-9 Outcomes · rubric</div>
+<p>A validation failure counts as <em>failed</em>, so the message is retried on every drain and pushes real messages toward <code>dropped</code>.</p>
+<div class="fix">Count a domain-validation rejection as <em>processed</em> (unparsed) and keep <em>failed</em> for I/O errors only.</div></div>
+
+<div class="f h"><h3><span class="tag">H6</span>Late drains bypass AD-8's grace window</h3><div class="by">AD-8, AD-9 · adversary</div>
+<p><code>createdAt</code> is the drain time, so a debit drained after <code>period.end + 3 days</code> can't fail a survived period, and sticky awards can unlock.</p>
+<div class="fix">For captured messages, judge grace on <code>receivedAtMs</code>, or store <code>createdAt = min(drain time, receivedAtMs + ε)</code>.</div></div>
+
+<div class="f h"><h3><span class="tag">H7</span><code>PendingStore</code> has two native writers and no serialisation rule</h3><div class="by">AD-9 Store · adversary, rubric</div>
+<p>The listener and <code>ack</code> both write the file, and nothing pins them to one process, so messages can be lost.</p>
+<div class="fix">All access goes through one synchronized Kotlin object in the app's main process (no <code>android:process</code>).</div></div>
+
+<div class="f h"><h3><span class="tag">H8</span>Paste and capture content matching is too strict</h3><div class="by">AD-9 Importing · adversary</div>
+<p>Notification text differs from the pasted SMS in newlines and spaces, and <code>normalizeBody</code> doesn't collapse whitespace. Claims miss, and the same spend hits the bar twice.</p>
+<div class="fix"><code>normalizeBody</code> collapses runs of whitespace. Add a fixture of notification-versus-paste pairs.</div></div>
+
+<div class="f h"><h3><span class="tag">H9</span>The memlog was not updated for the pivot</h3><div class="by">.memlog.md · drift, rubric, versions</div>
+<p>It has no 2026-10-21 entries, and about 12 READ_SMS-era decisions are still marked <code>[ADOPTED]</code>. The memlog is the decision authority, so a later Update run would bring the inbox design back. The SPEC and UX memlogs have the same gap.</p>
+<div class="fix">Append the 2026-10-21 decisions and mark each superseded entry.</div></div>
+
+<div class="f h"><h3><span class="tag">H10</span>CI no longer gates merges</h3><div class="by">AD-13 · drift</div>
+<p>Since <code>d6315b2</code> ("removing git checks", 2026-10-20), <code>build.yml</code> runs only on <code>workflow_dispatch</code>. So the AD-1 architecture test, the AD-10 manifest guard, the AD-12 generated-code diff and the AD-13 reproducibility checks never run on push or on a PR.</p>
+<div class="fix">Restore the push and PR triggers, or amend AD-13 and record the decision.</div></div>
+
+<details><summary>Medium: 15 deduplicated</summary><ul>
+<li><b>Restore rollback:</b> AD-11 step 6 now makes a channel call (<code>setSenderKeys</code>) inside the steps 4–6 rollback window, so a channel error undoes a restore that had succeeded. Move the call to step 8 or later.</li>
+<li><b>Drain triggers:</b> cold start is not one.</li>
+<li><b>Low-RAM devices:</b> notification listeners are disabled on low-RAM (Go) devices up to Android 10, which minSdk 24 includes. Add an <code>unavailable</code> reason.</li>
+<li><b><code>androidx.core</code>:</b> the version is not pinned, and 1.19.1 needs compileSdk 37. Pin ≤ 1.18.0.</li>
+<li><b>Matching rules:</b> "loosely matches" is undefined, and so is a <code>MessagingStyle</code> message with no sender person. How SMS apps title their notifications is an unrecorded assumption that no real-device capture has checked.</li>
+<li><b><code>PendingStore</code> bookkeeping:</b> <code>dropped</code> has no reset rule, ids can be reused after a store reset, and the claim pairing order can't be kept across pages ordered by id.</li>
+<li><b>Mirror writers:</b> two code paths push the mirror, and a rollback leaves the restored keys in it.</li>
+<li><b>Backup outside AD-11:</b> Android Auto Backup and device transfer bypass AD-11. The code already sets <code>allowBackup="false"</code>; ratify that in the spine.</li>
+<li><b>Kotlin test:</b> the JVM test of notification field extraction has no workable harness named.</li>
+<li><b>Android 15 redaction:</b> the wording is slightly off. A redacted notification has an empty sender and is dropped before parsing.</li>
+<li><b>Code behind the spine</b> (Story 3.8 owns these): <code>AppSettings</code> still has the removed fields and lacks <code>notificationAccessAsked</code>; <code>build.gradle.kts</code> still has <code>smsFlavors</code> and still allows SMS permissions; the <code>build.yml</code> permission check covers only <code>INTERNET</code> and <code>READ_SMS</code>; the <code>src/notify</code> rename is staged but not committed.</li>
+<li><b>Spine behind the code:</b> <code>ui/</code> imports <code>flutter_riverpod</code>, <code>intl</code> and <code>phosphoricons_flutter</code>, and <code>architecture_test</code> allows it. AD-1 should ratify this.</li>
+<li><b>Stack gaps:</b> the Stack leaves out <code>phosphoricons_flutter</code> and the vendored SQLite build hook.</li>
+<li><b>Flavor source:</b> AD-9 doesn't say where Dart learns <code>flavorHasNotify</code>.</li>
+<li><b>Sources out of line:</b> in <code>epics.md</code>, UX-DR19 and UX-DR20 still talk about scans, the paste hash uses the raw body, and the backup name uses <code>HHmm</code>. Story 6.4 steps 1, 2, 4, 7 and 9 contradict AD-11.</li>
+</ul></details>
+
+<details><summary>Low: 15 deduplicated</summary><ul>
+<li><b>Pivot leftovers:</b> <code>game-catalog.md:43</code> still says "SMS inbox".</li>
+<li>The frontmatter <code>sources</code> still cites Kharcha's READ_SMS module.</li>
+<li>A diagram node is still named <code>scan</code>.</li>
+<li><code>readSms</code> kept its old name but changed meaning.</li>
+<li><b>Stale structure:</b> the Bootstrap note still describes the <code>dart create</code> template.</li>
+<li>The structure tree is missing <code>ui/shell</code> and <code>state/registries</code>.</li>
+<li><code>main.dart</code> imports <code>data/</code>, which the import table doesn't allow.</li>
+<li><b>Unconfirmed or untidy:</b> the India 2027 date for developer verification is not confirmed by Google.</li>
+<li>The API 24–26 way to check whether access is on is not given.</li>
+<li>Neither are the fallbacks for opening Settings.</li>
+<li>The restricted-settings hint can show to users who simply declined.</li>
+<li>No owner is named for <code>openAppDetails()</code>.</li>
+<li>"Reconcile <code>readSms</code>" in AD-11 step 6 is ambiguous.</li>
+<li>The conditional Story 2.12 sits in the backlog, which keeps Epic 2 "in progress".</li>
+<li>A missed capture can't be diagnosed.</li>
+</ul></details>
+
+<h2>Confirmed correct</h2>
+<ul class="ok">
+<li>Every Stack version matches <code>pubspec.lock</code> and pub.dev, and minSdk/targetSdk 24/36 is correct.</li>
+<li><code>ACTION_NOTIFICATION_LISTENER_DETAIL_SETTINGS</code> is API 30+.</li>
+<li>Calling <code>getActiveNotifications</code> after <code>onListenerConnected</code> works as described.</li>
+<li>Android 13 treats notification access as a restricted setting.</li>
+<li>Android 15 redacts OTP notifications for untrusted listeners.</li>
+<li>Developer verification started on 2026-09-30, with a global rollout in 2027.</li>
+<li>Every architecture edit in section 4.2 of the change proposal is in the spine, and SPEC, UX and Epics 3/5/6 agree with the new AD-9.</li>
+<li>The restore/drain lock and the ack rules hold up under adversarial pairing.</li>
+</ul>
+
+<h2>Recommended next step</h2>
+<p>Run an <b>Update</b> of the spine (<code>bmad-architecture update</code>). In order:</p>
+<ol>
+<li>Log the 2026-10-21 decisions and supersessions in the memlog.</li>
+<li>Close C1, C2 and H1–H8 in AD-9, AD-2 and AD-11.</li>
+<li>Rewrite the Play row in Deferred and decide on the pivot rationale.</li>
+<li>Ratify the shipped code (the AD-1 <code>ui/</code> imports, the Stack, <code>allowBackup</code>).</li>
+<li>Decide whether CI triggers come back.</li>
+</ol>
+<p>Then apply the epic and story fixes (Story 6.4, UX-DR19/20) through <code>bmad-correct-course</code> or the story specs.</p>
+</main></body></html>

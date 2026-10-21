@@ -7,11 +7,15 @@ import android.content.IntentFilter
 import android.os.Build
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
+import com.budgetmane.app.notify.FlavorChannels
 import io.flutter.plugin.common.EventChannel
+import io.flutter.plugin.common.MethodChannel
 
 class MainActivity : FlutterActivity() {
     private var timeChannel: EventChannel? = null
     private var timeHandler: TimeChangeStreamHandler? = null
+    private var platformChannel: MethodChannel? = null
+    private var unregisterFlavorChannels: (() -> Unit)? = null
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -20,6 +24,11 @@ class MainActivity : FlutterActivity() {
         channel.setStreamHandler(handler)
         timeHandler = handler
         timeChannel = channel
+        val messenger = flutterEngine.dartExecutor.binaryMessenger
+        platformChannel = PlatformChannel.register(messenger)
+        // `budgetmane/sms` and `budgetmane/sms_events` in notify flavors, a no-op
+        // elsewhere (src/notify/ vs src/noNotify/).
+        unregisterFlavorChannels = FlavorChannels.register(this, messenger)
     }
 
     override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
@@ -29,6 +38,10 @@ class MainActivity : FlutterActivity() {
         timeChannel?.setStreamHandler(null)
         timeHandler = null
         timeChannel = null
+        platformChannel?.setMethodCallHandler(null)
+        platformChannel = null
+        unregisterFlavorChannels?.invoke()
+        unregisterFlavorChannels = null
         super.cleanUpFlutterEngine(flutterEngine)
     }
 
