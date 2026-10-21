@@ -66,7 +66,10 @@ SQLite is in the [public domain](https://sqlite.org/copyright.html).
 ## Kharcha code
 
 Code ported from [Kharcha](https://github.com/EliteOneDev/kharcha), including
-its seeded categories, is used under the MIT License:
+its seeded categories, its SMS parser (`lib/domain/parsing/rules/parse_sms.dart` and
+`lib/domain/parsing/model/parsed_sms.dart`, from `mobile/src/lib/parser.ts`) and
+the parser test cases ported into `test/fixtures/sms/generic.yaml` (from
+`mobile/test/parser.test.mjs`), is used under the MIT License:
 
 > Copyright (c) 2026 Kharcha contributors
 >

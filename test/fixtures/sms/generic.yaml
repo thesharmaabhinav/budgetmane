@@ -1,0 +1,321 @@
+# Generic-pattern fixtures for parseSms (test/domain/parsing/parse_sms_test.dart).
+# Account numbers, references and names below are made up.
+cases:
+  # UPI
+  - name: upi debit to VPA
+    format: upi
+    sender: VM-HDFCBK-T
+    body: Rs.250.00 debited from A/c XX4521 on 12-10-26 to VPA swiggy@icici. UPI Ref 628512341111. Not you? Call the number on your card.
+    amountMinor: 25000
+    currency: INR
+    direction: debit
+    band: auto
+    merchant: Swiggy@Icici
+    category: food
+  - name: upi debit trf to, no currency token
+    format: upi
+    sender: AD-SBIUPI-S
+    body: Dear UPI user A/C X4521 debited by 250.00 on date 12Oct26 trf to SWIGGY Refno 628512341112. If not u? call 1800111109. -SBI
+    amountMinor: 25000
+    currency: INR
+    direction: debit
+    band: auto
+    merchant: Swiggy
+    category: food
+  - name: upi credit from VPA
+    format: upi
+    sender: JD-ICICIT-S
+    body: Rs.1,250.00 credited to A/c XX4521 from VPA amit.k@okaxis (UPI Ref No 628512349999).
+    amountMinor: 125000
+    currency: INR
+    direction: credit
+    band: auto
+    merchant: Amit.K@Okaxis
+  - name: upi credit with no merchant
+    format: upi
+    sender: AD-SBIUPI-S
+    body: Dear SBI UPI User, ur A/cX4521 credited by Rs500 on 12Oct26 by (Ref no 628512340000)
+    amountMinor: 50000
+    currency: INR
+    direction: credit
+    band: review
+    merchant: State Bank of India
+  # Card
+  - name: credit card spend
+    format: card
+    sender: VM-HDFCBK-T
+    body: Rs.1,499.00 spent on HDFC Bank Credit Card XX1234 at AMAZON on 2026-10-12:14:05:11. Not you? Call 18002586161
+    amountMinor: 149900
+    currency: INR
+    direction: debit
+    band: review
+    merchant: Amazon
+    category: shopping
+  - name: debit card spend at a store
+    format: card
+    sender: BZ-AXISBK-T
+    body: INR 640.00 spent on Debit Card XX5566 at DMART on 12-10-26. Avl Bal INR 9,800.00
+    amountMinor: 64000
+    currency: INR
+    direction: debit
+    band: review
+    merchant: Dmart
+    category: groceries
+  - name: foreign currency card spend
+    format: card
+    body: spent USD 12.50 on card XX1234 at AMAZON
+    amountMinor: 1250
+    currency: USD
+    direction: debit
+    band: review
+    merchant: Amazon
+    category: shopping
+  - name: credit card refund
+    format: card
+    sender: VM-HDFCBK-T
+    body: Rs.799.00 credited to your Credit Card XX1234 as refund from MYNTRA on 11-10-26.
+    amountMinor: 79900
+    currency: INR
+    direction: credit
+    band: review
+    merchant: Myntra
+    category: shopping
+  # NEFT / IMPS
+  - name: imps debit to a person
+    format: neft_imps
+    sender: JM-ICICIB-T
+    body: Rs.1,200.00 debited from A/c XX4521 by IMPS to PRIYA SHARMA on 12-10-26. Ref No 628598765433.
+    amountMinor: 120000
+    currency: INR
+    direction: debit
+    band: auto
+    merchant: Priya Sharma
+  - name: neft debit with no merchant
+    format: neft_imps
+    sender: VK-SBIINB-T
+    body: INR 25,000.00 debited from A/c XX9012 on 12-10-26 towards NEFT. UTR SBIN426285123456. Avl Bal INR 40,210.00
+    amountMinor: 2500000
+    currency: INR
+    direction: debit
+    band: review
+    merchant: State Bank of India
+  - name: neft credit from a company
+    format: neft_imps
+    sender: VM-HDFCBK-T
+    body: INR 50,000.00 credited to A/c XX9012 on 12-10-26 by NEFT from ACME SOLUTIONS PVT LTD. UTR HDFCN52026101234567.
+    amountMinor: 5000000
+    currency: INR
+    direction: credit
+    band: auto
+    merchant: Acme Solutions Pvt Ltd
+  - name: imps credit from a person
+    format: neft_imps
+    sender: AX-KOTAKB-T
+    body: Rs.3,500.00 credited to A/c XX4521 by IMPS from PRIYA SHARMA. Ref No 628598765432.
+    amountMinor: 350000
+    currency: INR
+    direction: credit
+    band: auto
+    merchant: Priya Sharma
+  # ATM
+  - name: atm withdrawal
+    format: atm
+    sender: VM-ATMSBI-T
+    body: Rs.2,000.00 withdrawn from A/c XX7788 at SBI ATM KORAMANGALA on 12-10-26. Avl Bal Rs.15,320.50
+    amountMinor: 200000
+    currency: INR
+    direction: debit
+    band: review
+    merchant: Sbi Atm Koramangala
+  - name: atm cash deposit
+    format: atm
+    sender: VM-ATMSBI-T
+    body: Cash Rs.5,000.00 deposited in A/c XX7788 at ATM SBI MG ROAD on 12-10-26. Avl Bal Rs.20,320.50
+    amountMinor: 500000
+    currency: INR
+    direction: credit
+    band: review
+    merchant: Atm Sbi Mg Road
+  # Currency tokens and amounts
+  - name: paise and Indian commas
+    format: other
+    body: Rs.1,23,456.78 debited from A/c XX1234 on 12-10-26.
+    amountMinor: 12345678
+    currency: INR
+    direction: debit
+    band: review
+  - name: rupee sign prefix
+    format: other
+    body: ₹500 credited to A/c XX12 on 12-10-26.
+    amountMinor: 50000
+    currency: INR
+    direction: credit
+    band: review
+  # Ported from Kharcha parser.test.mjs (MIT)
+  - name: kharcha full debit
+    format: upi
+    body: A/C X3381 debited by INR 2,480.00 to VPA zomato@pay Ref 123456789012 on 04-10-2026
+    amountMinor: 248000
+    currency: INR
+    direction: debit
+    band: auto
+    confidence: 0.95
+    merchant: Zomato@Pay
+    category: food
+  - name: kharcha bare card spend
+    format: card
+    body: Rs. 92.50 was spent on your card
+    amountMinor: 9250
+    currency: INR
+    direction: debit
+    band: review
+    confidence: 0.45
+    merchant: Unknown
+  - name: kharcha amount over the balance
+    format: upi
+    body: Avl bal INR 8,000. A/C X3381 debited by INR 200.00 to VPA cafe@upi Ref 123456789012
+    amountMinor: 20000
+    currency: INR
+    direction: debit
+    band: auto
+    confidence: 0.95
+  - name: kharcha merchant stops before via
+    format: upi
+    body: Rs. 499.00 debited from A/c XX1234 at Book Mart via UPI. Ref 9876543210. Avl bal Rs. 12000.
+    amountMinor: 49900
+    currency: INR
+    direction: debit
+    band: auto
+    merchant: Book Mart
+    category: shopping
+  - name: kharcha contextual credit
+    format: other
+    body: A/C X3381 credited by INR 500.00 from ACME Ref 123456789012
+    amountMinor: 50000
+    currency: INR
+    direction: credit
+    band: auto
+    confidence: 0.95
+  - name: kharcha credit capped without a contextual amount
+    format: other
+    body: Credited to A/C X3381 from ACME. Ref 123456789012. INR 500.00
+    amountMinor: 50000
+    currency: INR
+    direction: credit
+    band: review
+    confidence: 0.68
+    merchant: Acme
+  # Review fixes
+  - name: non-iso word before an amount, alias fallback
+    format: card
+    body: A/c XXX 4521 debited for Rs 640 at DMART
+    amountMinor: 64000
+    currency: INR
+    direction: debit
+    band: review
+    merchant: Dmart
+    category: groceries
+  - name: cheque number before debited, alias fallback
+    format: other
+    body: CHQ 004512 DEBITED FROM A/C XX1234. INR 5,000.00
+    amountMinor: 500000
+    currency: INR
+    direction: debit
+    band: review
+  - name: comma after the verb
+    format: upi
+    body: Rs 640 paid, thank you. A/c XX1234
+    amountMinor: 64000
+    currency: INR
+    direction: debit
+    band: review
+  - name: balance before the transaction amount
+    format: other
+    body: Avl bal Rs 9,800 after debit of Rs 640
+    amountMinor: 64000
+    currency: INR
+    direction: debit
+    band: review
+  - name: safety advice is not an otp
+    format: card
+    body: Rs.640 debited from A/c XX1234 at DMART. Do not share your OTP/PIN with anyone
+    amountMinor: 64000
+    currency: INR
+    direction: debit
+    band: review
+    merchant: Dmart
+  - name: refund naming the purchase
+    format: other
+    body: Refund of Rs.799 for your purchase credited to A/c XX12
+    amountMinor: 79900
+    currency: INR
+    direction: credit
+    band: review
+  - name: upi sent
+    format: upi
+    body: Rs 500 sent to rahul@ok via UPI
+    amountMinor: 50000
+    currency: INR
+    direction: debit
+    band: review
+  - name: merchant after your account
+    format: card
+    body: Rs 500 debited from your account XX1234 at AMAZON on 12-10-26
+    amountMinor: 50000
+    currency: INR
+    direction: debit
+    band: review
+    merchant: Amazon
+    category: shopping
+  - name: current account credit is a transfer
+    format: neft_imps
+    body: INR 12,000.00 credited to your Current A/c XX3344 by NEFT from GLOBEX TRADERS. UTR HDFCN52026109876543.
+    amountMinor: 1200000
+    currency: INR
+    direction: credit
+    band: auto
+    merchant: Globex Traders
+    category: transfers
+  - name: business is not a bus
+    format: upi
+    body: Rs.2,500.00 debited from A/c XX4521 for business expenses to VPA payments@ybl. UPI Ref 628512347777.
+    amountMinor: 250000
+    currency: INR
+    direction: debit
+    band: auto
+    category: transfers
+rejects:
+  # Ported from Kharcha parser.test.mjs (MIT)
+  - name: kharcha otp
+    body: Your OTP is 482991 for a Rs 900 transaction. Do not share.
+  - name: kharcha promo
+    body: Rs 500 cashback offer. Shop now and save.
+  - name: kharcha ambiguous
+    body: Rs 500 debited and then credited to your account.
+  - name: kharcha zero amount
+    body: INR 0 debited from your account.
+  - name: kharcha oversized amount
+    body: INR 999999999 debited from your account.
+  # More rejects
+  - name: otp for a card payment
+    body: 482991 is the OTP for your txn of INR 1,499.00 at AMAZON on HDFC Bank Card XX1234. Valid for 5 mins. Do not share OTP with anyone.
+  - name: login verification code
+    body: Your verification code for net banking login is 739201. It expires in 3 minutes.
+  - name: balance only
+    body: Avl bal INR 8,000.00 in A/c XX12 as on 12-10-26.
+  - name: promotional loan
+    body: Congratulations! You have a pre-approved loan of Rs 5,00,000. Apply now at low interest.
+  - name: promotional discount
+    body: Get flat 20% discount up to Rs 300 on your next order. Use coupon SAVE300.
+  - name: unknown currency code
+    body: A/c XX1234 debited by XYZ 500.00 on 12-10-26.
+  - name: too many decimals
+    body: Rs.500.123 debited from A/c XX1234 on 12-10-26.
+  - name: hrs is not Rs
+    body: Your refund request is received and will be credited within 24 hrs 1800 1234
+  - name: otp valid for mins
+    body: 482991 is your code to authorise Rs 2,000.00 paid at FLIPKART. Valid for 10 mins.
+  - name: otp valid for minutes
+    body: 482991 is your code to authorise Rs 2,000.00 paid at FLIPKART. Valid for 10 minutes.
+  - name: real otp with safety advice
+    body: 482991 is the OTP for Rs 2,000.00 paid at FLIPKART. Never share your OTP with anyone.
