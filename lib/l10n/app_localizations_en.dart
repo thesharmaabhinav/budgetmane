@@ -880,4 +880,53 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get smsDebugOpenCaptureSettings => 'Debug: open SMS capture settings';
+
+  @override
+  String get smsTab => 'Inbox';
+
+  @override
+  String get smsInboxTitle => 'Inbox';
+
+  @override
+  String get smsInboxEmpty => 'All clear.';
+
+  @override
+  String get smsInboxLoadFailed => 'Couldn\'t load your Inbox.';
+
+  @override
+  String get smsPaste => 'Paste SMS';
+
+  @override
+  String get smsPasteTitle => 'Paste an SMS';
+
+  @override
+  String get smsPasteSender => 'Sender (optional)';
+
+  @override
+  String get smsPasteSenderHint => 'e.g. VM-HDFCBK-T';
+
+  @override
+  String get smsPasteMessage => 'Message';
+
+  @override
+  String get smsPasteSubmit => 'Add to Inbox';
+
+  @override
+  String get smsPasteMessageEmpty => 'Paste or type the message.';
+
+  @override
+  String get smsPasteUnreadable =>
+      'Couldn\'t find a transaction in this message.';
+
+  @override
+  String get smsPasteAlreadyInInbox => 'Already in your Inbox.';
+
+  @override
+  String get smsPasteAlreadyImported => 'Already imported.';
+
+  @override
+  String get smsPasteFailed => 'Couldn\'t save the message. Try again.';
+
+  @override
+  String get smsPasteAdded => 'Added to your Inbox.';
 }

@@ -5,6 +5,7 @@ import '../screens/categories/register_categories.dart';
 import '../screens/home/home_screen.dart';
 import '../screens/home/register_health_card.dart';
 import '../screens/home/register_transactions.dart';
+import '../screens/inbox/register_inbox.dart';
 import '../screens/onboarding/register_onboarding.dart';
 import '../screens/settings/register_settings.dart';
 import '../screens/sms/register_sms_debug.dart';
@@ -50,6 +51,7 @@ abstract final class OnboardingOrder {
 abstract final class TabId {
   static const String home = 'home';
   static const String budgets = 'budgets';
+  static const String inbox = 'inbox';
   static const String you = 'you';
 }
 
@@ -63,6 +65,7 @@ AppRegistrations buildRegistrations() {
   final r = AppRegistrations();
   registerHome(r);
   registerBudgets(r);
+  registerInbox(r);
   registerYou(r);
   registerCategories(r);
   registerSettings(r);

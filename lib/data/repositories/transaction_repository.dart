@@ -7,11 +7,15 @@ import '../../domain/ledger/model/transaction_direction.dart';
 import '../../domain/ledger/model/transaction_origin.dart';
 import '../../domain/ledger/model/transaction_status.dart';
 import '../../domain/money/model/money.dart';
+import '../../domain/parsing/model/sms_import.dart';
+import '../../domain/parsing/rules/normalize_body.dart';
+import '../../domain/parsing/rules/sender.dart';
+import '../../domain/parsing/rules/source_hash.dart';
 import '../db/app_database.dart';
 import '../errors/data_error.dart';
 
 /// The only writer of the `transactions` table (AD-3). Epic 1 owns the
-/// manual-entry path; the import paths come with Epic 3.
+/// manual-entry path; [importSms] is the only SMS import path (AD-9).
 ///
 /// Invalid entries are refused by the [Transaction] constructor with a typed
 /// `DomainError`; storage failures are [DataError]s.
@@ -43,6 +47,171 @@ class TransactionRepository {
       (_db.select(_db.transactions)..orderBy(_newestFirst)).watch().map(
         (rows) => [for (final r in rows) _toModel(r)],
       );
+
+  /// The `review` rows, in ledger order (newest first, see [watchAll]).
+  Stream<List<Transaction>> watchReview() =>
+      (_db.select(_db.transactions)
+            ..where((t) => t.status.equals(TransactionStatus.review.name))
+            ..orderBy(_newestFirst))
+          .watch()
+          .map((rows) => [for (final r in rows) _toModel(r)]);
+
+  /// Imports one SMS in one `db.transaction` (AD-9 Importing).
+  ///
+  /// A [PasteImport] is a [Duplicate] when its `senderKey`
+  /// (`normalizeSender(rawSender)`, null when blank or invalid) is non-null
+  /// and any row has that `senderKey` and the same `normalizeBody` body, or
+  /// when any row has its `pasteSourceHash`. Otherwise it is stored as
+  /// `paste`/`review`, dated now, with no `capturedAt`.
+  ///
+  /// A [CapturedImport] is a [Duplicate] only when a row has its
+  /// `capturedSourceHash`. Otherwise it claims the first unclaimed paste row
+  /// (same `senderKey` and normalized body, `sourceHash` still its paste
+  /// hash) in `(createdAt, id)` order: that row takes the captured hash and,
+  /// when it had none, `capturedAt = min(receivedAtMs, nowMs)`; nothing else
+  /// changes. With no such row it is stored as `sms` with its own status,
+  /// dated `receivedAtMs`.
+  ///
+  /// New rows keep the raw body and the raw sender. Throws the
+  /// [Transaction] constructor's `DomainError`s and [DataError]s; either way
+  /// nothing is written.
+  Future<ImportResult> importSms(SmsImport sms) => _guard(
+    () => _db.transaction(
+      () => switch (sms) {
+        PasteImport() => _importPaste(sms),
+        CapturedImport() => _importCaptured(sms),
+      },
+    ),
+  );
+
+  Future<ImportResult> _importPaste(PasteImport sms) async {
+    final senderKey = normalizeSender(sms.rawSender);
+    final hash = pasteSourceHash(sms.rawSender, sms.body);
+    if (senderKey != null) {
+      final body = normalizeBody(sms.body);
+      final matches = [
+        for (final row in await _rowsWithSenderKey(senderKey))
+          if (normalizeBody(row.rawBody ?? '') == body) _status(row),
+      ];
+      if (matches.isNotEmpty) {
+        // A copy still waiting in review wins: "Already in your Inbox."
+        return Duplicate(
+          matches.contains(TransactionStatus.review)
+              ? TransactionStatus.review
+              : matches.first,
+        );
+      }
+    }
+    final existing = await _rowWithHash(hash);
+    if (existing != null) return Duplicate(_status(existing));
+    return _insertImport(
+      sms,
+      origin: TransactionOrigin.paste,
+      status: TransactionStatus.review,
+      occurredAt: sms.nowMs,
+      capturedAt: null,
+      sourceHash: hash,
+      senderKey: senderKey,
+    );
+  }
+
+  Future<ImportResult> _importCaptured(CapturedImport sms) async {
+    final hash = capturedSourceHash(sms.senderKey, sms.body, sms.receivedAtMs);
+    final existing = await _rowWithHash(hash);
+    if (existing != null) return Duplicate(_status(existing));
+    final capturedAt = sms.receivedAtMs < sms.nowMs
+        ? sms.receivedAtMs
+        : sms.nowMs;
+    final body = normalizeBody(sms.body);
+    for (final row in await _rowsWithSenderKey(
+      sms.senderKey,
+      pasteOnly: true,
+    )) {
+      final rawBody = row.rawBody!;
+      if (normalizeBody(rawBody) != body ||
+          row.sourceHash != pasteSourceHash(row.sender ?? '', rawBody)) {
+        continue;
+      }
+      await (_db.update(
+        _db.transactions,
+      )..where((t) => t.id.equals(row.id))).write(
+        TransactionsCompanion(
+          sourceHash: Value(hash),
+          capturedAt: Value(row.capturedAt ?? capturedAt),
+        ),
+      );
+      return Claimed(_toModel(await _rowById(row.id)));
+    }
+    return _insertImport(
+      sms,
+      origin: TransactionOrigin.sms,
+      status: sms.status,
+      occurredAt: sms.receivedAtMs,
+      capturedAt: capturedAt,
+      sourceHash: hash,
+      senderKey: sms.senderKey,
+    );
+  }
+
+  /// Builds the new row through the [Transaction] constructor, so its
+  /// `DomainError`s write nothing, and inserts it.
+  Future<Inserted> _insertImport(
+    SmsImport sms, {
+    required TransactionOrigin origin,
+    required TransactionStatus status,
+    required int occurredAt,
+    required int? capturedAt,
+    required String sourceHash,
+    required String? senderKey,
+  }) async {
+    final parsed = sms.parsed;
+    final transaction = Transaction(
+      id: _uuid.v4(),
+      direction: parsed.direction,
+      amount: parsed.amount,
+      merchant: parsed.merchant,
+      categoryId: sms.categoryId,
+      occurredAt: occurredAt,
+      createdAt: sms.nowMs,
+      capturedAt: capturedAt,
+      origin: origin,
+      status: status,
+      sourceHash: sourceHash,
+      rawBody: sms.body,
+      sender: sms.rawSender,
+      senderKey: senderKey,
+    );
+    await _db.into(_db.transactions).insert(_toCompanion(transaction));
+    return Inserted(transaction);
+  }
+
+  /// The rows with [senderKey], in `(createdAt, id)` order (the
+  /// `transactions_sender_key` index). With [pasteOnly], only `paste` rows
+  /// with a `rawBody`: the claim candidates.
+  Future<List<TransactionRow>> _rowsWithSenderKey(
+    String senderKey, {
+    bool pasteOnly = false,
+  }) =>
+      (_db.select(_db.transactions)
+            ..where((t) => t.senderKey.equals(senderKey))
+            ..where(
+              (t) => pasteOnly
+                  ? t.origin.equals(TransactionOrigin.paste.name) &
+                        t.rawBody.isNotNull()
+                  : const Constant(true),
+            )
+            ..orderBy([
+              (t) => OrderingTerm.asc(t.createdAt),
+              (t) => OrderingTerm.asc(t.id),
+            ]))
+          .get();
+
+  Future<TransactionRow?> _rowWithHash(String hash) => (_db.select(
+    _db.transactions,
+  )..where((t) => t.sourceHash.equals(hash))).getSingleOrNull();
+
+  static TransactionStatus _status(TransactionRow row) =>
+      TransactionStatus.values.byName(row.status);
 
   /// Adds a manual entry and returns it: a UUID v4 id, `origin` and `status`
   /// `manual`, no `sourceHash`, and [merchant] trimmed.

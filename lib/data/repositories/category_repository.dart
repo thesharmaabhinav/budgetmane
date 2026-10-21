@@ -23,6 +23,9 @@ class CategoryRepository {
   Stream<List<Category>> watchAll() =>
       _db.select(_db.categories).watch().map(_sorted);
 
+  /// Every category once, archived ones included, sorted as [watchAll].
+  Future<List<Category>> getAll() => _guard(_all);
+
   /// Inserts [kCategorySeeds] when the table is empty; otherwise does
   /// nothing.
   Future<void> seedIfEmpty() => _guard(
