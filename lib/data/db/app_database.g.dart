@@ -541,6 +541,17 @@ class $TransactionsTable extends Transactions
     type: DriftSqlType.int,
     requiredDuringInsert: true,
   );
+  static const VerificationMeta _capturedAtMeta = const VerificationMeta(
+    'capturedAt',
+  );
+  @override
+  late final GeneratedColumn<int> capturedAt = GeneratedColumn<int>(
+    'captured_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _originMeta = const VerificationMeta('origin');
   @override
   late final GeneratedColumn<String> origin = GeneratedColumn<String>(
@@ -616,6 +627,7 @@ class $TransactionsTable extends Transactions
     categoryId,
     occurredAt,
     createdAt,
+    capturedAt,
     origin,
     status,
     sourceHash,
@@ -717,6 +729,12 @@ class $TransactionsTable extends Transactions
     } else if (isInserting) {
       context.missing(_createdAtMeta);
     }
+    if (data.containsKey('captured_at')) {
+      context.handle(
+        _capturedAtMeta,
+        capturedAt.isAcceptableOrUnknown(data['captured_at']!, _capturedAtMeta),
+      );
+    }
     if (data.containsKey('origin')) {
       context.handle(
         _originMeta,
@@ -806,6 +824,10 @@ class $TransactionsTable extends Transactions
         DriftSqlType.int,
         data['${effectivePrefix}created_at'],
       )!,
+      capturedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}captured_at'],
+      ),
       origin: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}origin'],
@@ -850,6 +872,7 @@ class TransactionRow extends DataClass implements Insertable<TransactionRow> {
   final String categoryId;
   final int occurredAt;
   final int createdAt;
+  final int? capturedAt;
   final String origin;
   final String status;
   final String? sourceHash;
@@ -867,6 +890,7 @@ class TransactionRow extends DataClass implements Insertable<TransactionRow> {
     required this.categoryId,
     required this.occurredAt,
     required this.createdAt,
+    this.capturedAt,
     required this.origin,
     required this.status,
     this.sourceHash,
@@ -891,6 +915,9 @@ class TransactionRow extends DataClass implements Insertable<TransactionRow> {
     map['category_id'] = Variable<String>(categoryId);
     map['occurred_at'] = Variable<int>(occurredAt);
     map['created_at'] = Variable<int>(createdAt);
+    if (!nullToAbsent || capturedAt != null) {
+      map['captured_at'] = Variable<int>(capturedAt);
+    }
     map['origin'] = Variable<String>(origin);
     map['status'] = Variable<String>(status);
     if (!nullToAbsent || sourceHash != null) {
@@ -924,6 +951,9 @@ class TransactionRow extends DataClass implements Insertable<TransactionRow> {
       categoryId: Value(categoryId),
       occurredAt: Value(occurredAt),
       createdAt: Value(createdAt),
+      capturedAt: capturedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(capturedAt),
       origin: Value(origin),
       status: Value(status),
       sourceHash: sourceHash == null && nullToAbsent
@@ -961,6 +991,7 @@ class TransactionRow extends DataClass implements Insertable<TransactionRow> {
       categoryId: serializer.fromJson<String>(json['categoryId']),
       occurredAt: serializer.fromJson<int>(json['occurredAt']),
       createdAt: serializer.fromJson<int>(json['createdAt']),
+      capturedAt: serializer.fromJson<int?>(json['capturedAt']),
       origin: serializer.fromJson<String>(json['origin']),
       status: serializer.fromJson<String>(json['status']),
       sourceHash: serializer.fromJson<String?>(json['sourceHash']),
@@ -983,6 +1014,7 @@ class TransactionRow extends DataClass implements Insertable<TransactionRow> {
       'categoryId': serializer.toJson<String>(categoryId),
       'occurredAt': serializer.toJson<int>(occurredAt),
       'createdAt': serializer.toJson<int>(createdAt),
+      'capturedAt': serializer.toJson<int?>(capturedAt),
       'origin': serializer.toJson<String>(origin),
       'status': serializer.toJson<String>(status),
       'sourceHash': serializer.toJson<String?>(sourceHash),
@@ -1003,6 +1035,7 @@ class TransactionRow extends DataClass implements Insertable<TransactionRow> {
     String? categoryId,
     int? occurredAt,
     int? createdAt,
+    Value<int?> capturedAt = const Value.absent(),
     String? origin,
     String? status,
     Value<String?> sourceHash = const Value.absent(),
@@ -1024,6 +1057,7 @@ class TransactionRow extends DataClass implements Insertable<TransactionRow> {
     categoryId: categoryId ?? this.categoryId,
     occurredAt: occurredAt ?? this.occurredAt,
     createdAt: createdAt ?? this.createdAt,
+    capturedAt: capturedAt.present ? capturedAt.value : this.capturedAt,
     origin: origin ?? this.origin,
     status: status ?? this.status,
     sourceHash: sourceHash.present ? sourceHash.value : this.sourceHash,
@@ -1053,6 +1087,9 @@ class TransactionRow extends DataClass implements Insertable<TransactionRow> {
           ? data.occurredAt.value
           : this.occurredAt,
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+      capturedAt: data.capturedAt.present
+          ? data.capturedAt.value
+          : this.capturedAt,
       origin: data.origin.present ? data.origin.value : this.origin,
       status: data.status.present ? data.status.value : this.status,
       sourceHash: data.sourceHash.present
@@ -1077,6 +1114,7 @@ class TransactionRow extends DataClass implements Insertable<TransactionRow> {
           ..write('categoryId: $categoryId, ')
           ..write('occurredAt: $occurredAt, ')
           ..write('createdAt: $createdAt, ')
+          ..write('capturedAt: $capturedAt, ')
           ..write('origin: $origin, ')
           ..write('status: $status, ')
           ..write('sourceHash: $sourceHash, ')
@@ -1099,6 +1137,7 @@ class TransactionRow extends DataClass implements Insertable<TransactionRow> {
     categoryId,
     occurredAt,
     createdAt,
+    capturedAt,
     origin,
     status,
     sourceHash,
@@ -1120,6 +1159,7 @@ class TransactionRow extends DataClass implements Insertable<TransactionRow> {
           other.categoryId == this.categoryId &&
           other.occurredAt == this.occurredAt &&
           other.createdAt == this.createdAt &&
+          other.capturedAt == this.capturedAt &&
           other.origin == this.origin &&
           other.status == this.status &&
           other.sourceHash == this.sourceHash &&
@@ -1139,6 +1179,7 @@ class TransactionsCompanion extends UpdateCompanion<TransactionRow> {
   final Value<String> categoryId;
   final Value<int> occurredAt;
   final Value<int> createdAt;
+  final Value<int?> capturedAt;
   final Value<String> origin;
   final Value<String> status;
   final Value<String?> sourceHash;
@@ -1157,6 +1198,7 @@ class TransactionsCompanion extends UpdateCompanion<TransactionRow> {
     this.categoryId = const Value.absent(),
     this.occurredAt = const Value.absent(),
     this.createdAt = const Value.absent(),
+    this.capturedAt = const Value.absent(),
     this.origin = const Value.absent(),
     this.status = const Value.absent(),
     this.sourceHash = const Value.absent(),
@@ -1176,6 +1218,7 @@ class TransactionsCompanion extends UpdateCompanion<TransactionRow> {
     required String categoryId,
     required int occurredAt,
     required int createdAt,
+    this.capturedAt = const Value.absent(),
     required String origin,
     required String status,
     this.sourceHash = const Value.absent(),
@@ -1204,6 +1247,7 @@ class TransactionsCompanion extends UpdateCompanion<TransactionRow> {
     Expression<String>? categoryId,
     Expression<int>? occurredAt,
     Expression<int>? createdAt,
+    Expression<int>? capturedAt,
     Expression<String>? origin,
     Expression<String>? status,
     Expression<String>? sourceHash,
@@ -1224,6 +1268,7 @@ class TransactionsCompanion extends UpdateCompanion<TransactionRow> {
       if (categoryId != null) 'category_id': categoryId,
       if (occurredAt != null) 'occurred_at': occurredAt,
       if (createdAt != null) 'created_at': createdAt,
+      if (capturedAt != null) 'captured_at': capturedAt,
       if (origin != null) 'origin': origin,
       if (status != null) 'status': status,
       if (sourceHash != null) 'source_hash': sourceHash,
@@ -1245,6 +1290,7 @@ class TransactionsCompanion extends UpdateCompanion<TransactionRow> {
     Value<String>? categoryId,
     Value<int>? occurredAt,
     Value<int>? createdAt,
+    Value<int?>? capturedAt,
     Value<String>? origin,
     Value<String>? status,
     Value<String?>? sourceHash,
@@ -1264,6 +1310,7 @@ class TransactionsCompanion extends UpdateCompanion<TransactionRow> {
       categoryId: categoryId ?? this.categoryId,
       occurredAt: occurredAt ?? this.occurredAt,
       createdAt: createdAt ?? this.createdAt,
+      capturedAt: capturedAt ?? this.capturedAt,
       origin: origin ?? this.origin,
       status: status ?? this.status,
       sourceHash: sourceHash ?? this.sourceHash,
@@ -1307,6 +1354,9 @@ class TransactionsCompanion extends UpdateCompanion<TransactionRow> {
     if (createdAt.present) {
       map['created_at'] = Variable<int>(createdAt.value);
     }
+    if (capturedAt.present) {
+      map['captured_at'] = Variable<int>(capturedAt.value);
+    }
     if (origin.present) {
       map['origin'] = Variable<String>(origin.value);
     }
@@ -1344,6 +1394,7 @@ class TransactionsCompanion extends UpdateCompanion<TransactionRow> {
           ..write('categoryId: $categoryId, ')
           ..write('occurredAt: $occurredAt, ')
           ..write('createdAt: $createdAt, ')
+          ..write('capturedAt: $capturedAt, ')
           ..write('origin: $origin, ')
           ..write('status: $status, ')
           ..write('sourceHash: $sourceHash, ')
@@ -3601,6 +3652,7 @@ typedef $$TransactionsTableCreateCompanionBuilder =
       required String categoryId,
       required int occurredAt,
       required int createdAt,
+      Value<int?> capturedAt,
       required String origin,
       required String status,
       Value<String?> sourceHash,
@@ -3621,6 +3673,7 @@ typedef $$TransactionsTableUpdateCompanionBuilder =
       Value<String> categoryId,
       Value<int> occurredAt,
       Value<int> createdAt,
+      Value<int?> capturedAt,
       Value<String> origin,
       Value<String> status,
       Value<String?> sourceHash,
@@ -3703,6 +3756,11 @@ class $$TransactionsTableFilterComposer
 
   ColumnFilters<int> get createdAt => $composableBuilder(
     column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get capturedAt => $composableBuilder(
+    column: $table.capturedAt,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -3814,6 +3872,11 @@ class $$TransactionsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<int> get capturedAt => $composableBuilder(
+    column: $table.capturedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<String> get origin => $composableBuilder(
     column: $table.origin,
     builder: (column) => ColumnOrderings(column),
@@ -3912,6 +3975,11 @@ class $$TransactionsTableAnnotationComposer
   GeneratedColumn<int> get createdAt =>
       $composableBuilder(column: $table.createdAt, builder: (column) => column);
 
+  GeneratedColumn<int> get capturedAt => $composableBuilder(
+    column: $table.capturedAt,
+    builder: (column) => column,
+  );
+
   GeneratedColumn<String> get origin =>
       $composableBuilder(column: $table.origin, builder: (column) => column);
 
@@ -3994,6 +4062,7 @@ class $$TransactionsTableTableManager
                 Value<String> categoryId = const Value.absent(),
                 Value<int> occurredAt = const Value.absent(),
                 Value<int> createdAt = const Value.absent(),
+                Value<int?> capturedAt = const Value.absent(),
                 Value<String> origin = const Value.absent(),
                 Value<String> status = const Value.absent(),
                 Value<String?> sourceHash = const Value.absent(),
@@ -4012,6 +4081,7 @@ class $$TransactionsTableTableManager
                 categoryId: categoryId,
                 occurredAt: occurredAt,
                 createdAt: createdAt,
+                capturedAt: capturedAt,
                 origin: origin,
                 status: status,
                 sourceHash: sourceHash,
@@ -4032,6 +4102,7 @@ class $$TransactionsTableTableManager
                 required String categoryId,
                 required int occurredAt,
                 required int createdAt,
+                Value<int?> capturedAt = const Value.absent(),
                 required String origin,
                 required String status,
                 Value<String?> sourceHash = const Value.absent(),
@@ -4050,6 +4121,7 @@ class $$TransactionsTableTableManager
                 categoryId: categoryId,
                 occurredAt: occurredAt,
                 createdAt: createdAt,
+                capturedAt: capturedAt,
                 origin: origin,
                 status: status,
                 sourceHash: sourceHash,

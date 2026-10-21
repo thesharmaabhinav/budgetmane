@@ -29,8 +29,9 @@ final class GameSnapshot {
        resets = List.unmodifiable(resets),
        periods = Map.unmodifiable(periods);
 
-  /// Counted rows only (`isCounted`), as full models: `createdAt`, `origin`,
-  /// `status`, `occurredAt`, amounts and category included.
+  /// Counted rows only (`isCounted`), as full models: `createdAt`,
+  /// `capturedAt`, `origin`, `status`, `occurredAt`, amounts and category
+  /// included.
   final List<Transaction> transactions;
 
   /// Every budget, active and ended, ordered by `startedAt`, then id.

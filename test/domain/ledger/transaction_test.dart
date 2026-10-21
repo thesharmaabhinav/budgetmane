@@ -14,6 +14,7 @@ Transaction make({
   Money? converted,
   String merchant = 'Swiggy',
   String id = 'a',
+  int? capturedAt,
 }) => Transaction(
   id: id,
   direction: TransactionDirection.debit,
@@ -23,6 +24,7 @@ Transaction make({
   categoryId: 'food',
   occurredAt: 10,
   createdAt: 20,
+  capturedAt: capturedAt,
   origin: TransactionOrigin.manual,
   status: TransactionStatus.manual,
 );
@@ -33,6 +35,7 @@ void main() {
     expect(t.amount, Money(1000, 'USD'));
     expect(t.converted, Money(83125, 'INR'));
     expect(t.sourceHash, isNull);
+    expect(t.capturedAt, isNull);
     expect(t.origin, TransactionOrigin.manual);
     expect(t.status, TransactionStatus.manual);
   });
@@ -84,6 +87,9 @@ void main() {
     expect(make().hashCode, make().hashCode);
     expect(make(), isNot(make(id: 'b')));
     expect(make(), isNot(make(merchant: 'Zomato')));
+    expect(make(capturedAt: 1), isNot(make()));
+    expect(make(capturedAt: 1), make(capturedAt: 1));
+    expect(make(capturedAt: 1).hashCode, make(capturedAt: 1).hashCode);
     expect(
       make(amount: Money(1000, 'USD'), converted: Money(1, 'INR')),
       isNot(make(amount: Money(1000, 'USD'), converted: Money(2, 'INR'))),

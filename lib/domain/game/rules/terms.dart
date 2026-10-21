@@ -1,6 +1,11 @@
-// Period game terms (AD-8): grace, finality, boundaries, survival and
-// `periodStreak`, defined once here and built on the budget rules of
+// Period game terms (AD-8): game time, grace, finality, boundaries, survival
+// and `periodStreak`, defined once here and built on the budget rules of
 // Stories 2.2 and 2.3.
+//
+// Game time is `capturedAt ?? createdAt` ([gameTime]); survival is judged on
+// it, never on `occurredAt`. A period is pending until its [graceEnd]: it is
+// not final, not survived and skipped by `periodStreak`. "Day logged" uses
+// `createdAt`, not game time.
 //
 // Epic 4 adds to this same file: day logged, `logStreak`, window, eligible
 // budget, `isImported` and XP dating. It never defines these terms elsewhere.
@@ -35,9 +40,10 @@ int graceEnd(TimeRange period, Clock clock) {
 }
 
 /// Whether [period] is final at [nowUtcMs] (AD-8): its grace window has
-/// closed. Once final, rows created at or after [graceEnd] no longer count
-/// toward its survival; corrections to earlier rows, carry and limit changes
-/// still apply.
+/// closed. Until then its survival is pending. Once final, rows whose game
+/// time ([gameTime]) is at or after [graceEnd] no longer count toward its
+/// survival; corrections to earlier rows, carry and limit changes still
+/// apply.
 bool isFinal(TimeRange period, int nowUtcMs, Clock clock) =>
     nowUtcMs >= graceEnd(period, clock);
 
@@ -85,13 +91,18 @@ bool endedOnBoundary(
   return !_hasResetAt(budget, resets, end);
 }
 
+/// A transaction's game time (AD-8): when it arrived, if captured from an
+/// SMS, else when it was created. Never `occurredAt`.
+int gameTime(Transaction t) => t.capturedAt ?? t.createdAt;
+
 /// The HP that judges whether [period] of [budget] was survived (AD-8), in
 /// the budget's currency.
 ///
 /// `max(0, survivalLimit − carried) − netSpend`, where `survivalLimit` is the
 /// lower of the limit in effect at `period.start` and the period's resolved
 /// limit, and `carried` and `netSpend` are computed over the survival ledger:
-/// only rows of [ledger] with `createdAt < graceEnd(period)`. Corrections to
+/// only rows of [ledger] whose game time is before `graceEnd(period)`
+/// (`gameTime(t) < graceEnd(period)`). Corrections to
 /// those rows still apply, because [ledger] is read as it is now. With carry
 /// off, `carried` is 0.
 ///
@@ -111,7 +122,7 @@ Money survivalHp(
   final cutoff = graceEnd(period, clock);
   final survivalLedger = [
     for (final t in ledger)
-      if (t.createdAt < cutoff) t,
+      if (gameTime(t) < cutoff) t,
   ];
 
   final start = period.startUtcMs;
@@ -140,7 +151,8 @@ Money survivalHp(
 /// Whether [period] of [budget] was survived at [nowUtcMs] (AD-8).
 ///
 /// True iff the period [isFinal], [startedOnBoundary], [endedOnBoundary] and
-/// its [survivalHp] is at least 0.
+/// its [survivalHp] is at least 0. A period still before its [graceEnd] is
+/// pending, so this is false for it.
 ///
 /// Precondition: [period] must be one returned by `budgetPeriodAt` for the
 /// same [budget], [resets], [periodStartDay] and [clock].
@@ -192,7 +204,7 @@ bool isSurvived(
 ///
 /// The walk starts at the budget's latest period (the one containing
 /// [nowUtcMs], or for an ended budget the one containing `endedAt − 1`),
-/// skips back over periods that are not yet final, then counts survived
+/// skips back over pending periods (not yet [isFinal]), then counts survived
 /// periods backwards. Any non-survived period, including one ended by a reset
 /// or `endedAt`, ends the count, as does the start of the budget. Returns 0
 /// when no final period exists. Derived on read, never stored (AD-2).

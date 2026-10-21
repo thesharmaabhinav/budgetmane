@@ -20,7 +20,8 @@ import 'terms.dart';
 /// The [PeriodStatus] of [period] of [budget] at [nowUtcMs], checked in
 /// order:
 ///
-/// 1. [PeriodStatus.inGrace] when the period is not [isFinal];
+/// 1. [PeriodStatus.inGrace] when the period is not [isFinal]: its survival
+///    is pending until [graceEnd] (AD-8);
 /// 2. [PeriodStatus.survived] when it [isSurvived];
 /// 3. [PeriodStatus.debt] when its HP (max HP with carry, minus net spend)
 ///    or its [survivalHp] is below 0;

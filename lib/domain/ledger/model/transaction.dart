@@ -10,9 +10,11 @@ import 'transaction_status.dart';
 ///
 /// [amount] is what was paid or received, in any currency. [converted] is the
 /// user-entered equivalent in another currency (the default currency for
-/// manual entries); the rate itself is never stored. [occurredAt] and
-/// [createdAt] are UTC epoch ms. [sourceHash], [rawBody], [sender] and
-/// [senderKey] are set only on imported entries.
+/// manual entries); the rate itself is never stored. [occurredAt],
+/// [createdAt] and [capturedAt] are UTC epoch ms. [capturedAt] is when a
+/// captured SMS arrived; like [createdAt] and [origin] it is immutable, and it
+/// is null on manual entries (AD-8 game time). [sourceHash], [rawBody],
+/// [sender] and [senderKey] are set only on imported entries.
 final class Transaction {
   /// Throws [InvalidAmountError] when [amount] is not above 0,
   /// [EmptyMerchantError] when [merchant] is blank, and
@@ -27,6 +29,7 @@ final class Transaction {
     required this.categoryId,
     required this.occurredAt,
     required this.createdAt,
+    this.capturedAt,
     required this.origin,
     required this.status,
     this.sourceHash,
@@ -64,6 +67,7 @@ final class Transaction {
   final String categoryId;
   final int occurredAt;
   final int createdAt;
+  final int? capturedAt;
   final TransactionOrigin origin;
   final TransactionStatus status;
   final String? sourceHash;
@@ -82,6 +86,7 @@ final class Transaction {
       other.categoryId == categoryId &&
       other.occurredAt == occurredAt &&
       other.createdAt == createdAt &&
+      other.capturedAt == capturedAt &&
       other.origin == origin &&
       other.status == status &&
       other.sourceHash == sourceHash &&
@@ -99,6 +104,7 @@ final class Transaction {
     categoryId,
     occurredAt,
     createdAt,
+    capturedAt,
     origin,
     status,
     sourceHash,
