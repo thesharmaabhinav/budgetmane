@@ -9,9 +9,19 @@
 //
 // XP and award terms (Story 4.1): window, eligible budget, day under budget,
 // day logged, `logStreak` and `isImported`. "Day logged" uses `createdAt`,
-// not game time; day counts use local dates, so they are DST-safe. XP dating
-// is added by Story 4.2 in this same file. None of these terms is defined
-// elsewhere, and none is persisted (AD-2).
+// not game time; day counts use local dates, so they are DST-safe.
+//
+// Window cut (Story 4.2): like survival, a window's eligibility and its
+// days under budget read only rows whose game time is before the window's
+// [graceEnd]. Rows created after a window's [graceEnd] never change that
+// window's XP terms; they may still affect a window that is not yet final
+// through carry, as any correction does. Edits to counted rows (their
+// `occurredAt`, category or amount) still apply to every window.
+//
+// XP dating (Story 4.2): [isDayOver] and [loggedDayCount]. Day-under-budget
+// XP for a date counts only once the date is over; day-logged XP counts
+// today at once. None of these terms is defined elsewhere, and none is
+// persisted (AD-2).
 
 import '../../budget/model/budget.dart';
 import '../../budget/model/budget_limit.dart';
@@ -272,10 +282,12 @@ TimeRange window(
 /// - its period at `span.start` [startedOnBoundary], so a reset at
 ///   `span.start` makes it ineligible while a `startedAt` there does not;
 /// - [ledger] has at least one [isCounted] debit in its category whose
-///   `occurredAt` is in [span].
+///   `occurredAt` is in [span] and whose game time ([gameTime]) is before
+///   `graceEnd(span)` (the window cut).
 ///
-/// Later resets and an `endedAt` inside [span] do not change it. It reads no
-/// amounts or currencies.
+/// Later resets and an `endedAt` inside [span] do not change it. Nor does a
+/// debit added after [span] is final, even one back-dated into it. It reads
+/// no amounts or currencies.
 ///
 /// Precondition: [span] must be one returned by [window] for the same
 /// [periodStartDay] and [clock].
@@ -306,11 +318,13 @@ bool isEligible(
       )) {
     return false;
   }
+  final cutoff = graceEnd(span, clock);
   for (final t in ledger) {
     if (isCounted(t) &&
         t.direction == TransactionDirection.debit &&
         t.categoryId == budget.categoryId &&
-        span.contains(t.occurredAt)) {
+        span.contains(t.occurredAt) &&
+        gameTime(t) < cutoff) {
       return true;
     }
   }
@@ -327,10 +341,16 @@ bool isEligible(
 /// `netSpend(p.start → end of d) × periodDays ≤ dayMaxHp × elapsedDays`,
 /// where `periodDays` is the number of local dates in w, `elapsedDays` counts
 /// local dates from `w.start` through d inclusive, and `dayMaxHp` is the
-/// survival max HP over the full [ledger]:
+/// survival max HP:
 /// `max(0, min(limit at p.start, periodLimit(p)) − carriedPenalty(p))`. The
 /// comparison is exact integer maths, so with `dayMaxHp` 0 the day is under
 /// budget iff the net spend is 0.
+///
+/// Both the net spend and `dayMaxHp` (its carry) read only the rows of
+/// [ledger] whose game time ([gameTime]) is before `graceEnd(w)` (the window
+/// cut). While w is open or in grace that is every row created so far; once
+/// w is final, rows added later, such as a back-dated credit, never change
+/// its days.
 ///
 /// It does not check eligibility, so a budget reset at `w.start` still has
 /// its days judged; callers combine it with [isEligible]. Nor does it check
@@ -338,6 +358,8 @@ bool isEligible(
 /// counts d only after it ends (Story 4.2).
 ///
 /// [memo] is passed on to [carriedPenalty]; see [MaxHpMemo] for its scope.
+/// Because the cut ledger differs per window, a memo is valid only for calls
+/// on days of the same window w; use a fresh one for each window.
 ///
 /// Throws [StateError] when a needed limit version is missing.
 bool isDayUnderBudget(
@@ -367,12 +389,17 @@ bool isDayUnderBudget(
   final periodDays = _daysBetween(firstDate, _localDate(w.endUtcMs, clock));
   final elapsedDays = _daysBetween(firstDate, day) + 1;
 
+  final cutoff = graceEnd(w, clock);
+  final cutLedger = [
+    for (final t in ledger)
+      if (gameTime(t) < cutoff) t,
+  ];
   final dayMaxHp = _survivalMax(
     budget,
     period,
     limits: limits,
     resets: resets,
-    ledger: ledger,
+    ledger: cutLedger,
     periodStartDay: periodStartDay,
     clock: clock,
     memo: memo,
@@ -380,7 +407,7 @@ bool isDayUnderBudget(
   final spend = netSpend(
     budget,
     TimeRange(period.startUtcMs, endOfDay),
-    ledger,
+    cutLedger,
   );
   return BigInt.from(spend.amountMinor) * BigInt.from(periodDays) <=
       BigInt.from(dayMaxHp.amountMinor) * BigInt.from(elapsedDays);
@@ -418,6 +445,33 @@ int logStreak(GameSnapshot snapshot) {
     day = _previousDate(day);
   }
   return streak;
+}
+
+/// Whether the local date d of [dayUtcMs] is over at [nowUtcMs] (AD-8): the
+/// local midnight after d is at or before [nowUtcMs].
+///
+/// Day-under-budget XP for d counts only once d is over, so today never earns
+/// it early. DST is resolved by [localMidnightUtcMs].
+bool isDayOver(int dayUtcMs, int nowUtcMs, Clock clock) {
+  final day = _localDate(dayUtcMs, clock);
+  return localMidnightUtcMs(day.year, day.month, day.day + 1, clock) <=
+      nowUtcMs;
+}
+
+/// The number of distinct local dates logged by [ledger] ([isDayLogged]) up
+/// to and including the local date of [nowUtcMs] (AD-8).
+///
+/// Day-logged XP counts today at once. Dates are keyed on `createdAt`, so
+/// back-dating earns nothing, and deleting the last row created on a date
+/// removes that date.
+int loggedDayCount(Iterable<Transaction> ledger, int nowUtcMs, Clock clock) {
+  final today = _localDate(nowUtcMs, clock);
+  final dates = <DateTime>{
+    for (final t in ledger)
+      if (_loggedDate(t, clock) case final date? when !date.isAfter(today))
+        date,
+  };
+  return dates.length;
 }
 
 /// Whether [t] was imported (AD-8): it came from an SMS or a paste.

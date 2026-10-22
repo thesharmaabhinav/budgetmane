@@ -1,0 +1,1212 @@
+diff --git a/lib/domain/game/model/catalog.dart b/lib/domain/game/model/catalog.dart
+new file mode 100644
+index 0000000..7285932
+--- /dev/null
++++ b/lib/domain/game/model/catalog.dart
+@@ -0,0 +1,83 @@
++/// The game catalog (AD-8): every XP number, level-curve value, award id and
++/// award threshold, in one versioned place.
++///
++/// `game-catalog.md` is the authority; `test/domain/game/catalog_test.dart`
++/// checks every value here against it. Award ids are stable slugs and are
++/// never reused. Bump [version] whenever a value changes.
++abstract final class GameCatalog {
++  /// The catalog version.
++  static const version = 1;
++
++  /// XP per local date on which a counted transaction was created.
++  static const dayLoggedXp = 10;
++
++  /// XP per ended local date, scaled by the share of eligible budgets under
++  /// budget on it.
++  static const dayUnderBudgetXp = 10;
++
++  /// XP per final calendar boundary, scaled by the share of eligible budgets
++  /// that survived the closing window.
++  static const periodCloseXp = 100;
++
++  /// XP per final calendar boundary at which every eligible budget survived,
++  /// given at least [cleanSweepMinEligible] of them.
++  static const cleanSweepXp = 50;
++
++  /// The fewest eligible budgets a clean sweep needs.
++  static const cleanSweepMinEligible = 2;
++
++  /// Reaching level n takes `levelXpFactor × n × (n − 1)` total XP.
++  static const levelXpFactor = 50;
++
++  /// Every award id, in catalog order.
++  static const awardIds = [
++    'first-log',
++    'first-budget',
++    'first-sms',
++    'log-streak-7',
++    'log-streak-30',
++    'log-streak-100',
++    'log-streak-365',
++    'survivor',
++    'period-streak-3',
++    'period-streak-6',
++    'period-streak-12',
++    'untouched',
++    'comeback',
++    'full-house',
++    'level-5',
++    'level-10',
++    'level-20',
++    'level-30',
++  ];
++
++  /// The `logStreak` each `log-streak-*` award needs.
++  static const logStreakAwards = {
++    'log-streak-7': 7,
++    'log-streak-30': 30,
++    'log-streak-100': 100,
++    'log-streak-365': 365,
++  };
++
++  /// The `periodStreak` each `period-streak-*` award needs.
++  static const periodStreakAwards = {
++    'period-streak-3': 3,
++    'period-streak-6': 6,
++    'period-streak-12': 12,
++  };
++
++  /// The level each `level-*` award needs.
++  static const levelAwards = {
++    'level-5': 5,
++    'level-10': 10,
++    'level-20': 20,
++    'level-30': 30,
++  };
++
++  /// The lowest `hpRatio` at close that unlocks `untouched`.
++  static const untouchedMinHpRatio = 0.5;
++
++  /// The fewest eligible budgets, all survived at one boundary, that unlock
++  /// `full-house`.
++  static const fullHouseMinEligible = 3;
++}
+diff --git a/lib/domain/game/rules/level.dart b/lib/domain/game/rules/level.dart
+new file mode 100644
+index 0000000..490e107
+--- /dev/null
++++ b/lib/domain/game/rules/level.dart
+@@ -0,0 +1,46 @@
++// The level curve (FR27), from `GameCatalog.levelXpFactor`. Derived from
++// total XP on read, never stored (AD-2).
++
++import '../model/catalog.dart';
++
++/// The total XP needed to reach level [n]: `levelXpFactor × n × (n − 1)`.
++///
++/// Throws [ArgumentError] when [n] is below 1.
++int xpForLevel(int n) {
++  if (n < 1) throw ArgumentError.value(n, 'n', 'must be at least 1');
++  return GameCatalog.levelXpFactor * n * (n - 1);
++}
++
++/// The level at [totalXp]: the largest n with `xpForLevel(n) ≤ totalXp`.
++/// Level 1 starts at 0 XP, and there is no cap.
++///
++/// Throws [ArgumentError] when [totalXp] is negative.
++int level(int totalXp) {
++  _checkXp(totalXp);
++  var n = 1;
++  while (xpForLevel(n + 1) <= totalXp) {
++    n++;
++  }
++  return n;
++}
++
++/// The XP earned since reaching the current level:
++/// `totalXp − xpForLevel(level(totalXp))`.
++///
++/// Throws [ArgumentError] when [totalXp] is negative.
++int xpIntoLevel(int totalXp) => totalXp - xpForLevel(level(totalXp));
++
++/// The XP between the current level and the next:
++/// `xpForLevel(level + 1) − xpForLevel(level)`, which is `100 × level`.
++///
++/// Throws [ArgumentError] when [totalXp] is negative.
++int xpForNextLevel(int totalXp) {
++  final n = level(totalXp);
++  return xpForLevel(n + 1) - xpForLevel(n);
++}
++
++void _checkXp(int totalXp) {
++  if (totalXp < 0) {
++    throw ArgumentError.value(totalXp, 'totalXp', 'must not be negative');
++  }
++}
+diff --git a/lib/domain/game/rules/terms.dart b/lib/domain/game/rules/terms.dart
+index 1fdb1c3..343736e 100644
+--- a/lib/domain/game/rules/terms.dart
++++ b/lib/domain/game/rules/terms.dart
+@@ -9,9 +9,13 @@
+ //
+ // XP and award terms (Story 4.1): window, eligible budget, day under budget,
+ // day logged, `logStreak` and `isImported`. "Day logged" uses `createdAt`,
+-// not game time; day counts use local dates, so they are DST-safe. XP dating
+-// is added by Story 4.2 in this same file. None of these terms is defined
+-// elsewhere, and none is persisted (AD-2).
++// not game time; day counts use local dates, so they are DST-safe.
++//
++// XP dating (Story 4.2): [isDayOver] and [loggedDayCount]. Day-under-budget
++// XP for a date counts only once the date is over; period-close XP is dated
++// to the first local day of the new window and counts only once the closing
++// window is final. None of these terms is defined elsewhere, and none is
++// persisted (AD-2).
+ 
+ import '../../budget/model/budget.dart';
+ import '../../budget/model/budget_limit.dart';
+@@ -420,6 +424,37 @@ int logStreak(GameSnapshot snapshot) {
+   return streak;
+ }
+ 
++/// Whether the local date d of [dayUtcMs] is over at [nowUtcMs] (AD-8): the
++/// local midnight after d is at or before [nowUtcMs].
++///
++/// Day-under-budget XP for d counts only once d is over, so today never earns
++/// it early. DST is resolved by [localMidnightUtcMs].
++bool isDayOver(int dayUtcMs, int nowUtcMs, Clock clock) {
++  final day = _localDate(dayUtcMs, clock);
++  return localMidnightUtcMs(day.year, day.month, day.day + 1, clock) <=
++      nowUtcMs;
++}
++
++/// The number of distinct local dates logged by [ledger] ([isDayLogged]) up
++/// to and including the local date of [nowUtcMs] (AD-8).
++///
++/// Day-logged XP counts today at once. Dates are keyed on `createdAt`, so
++/// back-dating earns nothing, and deleting the last row created on a date
++/// removes that date.
++///
++/// Period-close and clean-sweep XP are dated to the first local day of the
++/// new window (`window.end` of the closing window) and count only once the
++/// closing window [isFinal], so nothing is granted during its grace.
++int loggedDayCount(Iterable<Transaction> ledger, int nowUtcMs, Clock clock) {
++  final today = _localDate(nowUtcMs, clock);
++  final dates = <DateTime>{
++    for (final t in ledger)
++      if (_loggedDate(t, clock) case final date? when !date.isAfter(today))
++        date,
++  };
++  return dates.length;
++}
++
+ /// Whether [t] was imported (AD-8): it came from an SMS or a paste.
+ bool isImported(Transaction t) => switch (t.origin) {
+   TransactionOrigin.sms || TransactionOrigin.paste => true,
+diff --git a/lib/domain/game/rules/xp.dart b/lib/domain/game/rules/xp.dart
+new file mode 100644
+index 0000000..796389b
+--- /dev/null
++++ b/lib/domain/game/rules/xp.dart
+@@ -0,0 +1,204 @@
++// Total XP (FR26), derived from the ledger on read and never stored (AD-2).
++//
++// Built only on the game terms in `terms.dart`; every amount stays inside
++// those terms, so this file reads only counts, dates and flags (AD-8). The
++// numbers come from `GameCatalog`.
++
++import '../../budget/model/budget.dart';
++import '../../budget/model/budget_limit.dart';
++import '../../budget/model/budget_reset.dart';
++import '../../budget/rules/budget_period.dart';
++import '../../budget/rules/max_hp.dart';
++import '../../ledger/model/transaction.dart';
++import '../../time/model/clock.dart';
++import '../../time/model/time_range.dart';
++import '../../time/rules/local_time.dart';
++import '../model/catalog.dart';
++import '../model/game_snapshot.dart';
++import 'terms.dart';
++
++/// The total XP of [snapshot] at [nowUtcMs]: the sum of the four catalog
++/// sources.
++///
++/// - **Day logged:** `dayLoggedXp` per [loggedDayCount].
++/// - **Day under budget:** for each window from the one containing the
++///   earliest `startedAt` to the one containing [nowUtcMs], with E its
++///   eligible budgets ([isEligible]), each local date d of it that
++///   [isDayOver] adds `(dayUnderBudgetXp × u) ~/ |E|`, where u counts the
++///   budgets of E for which [isDayUnderBudget] holds on d.
++/// - **Period close:** once the window [isFinal], with s the budgets of E
++///   whose period at the window's start [isSurvived], it adds
++///   `(periodCloseXp × s) ~/ |E|`.
++/// - **Clean sweep:** once the window [isFinal], `cleanSweepXp` when
++///   `|E| ≥ cleanSweepMinEligible` and `s == |E|`.
++///
++/// A window with no eligible budget adds nothing. XP scales with the share of
++/// eligible budgets, never their count, so it cannot be farmed by adding,
++/// resetting or ending budgets. Corrections to the ledger may lower it.
++///
++/// Throws [StateError] when a needed limit version is missing.
++int totalXp(GameSnapshot snapshot, int nowUtcMs) {
++  final clock = snapshot.clock;
++  final periodStartDay = snapshot.settings.periodStartDay;
++  var xp =
++      GameCatalog.dayLoggedXp *
++      loggedDayCount(snapshot.transactions, nowUtcMs, clock);
++
++  final budgets = snapshot.budgets;
++  if (budgets.isEmpty) return xp;
++
++  final inputs = [
++    for (final budget in budgets) _BudgetInputs.of(budget, snapshot),
++  ];
++  var earliest = budgets.first.startedAt;
++  for (final budget in budgets) {
++    if (budget.startedAt < earliest) earliest = budget.startedAt;
++  }
++
++  var span = window(earliest, periodStartDay: periodStartDay, clock: clock);
++  while (span.startUtcMs <= nowUtcMs) {
++    final eligible = [
++      for (final input in inputs)
++        if (isEligible(
++          input.budget,
++          span,
++          resets: input.resets,
++          ledger: input.ledger,
++          periodStartDay: periodStartDay,
++          clock: clock,
++        ))
++          input,
++    ];
++    if (eligible.isNotEmpty) {
++      xp += _dayUnderBudgetXp(
++        eligible,
++        span,
++        nowUtcMs: nowUtcMs,
++        periodStartDay: periodStartDay,
++        clock: clock,
++      );
++      xp += _closeXp(
++        eligible,
++        span,
++        nowUtcMs: nowUtcMs,
++        periodStartDay: periodStartDay,
++        clock: clock,
++      );
++    }
++    span = window(span.endUtcMs, periodStartDay: periodStartDay, clock: clock);
++  }
++  return xp;
++}
++
++/// Day-under-budget XP of window [span] for its [eligible] budgets: each
++/// local date of [span] that is over at [nowUtcMs] adds
++/// `(dayUnderBudgetXp × u) ~/ |E|`.
++int _dayUnderBudgetXp(
++  List<_BudgetInputs> eligible,
++  TimeRange span, {
++  required int nowUtcMs,
++  required int periodStartDay,
++  required Clock clock,
++}) {
++  final first = localWallClock(span.startUtcMs, clock);
++  var xp = 0;
++  for (var i = 0; ; i++) {
++    final day = localMidnightUtcMs(
++      first.year,
++      first.month,
++      first.day + i,
++      clock,
++    );
++    if (day >= span.endUtcMs || !isDayOver(day, nowUtcMs, clock)) break;
++    var under = 0;
++    for (final input in eligible) {
++      if (isDayUnderBudget(
++        input.budget,
++        day,
++        limits: input.limits,
++        resets: input.resets,
++        ledger: input.ledger,
++        periodStartDay: periodStartDay,
++        clock: clock,
++        memo: input.memo,
++      )) {
++        under++;
++      }
++    }
++    xp += (GameCatalog.dayUnderBudgetXp * under) ~/ eligible.length;
++  }
++  return xp;
++}
++
++/// Period-close and clean-sweep XP of window [span] for its [eligible]
++/// budgets, dated to `span.end` and counted only once [span] is final.
++int _closeXp(
++  List<_BudgetInputs> eligible,
++  TimeRange span, {
++  required int nowUtcMs,
++  required int periodStartDay,
++  required Clock clock,
++}) {
++  if (!isFinal(span, nowUtcMs, clock)) return 0;
++  var survived = 0;
++  for (final input in eligible) {
++    // Not null: an eligible budget has a period at the window's start.
++    final period = budgetPeriodAt(
++      input.budget,
++      input.resets,
++      span.startUtcMs,
++      periodStartDay: periodStartDay,
++      clock: clock,
++    )!;
++    if (isSurvived(
++      input.budget,
++      period,
++      limits: input.limits,
++      resets: input.resets,
++      ledger: input.ledger,
++      periodStartDay: periodStartDay,
++      clock: clock,
++      nowUtcMs: nowUtcMs,
++    )) {
++      survived++;
++    }
++  }
++  var xp = (GameCatalog.periodCloseXp * survived) ~/ eligible.length;
++  if (eligible.length >= GameCatalog.cleanSweepMinEligible &&
++      survived == eligible.length) {
++    xp += GameCatalog.cleanSweepXp;
++  }
++  return xp;
++}
++
++/// One budget with only the snapshot rows its terms read: the transactions
++/// in its category and its own limits and resets, plus one memo.
++///
++/// Every term filters by `categoryId` and budget id, so the results are the
++/// same as with the full snapshot, at a fraction of the cost.
++final class _BudgetInputs {
++  _BudgetInputs(this.budget, this.ledger, this.limits, this.resets);
++
++  factory _BudgetInputs.of(Budget budget, GameSnapshot snapshot) =>
++      _BudgetInputs(
++        budget,
++        [
++          for (final t in snapshot.transactions)
++            if (t.categoryId == budget.categoryId) t,
++        ],
++        [
++          for (final l in snapshot.limits)
++            if (l.budgetId == budget.id) l,
++        ],
++        [
++          for (final r in snapshot.resets)
++            if (r.budgetId == budget.id) r,
++        ],
++      );
++
++  final Budget budget;
++  final List<Transaction> ledger;
++  final List<BudgetLimit> limits;
++  final List<BudgetReset> resets;
++  final MaxHpMemo memo = {};
++}
+diff --git a/test/domain/game/catalog_test.dart b/test/domain/game/catalog_test.dart
+new file mode 100644
+index 0000000..d21efff
+--- /dev/null
++++ b/test/domain/game/catalog_test.dart
+@@ -0,0 +1,203 @@
++import 'dart:io';
++
++import 'package:budgetmane/domain/game/model/catalog.dart';
++import 'package:flutter_test/flutter_test.dart';
++
++/// The authority for every catalog value (read-only).
++const _catalogPath =
++    'BudgetBmad/_bmad-output/specs/spec-budgetmane/game-catalog.md';
++
++void main() {
++  final source = File(_catalogPath).readAsStringSync();
++
++  /// The lines of the markdown section headed `## [heading]`.
++  List<String> section(String heading) {
++    final lines = source.split(RegExp(r'\r?\n'));
++    final start = lines.indexOf('## $heading');
++    expect(start, isNot(-1), reason: 'game-catalog.md has no "$heading"');
++    final rest = lines.skip(start + 1);
++    return rest.takeWhile((l) => !l.startsWith('## ')).toList();
++  }
++
++  test('the catalog is version 1', () {
++    expect(GameCatalog.version, 1);
++  });
++
++  group('award ids', () {
++    test('match game-catalog.md, in order', () {
++      final ids = [
++        for (final line in section('Awards'))
++          if (RegExp(r'^\| `([a-z0-9-]+)` \|').firstMatch(line) case final m?)
++            m.group(1)!,
++      ];
++      expect(ids, hasLength(18));
++      expect(GameCatalog.awardIds, ids);
++    });
++
++    test('are the 18 catalog ids, unique and in order', () {
++      expect(GameCatalog.awardIds, const [
++        'first-log',
++        'first-budget',
++        'first-sms',
++        'log-streak-7',
++        'log-streak-30',
++        'log-streak-100',
++        'log-streak-365',
++        'survivor',
++        'period-streak-3',
++        'period-streak-6',
++        'period-streak-12',
++        'untouched',
++        'comeback',
++        'full-house',
++        'level-5',
++        'level-10',
++        'level-20',
++        'level-30',
++      ]);
++      expect(GameCatalog.awardIds.toSet(), hasLength(18));
++    });
++  });
++
++  group('award thresholds', () {
++    /// The threshold in the Awards row of [id], from "≥ n" or "≥ 1".
++    int thresholdOf(String id) {
++      final row = section('Awards').firstWhere((l) => l.startsWith('| `$id` '));
++      return int.parse(RegExp(r'≥ ([0-9.]+)').firstMatch(row)!.group(1)!);
++    }
++
++    test('log streaks are 7, 30, 100 and 365', () {
++      expect(GameCatalog.logStreakAwards, const {
++        'log-streak-7': 7,
++        'log-streak-30': 30,
++        'log-streak-100': 100,
++        'log-streak-365': 365,
++      });
++      for (final MapEntry(:key, :value)
++          in GameCatalog.logStreakAwards.entries) {
++        expect(thresholdOf(key), value, reason: key);
++      }
++    });
++
++    test('period streaks are 3, 6 and 12', () {
++      expect(GameCatalog.periodStreakAwards, const {
++        'period-streak-3': 3,
++        'period-streak-6': 6,
++        'period-streak-12': 12,
++      });
++      for (final MapEntry(:key, :value)
++          in GameCatalog.periodStreakAwards.entries) {
++        expect(thresholdOf(key), value, reason: key);
++      }
++    });
++
++    test('levels are 5, 10, 20 and 30', () {
++      expect(GameCatalog.levelAwards, const {
++        'level-5': 5,
++        'level-10': 10,
++        'level-20': 20,
++        'level-30': 30,
++      });
++      for (final MapEntry(:key, :value) in GameCatalog.levelAwards.entries) {
++        expect(thresholdOf(key), value, reason: key);
++      }
++    });
++
++    test('every threshold map key is a catalog id', () {
++      for (final key in [
++        ...GameCatalog.logStreakAwards.keys,
++        ...GameCatalog.periodStreakAwards.keys,
++        ...GameCatalog.levelAwards.keys,
++      ]) {
++        expect(GameCatalog.awardIds, contains(key));
++      }
++    });
++
++    test('untouched needs hpRatio ≥ 0.5', () {
++      expect(GameCatalog.untouchedMinHpRatio, 0.5);
++      final row = section('Awards')
++          .firstWhere((l) => l.startsWith('| `untouched` '));
++      expect(row, contains('`hpRatio` ≥ 0.5'));
++    });
++
++    test('full house needs ≥ 3 eligible budgets', () {
++      expect(GameCatalog.fullHouseMinEligible, 3);
++      expect(thresholdOf('full-house'), 3);
++    });
++  });
++
++  group('XP sources', () {
++    /// The XP column of the XP-sources row named [name].
++    String xpOf(String name) {
++      final row = section('XP sources')
++          .firstWhere((l) => l.startsWith('| $name |'));
++      return row.split('|')[2].trim();
++    }
++
++    test('match game-catalog.md', () {
++      expect(GameCatalog.dayLoggedXp, 10);
++      expect(GameCatalog.dayUnderBudgetXp, 10);
++      expect(GameCatalog.periodCloseXp, 100);
++      expect(GameCatalog.cleanSweepXp, 50);
++      expect(GameCatalog.cleanSweepMinEligible, 2);
++
++      expect(xpOf('Day logged'), '${GameCatalog.dayLoggedXp} per local date');
++      expect(
++        xpOf('Day under budget'),
++        '⌊${GameCatalog.dayUnderBudgetXp} × share⌋ per local date',
++      );
++      expect(
++        xpOf('Period close'),
++        '⌊${GameCatalog.periodCloseXp} × share⌋ per calendar boundary',
++      );
++      expect(
++        xpOf('Clean sweep'),
++        '${GameCatalog.cleanSweepXp} per calendar boundary',
++      );
++      final sweep = section('XP sources')
++          .firstWhere((l) => l.startsWith('| Clean sweep |'));
++      expect(
++        sweep,
++        contains('≥ ${GameCatalog.cleanSweepMinEligible} eligible budgets'),
++      );
++    });
++
++    test('the daily maximum is 20 and the per-boundary maximum is 150', () {
++      expect(GameCatalog.dayLoggedXp + GameCatalog.dayUnderBudgetXp, 20);
++      expect(GameCatalog.periodCloseXp + GameCatalog.cleanSweepXp, 150);
++      expect(
++        section('XP sources').join('\n'),
++        contains('The daily maximum is 20, plus up to 150 per boundary'),
++      );
++    });
++  });
++
++  group('level curve', () {
++    test('the factor is 50', () {
++      expect(GameCatalog.levelXpFactor, 50);
++      expect(
++        section('Levels').join('\n'),
++        contains('`${GameCatalog.levelXpFactor} × n × (n − 1)`'),
++      );
++    });
++
++    test('gives the table in game-catalog.md', () {
++      final lines = section('Levels').where((l) => l.startsWith('| ')).toList();
++      List<int> cells(String line) => [
++        for (final cell in line.split('|').skip(2))
++          if (cell.trim().isNotEmpty)
++            int.parse(cell.trim().replaceAll(',', '')),
++      ];
++      final levels = cells(lines.firstWhere((l) => l.startsWith('| Level ')));
++      final totals = cells(
++        lines.firstWhere((l) => l.startsWith('| Total XP ')),
++      );
++      expect(levels, const [2, 3, 5, 10, 20, 30]);
++      expect(totals, const [100, 300, 1000, 4500, 19000, 43500]);
++      for (var i = 0; i < levels.length; i++) {
++        final n = levels[i];
++        expect(GameCatalog.levelXpFactor * n * (n - 1), totals[i]);
++      }
++    });
++  });
++}
+diff --git a/test/domain/game/level_test.dart b/test/domain/game/level_test.dart
+new file mode 100644
+index 0000000..c1d7c6c
+--- /dev/null
++++ b/test/domain/game/level_test.dart
+@@ -0,0 +1,58 @@
++import 'package:budgetmane/domain/game/rules/level.dart';
++import 'package:flutter_test/flutter_test.dart';
++
++void main() {
++  test('xpForLevel follows 50 × n × (n − 1)', () {
++    expect(xpForLevel(1), 0);
++    expect(xpForLevel(2), 100);
++    expect(xpForLevel(3), 300);
++    expect(xpForLevel(5), 1000);
++    expect(xpForLevel(10), 4500);
++    expect(xpForLevel(20), 19000);
++    expect(xpForLevel(30), 43500);
++    expect(() => xpForLevel(0), throwsArgumentError);
++  });
++
++  test('level is the largest n with xpForLevel(n) ≤ total XP', () {
++    const table = {
++      0: 1,
++      99: 1,
++      100: 2,
++      299: 2,
++      300: 3,
++      1000: 5,
++      2800: 8,
++      3599: 8,
++      4500: 10,
++      19000: 20,
++      43500: 30,
++    };
++    for (final MapEntry(key: xp, value: expected) in table.entries) {
++      expect(level(xp), expected, reason: 'XP $xp');
++    }
++  });
++
++  test('there is no level cap', () {
++    expect(level(xpForLevel(200)), 200);
++    expect(level(xpForLevel(200) - 1), 199);
++  });
++
++  test('at 3200 XP: 400 into level 8, 800 to the next', () {
++    expect(level(3200), 8);
++    expect(xpIntoLevel(3200), 400);
++    expect(xpForNextLevel(3200), 800);
++  });
++
++  test('xpForNextLevel is 100 × level', () {
++    for (final xp in [0, 99, 100, 300, 1000, 4500, 43500, 100000]) {
++      expect(xpForNextLevel(xp), 100 * level(xp), reason: 'XP $xp');
++      expect(xpIntoLevel(xp), inInclusiveRange(0, xpForNextLevel(xp) - 1));
++    }
++  });
++
++  test('negative XP throws ArgumentError', () {
++    expect(() => level(-1), throwsArgumentError);
++    expect(() => xpIntoLevel(-1), throwsArgumentError);
++    expect(() => xpForNextLevel(-1), throwsArgumentError);
++  });
++}
+diff --git a/test/domain/game/xp_test.dart b/test/domain/game/xp_test.dart
+new file mode 100644
+index 0000000..b2b256d
+--- /dev/null
++++ b/test/domain/game/xp_test.dart
+@@ -0,0 +1,523 @@
++import 'dart:io';
++import 'dart:math';
++
++import 'package:budgetmane/domain/budget/model/budget.dart';
++import 'package:budgetmane/domain/budget/model/budget_limit.dart';
++import 'package:budgetmane/domain/budget/model/budget_reset.dart';
++import 'package:budgetmane/domain/game/model/game_snapshot.dart';
++import 'package:budgetmane/domain/game/rules/level.dart';
++import 'package:budgetmane/domain/game/rules/terms.dart';
++import 'package:budgetmane/domain/game/rules/xp.dart';
++import 'package:budgetmane/domain/ledger/model/transaction.dart';
++import 'package:budgetmane/domain/ledger/model/transaction_direction.dart';
++import 'package:budgetmane/domain/ledger/model/transaction_origin.dart';
++import 'package:budgetmane/domain/ledger/model/transaction_status.dart';
++import 'package:budgetmane/domain/money/model/money.dart';
++import 'package:budgetmane/domain/settings/model/app_settings.dart';
++import 'package:flutter_test/flutter_test.dart';
++
++import '../../support/fixed_clock.dart';
++
++void main() {
++  int istMs(int y, int m, int d, [int h = 0, int min = 0]) =>
++      localMs(ist, y, m, d, h, min);
++  Money inr(int amount) => Money(amount, 'INR');
++
++  final clock = FixedClock(istMs(2026, 5, 20), offsetAt: fixedZone(ist));
++
++  Budget budget(
++    String id, {
++    String? categoryId,
++    bool carry = false,
++    int? startedAt,
++    int? endedAt,
++  }) => Budget(
++    id: id,
++    categoryId: categoryId ?? id,
++    currency: 'INR',
++    carryPenalty: carry,
++    startedAt: startedAt ?? istMs(2026, 3, 1),
++    endedAt: endedAt,
++  );
++
++  BudgetLimit limit(String budgetId, int amount, [int? effectiveFrom]) =>
++      BudgetLimit(
++        budgetId: budgetId,
++        limit: inr(amount),
++        effectiveFrom: effectiveFrom ?? istMs(2026, 3, 1),
++        budgetCurrency: 'INR',
++      );
++
++  Transaction tx(
++    String id,
++    String categoryId,
++    int amount,
++    int occurredAt, {
++    int? createdAt,
++    TransactionDirection direction = TransactionDirection.debit,
++  }) => Transaction(
++    id: id,
++    direction: direction,
++    amount: inr(amount),
++    merchant: 'Shop',
++    categoryId: categoryId,
++    occurredAt: occurredAt,
++    createdAt: createdAt ?? occurredAt,
++    origin: TransactionOrigin.manual,
++    status: TransactionStatus.manual,
++  );
++
++  GameSnapshot snap({
++    List<Transaction> ledger = const [],
++    List<Budget> budgets = const [],
++    List<BudgetLimit>? limits,
++    List<BudgetReset> resets = const [],
++    int periodStartDay = 1,
++    required int now,
++  }) => GameSnapshot(
++    transactions: ledger,
++    budgets: [...budgets]..sort((a, b) => a.startedAt.compareTo(b.startedAt)),
++    limits: limits ?? [for (final b in budgets) limit(b.id, 3000)],
++    resets: resets,
++    periods: const {},
++    settings: AppSettings(periodStartDay: periodStartDay),
++    nowUtcMs: now,
++    clock: clock,
++  );
++
++  int xpOf(GameSnapshot s) => totalXp(s, s.nowUtcMs);
++
++  // Final for April: graceEnd(April) is May 4 00:00.
++  final aprilFinal = istMs(2026, 5, 4);
++  final beforeAprilFinal = istMs(2026, 5, 3, 23, 59);
++
++  group('XP-dating terms', () {
++    test('isDayOver is true from the local midnight after the date', () {
++      final day = istMs(2026, 4, 10, 15);
++      expect(isDayOver(day, istMs(2026, 4, 10, 23, 59), clock), isFalse);
++      expect(isDayOver(day, istMs(2026, 4, 11), clock), isTrue);
++      expect(isDayOver(day, istMs(2026, 4, 11) - 1, clock), isFalse);
++    });
++
++    test('loggedDayCount counts distinct local dates up to today', () {
++      final ledger = [
++        tx('a', 'x', 10, istMs(2026, 4, 3, 9)),
++        tx('b', 'x', 10, istMs(2026, 4, 3, 23, 30)),
++        tx('c', 'x', 10, istMs(2026, 4, 5)),
++        tx('d', 'x', 10, istMs(2026, 4, 12)),
++      ];
++      expect(loggedDayCount(ledger, istMs(2026, 4, 10), clock), 2);
++      expect(loggedDayCount(ledger, istMs(2026, 4, 12, 0, 1), clock), 3);
++      expect(loggedDayCount(const [], istMs(2026, 4, 12), clock), 0);
++    });
++  });
++
++  group('matrix', () {
++    test('empty: no rows, no budgets gives 0', () {
++      expect(xpOf(snap(now: istMs(2026, 4, 10))), 0);
++    });
++
++    test('day logged: Apr 3 (×2) and Apr 5, no budgets gives 20', () {
++      final s = snap(
++        ledger: [
++          tx('a', 'x', 10, istMs(2026, 4, 3, 9)),
++          tx('b', 'x', 10, istMs(2026, 4, 3, 18)),
++          tx('c', 'x', 10, istMs(2026, 4, 5, 12)),
++        ],
++        now: istMs(2026, 4, 10),
++      );
++      expect(xpOf(s), 20);
++    });
++
++    test('back-dated: created Apr 5, occurred Feb 1 logs Apr 5 only', () {
++      final s = snap(
++        ledger: [
++          tx('a', 'x', 10, istMs(2026, 2, 1), createdAt: istMs(2026, 4, 5)),
++        ],
++        now: istMs(2026, 4, 10),
++      );
++      expect(xpOf(s), 10);
++      expect(xpOf(snap(ledger: s.transactions, now: istMs(2026, 4, 4))), 0);
++    });
++
++    test('deleting the only row created on a date drops 10', () {
++      final apr3 = tx('a', 'x', 10, istMs(2026, 4, 3));
++      final apr5 = tx('b', 'x', 10, istMs(2026, 4, 5));
++      final now = istMs(2026, 4, 10);
++      final before = xpOf(snap(ledger: [apr3, apr5], now: now));
++      final after = xpOf(snap(ledger: [apr3], now: now));
++      expect(before - after, 10);
++    });
++
++    test('day under, today: Apr 1–9 earn 10 each, Apr 10 nothing yet', () {
++      List<Transaction> ledger() => [tx('t', 'b', 50, istMs(2026, 4, 1))];
++      GameSnapshot at(int now) =>
++          snap(ledger: ledger(), budgets: [budget('b')], now: now);
++      // 10 for logging Apr 1, then 10 per ended day.
++      expect(xpOf(at(istMs(2026, 4, 10, 12))), 10 + 9 * 10);
++      expect(xpOf(at(istMs(2026, 4, 10))), 10 + 9 * 10);
++      expect(xpOf(at(istMs(2026, 4, 10) - 1)), 10 + 8 * 10);
++      expect(xpOf(at(istMs(2026, 4, 11))), 10 + 10 * 10);
++    });
++
++    test('share floor: 3 eligible, 2 under on d gives ⌊20/3⌋ = 6', () {
++      final day = istMs(2026, 4, 1, 10);
++      final s = snap(
++        ledger: [
++          tx('a', 'a', 50, day),
++          tx('b', 'b', 50, day),
++          tx('c', 'c', 3000, day),
++        ],
++        budgets: [budget('a'), budget('b'), budget('c')],
++        now: istMs(2026, 4, 2),
++      );
++      expect(xpOf(s), 10 + 6);
++    });
++
++    test('no eligible budget: no day-under or close XP', () {
++      final s = snap(
++        ledger: [tx('t', 'other', 50, istMs(2026, 4, 1))],
++        budgets: [budget('b')],
++        now: istMs(2026, 6, 10),
++      );
++      expect(xpOf(s), 10);
++    });
++
++    test('close pending until May 4 00:00, then +100', () {
++      GameSnapshot at(int now) => snap(
++        ledger: [tx('t', 'b', 100, istMs(2026, 4, 1))],
++        budgets: [budget('b')],
++        now: now,
++      );
++      expect(xpOf(at(beforeAprilFinal)), 10 + 30 * 10);
++      expect(xpOf(at(aprilFinal)) - xpOf(at(beforeAprilFinal)), 100);
++    });
++
++    GameSnapshot aprilClose(List<int> spends, int now) => snap(
++      ledger: [
++        for (var i = 0; i < spends.length; i++)
++          tx('t$i', 'b$i', spends[i], istMs(2026, 4, 1)),
++      ],
++      budgets: [for (var i = 0; i < spends.length; i++) budget('b$i')],
++      now: now,
++    );
++    int closeXpOf(List<int> spends) =>
++        xpOf(aprilClose(spends, aprilFinal)) -
++        xpOf(aprilClose(spends, beforeAprilFinal));
++
++    test('close share: 3 eligible, 2 survived gives +66 and no sweep', () {
++      expect(closeXpOf([100, 100, 3500]), 66);
++    });
++
++    test('clean sweep: 2 eligible, both survived gives +100 + 50', () {
++      expect(closeXpOf([100, 100]), 150);
++    });
++
++    test('single sweep: 1 eligible, survived gives +100 and no sweep', () {
++      expect(closeXpOf([100]), 100);
++    });
++
++    test('mid-window reset: not under from Apr 12, not survived, share /2', () {
++      final s = snap(
++        ledger: [
++          tx('a', 'a', 100, istMs(2026, 4, 1)),
++          tx('b', 'b', 100, istMs(2026, 4, 1)),
++        ],
++        budgets: [budget('a'), budget('b')],
++        resets: [BudgetReset(budgetId: 'a', at: istMs(2026, 4, 12))],
++        now: aprilFinal,
++      );
++      // Logged 10; Apr 1–11 both under (10 each); Apr 12–30 one of two
++      // (5 each); close 1 of 2 survived (50); no sweep. May has no debit.
++      expect(xpOf(s), 10 + 11 * 10 + 19 * 5 + 50);
++    });
++  });
++
++  group('corrections', () {
++    final now = aprilFinal;
++    List<Transaction> base() => [
++      tx('m', 'b', 4000, istMs(2026, 3, 5)),
++      tx('a', 'b', 100, istMs(2026, 4, 1)),
++      tx('o', 'other', 100, istMs(2026, 4, 2)),
++    ];
++
++    /// totalXp after a correction equals totalXp of a freshly built snapshot
++    /// of the corrected inputs.
++    void expectRecomputed(
++      GameSnapshot Function() original,
++      GameSnapshot Function() corrected,
++    ) {
++      xpOf(original());
++      final after = xpOf(corrected());
++      expect(after, xpOf(corrected()));
++    }
++
++    test('an amount edit recomputes, and the level drops', () {
++      GameSnapshot original() => snap(
++        ledger: [tx('a', 'b', 100, istMs(2026, 4, 1))],
++        budgets: [budget('b')],
++        now: now,
++      );
++      GameSnapshot corrected() => snap(
++        ledger: [tx('a', 'b', 3500, istMs(2026, 4, 1))],
++        budgets: [budget('b')],
++        now: now,
++      );
++      expectRecomputed(original, corrected);
++      expect(xpOf(original()), 410);
++      expect(level(xpOf(original())), 3);
++      expect(xpOf(corrected()), 10);
++      expect(level(xpOf(corrected())), 1);
++    });
++
++    test('an occurredAt edit recomputes', () {
++      GameSnapshot original() =>
++          snap(ledger: base(), budgets: [budget('b')], now: now);
++      GameSnapshot corrected() => snap(
++        ledger: [
++          for (final t in base())
++            t.id == 'm' ? tx('m', 'b', 4000, istMs(2026, 4, 5)) : t,
++        ],
++        budgets: [budget('b')],
++        now: now,
++      );
++      expectRecomputed(original, corrected);
++      expect(xpOf(corrected()), lessThan(xpOf(original())));
++    });
++
++    test('a category edit recomputes', () {
++      GameSnapshot original() =>
++          snap(ledger: base(), budgets: [budget('b')], now: now);
++      GameSnapshot corrected() => snap(
++        ledger: [
++          for (final t in base())
++            t.id == 'a' ? tx('a', 'other', 100, istMs(2026, 4, 1)) : t,
++        ],
++        budgets: [budget('b')],
++        now: now,
++      );
++      expectRecomputed(original, corrected);
++      // April loses its only debit, so it is no longer eligible.
++      expect(xpOf(corrected()), lessThan(xpOf(original())));
++    });
++
++    test('a carry toggle recomputes, and XP drops', () {
++      GameSnapshot withCarry(bool carry) => snap(
++        ledger: base(),
++        budgets: [budget('b', carry: carry)],
++        now: now,
++      );
++      expectRecomputed(() => withCarry(false), () => withCarry(true));
++      // March's 1000 overspend shrinks April's bar to 2000: Apr 1 is over.
++      expect(xpOf(withCarry(false)) - xpOf(withCarry(true)), 10);
++    });
++
++    test('a periodStartDay change recomputes', () {
++      GameSnapshot at(int day) => snap(
++        ledger: base(),
++        budgets: [budget('b')],
++        periodStartDay: day,
++        now: now,
++      );
++      expectRecomputed(() => at(1), () => at(15));
++      expect(xpOf(at(15)), isNot(xpOf(at(1))));
++    });
++  });
++
++  test('anti-farming: reset, end, create, add-then-delete and raise never '
++      'increase total XP', () {
++    final random = Random(42);
++    final origin = istMs(2026, 1, 1);
++    const day = Duration.millisecondsPerDay;
++    const categories = ['c0', 'c1', 'c2', 'c3'];
++    int between(int from, int to) =>
++        to <= from ? from : from + random.nextInt((to - from) ~/ 1000) * 1000;
++
++    for (var c = 0; c < 200; c++) {
++      final now = origin + between(20 * day, 240 * day);
++      final budgets = <Budget>[];
++      final limits = <BudgetLimit>[];
++      final resets = <BudgetReset>[];
++      final budgetCount = 1 + random.nextInt(4);
++      for (var i = 0; i < budgetCount; i++) {
++        final id = 'b$i';
++        final startedAt = between(origin, now - day);
++        final ended = random.nextInt(5) == 0;
++        budgets.add(
++          budget(
++            id,
++            categoryId: categories[random.nextInt(categories.length)],
++            carry: random.nextBool(),
++            startedAt: startedAt,
++            endedAt: ended ? between(startedAt + 1, now) : null,
++          ),
++        );
++        var amount = 500 + random.nextInt(5000);
++        limits.add(limit(id, amount, startedAt));
++        for (var r = random.nextInt(3); r > 0; r--) {
++          amount += 1 + random.nextInt(2000);
++          limits.add(limit(id, amount, between(startedAt, now)));
++        }
++        for (var r = random.nextInt(3); r > 0; r--) {
++          resets.add(BudgetReset(budgetId: id, at: between(startedAt, now)));
++        }
++      }
++      final ledger = <Transaction>[];
++      for (var t = random.nextInt(40); t > 0; t--) {
++        final occurredAt = between(origin, now);
++        ledger.add(
++          tx(
++            'tx${ledger.length}',
++            categories[random.nextInt(categories.length)],
++            1 + random.nextInt(2000),
++            occurredAt,
++            createdAt: between(occurredAt, now),
++            direction: random.nextInt(5) == 0
++                ? TransactionDirection.credit
++                : TransactionDirection.debit,
++          ),
++        );
++      }
++
++      GameSnapshot build({
++        List<Budget>? b,
++        List<BudgetLimit>? l,
++        List<BudgetReset>? r,
++        List<Transaction>? t,
++      }) {
++        final sortedLimits = [...(l ?? limits)]
++          ..sort((x, y) => x.effectiveFrom.compareTo(y.effectiveFrom));
++        final sortedResets = [...(r ?? resets)]
++          ..sort((x, y) => x.at.compareTo(y.at));
++        return snap(
++          ledger: t ?? ledger,
++          budgets: b ?? budgets,
++          limits: sortedLimits,
++          resets: sortedResets,
++          now: now,
++        );
++      }
++
++      final before = xpOf(build());
++      final active = [
++        for (final b in budgets)
++          if (b.endedAt == null) b,
++      ];
++      final op = random.nextInt(5);
++      final GameSnapshot after;
++      final String name;
++      if (op == 0 && active.isNotEmpty) {
++        final target = active[random.nextInt(active.length)];
++        name = 'reset ${target.id}';
++        after = build(
++          r: [
++            ...resets,
++            BudgetReset(budgetId: target.id, at: now),
++          ],
++        );
++      } else if (op == 1 && active.isNotEmpty) {
++        final target = active[random.nextInt(active.length)];
++        name = 'end ${target.id}';
++        after = build(
++          b: [
++            for (final b in budgets)
++              b.id == target.id
++                  ? budget(
++                      b.id,
++                      categoryId: b.categoryId,
++                      carry: b.carryPenalty,
++                      startedAt: b.startedAt,
++                      endedAt: now,
++                    )
++                  : b,
++          ],
++        );
++      } else if (op == 2) {
++        final created = budget(
++          'new',
++          categoryId: categories[random.nextInt(categories.length)],
++          carry: random.nextBool(),
++          startedAt: now,
++        );
++        name = 'create';
++        after = build(
++          b: [...budgets, created],
++          l: [...limits, limit('new', 1 + random.nextInt(5000), now)],
++        );
++      } else if (op == 3 || active.isEmpty) {
++        final added = tx(
++          'added',
++          categories[random.nextInt(categories.length)],
++          1 + random.nextInt(2000),
++          between(origin, now),
++          createdAt: now,
++        );
++        name = 'add-then-delete';
++        expect(xpOf(build(t: [...ledger, added])), isNonNegative);
++        after = build(t: [...ledger]);
++      } else {
++        final target = active[random.nextInt(active.length)];
++        final highest = limits
++            .where((l) => l.budgetId == target.id)
++            .map((l) => l.limit.amountMinor)
++            .reduce(max);
++        name = 'raise ${target.id}';
++        after = build(
++          l: [
++            ...limits,
++            limit(target.id, highest + 1 + random.nextInt(3000), now),
++          ],
++        );
++      }
++      expect(xpOf(after), lessThanOrEqualTo(before), reason: 'case $c: $name');
++    }
++  });
++
++  test('3 years, 10 budgets and 10,000 rows take under 5 s', () {
++    final random = Random(7);
++    final start = istMs(2024, 1, 1);
++    final now = istMs(2027, 1, 1, 12);
++    final budgets = [
++      for (var i = 0; i < 10; i++)
++        budget('b$i', carry: i.isEven, startedAt: start),
++    ];
++    final ledger = [
++      for (var i = 0; i < 10000; i++)
++        tx(
++          't$i',
++          'b${random.nextInt(10)}',
++          1 + random.nextInt(250),
++          start + random.nextInt((now - start) ~/ 60000) * 60000,
++        ),
++    ];
++    final s = snap(
++      ledger: ledger,
++      budgets: budgets,
++      limits: [for (final b in budgets) limit(b.id, 7000, start)],
++      now: now,
++    );
++    final watch = Stopwatch()..start();
++    final xp = totalXp(s, now);
++    watch.stop();
++    expect(xp, greaterThan(0));
++    expect(watch.elapsed, lessThan(const Duration(seconds: 5)));
++  });
++
++  test('xp.dart and level.dart never touch money', () {
++    for (final path in [
++      'lib/domain/game/rules/xp.dart',
++      'lib/domain/game/rules/level.dart',
++    ]) {
++      final source = File(path).readAsStringSync();
++      for (final banned in [
++        'Money',
++        'amountMinor',
++        'netSpend',
++        'maxHp(',
++        'hp(',
++      ]) {
++        expect(source, isNot(contains(banned)), reason: '$path: $banned');
++      }
++    }
++  });
++}

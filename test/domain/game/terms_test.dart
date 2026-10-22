@@ -742,6 +742,19 @@ void main() {
       );
     });
 
+    test('the window cut: a debit counts only before graceEnd(span)', () {
+      final cutoff = graceEnd(april, clock);
+      expect(cutoff, istMs(2026, 5, 4));
+      expect(
+        eligible([debit('in', 100, istMs(2026, 4, 3), createdAt: cutoff - 1)]),
+        isTrue,
+      );
+      expect(
+        eligible([debit('out', 100, istMs(2026, 4, 3), createdAt: cutoff)]),
+        isFalse,
+      );
+    });
+
     test('a debit is placed by occurredAt, not createdAt', () {
       expect(
         eligible([
@@ -945,7 +958,27 @@ void main() {
       expect(underBudget(istMs(2026, 4, 10), over, budget: budget), isFalse);
     });
 
-    test('dayMaxHp carries over the full ledger, not the survival ledger', () {
+    test('the window cut ignores a credit created after graceEnd(w) and '
+        'back-dated into w', () {
+      // 1000 × 30 > 3000 × 5: Apr 5 is over pace.
+      final spend = [debit('a', 1000, istMs(2026, 4, 5))];
+      expect(underBudget(istMs(2026, 4, 5), spend), isFalse);
+      Transaction refund(int createdAt) =>
+          credit('c', 900, istMs(2026, 4, 5), createdAt: createdAt);
+      final cutoff = graceEnd(april, clock);
+      // Inside the cut, the credit brings Apr 5 on pace: 100 × 30 ≤ 3000 × 5.
+      expect(
+        underBudget(istMs(2026, 4, 5), [...spend, refund(cutoff - 1)]),
+        isTrue,
+      );
+      expect(
+        underBudget(istMs(2026, 4, 5), [...spend, refund(cutoff)]),
+        isFalse,
+      );
+    });
+
+    test('dayMaxHp carries over the window-cut ledger, not the period\'s '
+        'survival ledger', () {
       final budget = food(carry: true);
       final aprilSpend = [
         debit('m', 3000, istMs(2026, 3, 15)),
@@ -956,8 +989,9 @@ void main() {
         underBudget(istMs(2026, 4, 10), aprilSpend, budget: budget),
         isTrue,
       );
-      // Created after March's graceEnd (Apr 4), so survival ignores it, but
-      // it still carries 1500 of debt: 1000 × 30 > 1500 × 10.
+      // Created after March's graceEnd (Apr 4), so March's survival ignores
+      // it, but it is before April's graceEnd (May 4), so April's window-cut
+      // ledger carries 1500 of debt: 1000 × 30 > 1500 × 10.
       final backDated = [
         ...aprilSpend,
         debit('late', 1500, istMs(2026, 3, 20), createdAt: istMs(2026, 4, 10)),
