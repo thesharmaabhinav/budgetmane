@@ -5,6 +5,7 @@ import 'package:budgetmane/ui/shell/shell_entries.dart';
 import 'package:budgetmane/ui/theme/app_theme.dart';
 import 'package:budgetmane/ui/theme/app_tokens.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -12,11 +13,14 @@ void main() {
     WidgetTester tester,
     SlotRegistry<HomeSlot, WidgetBuilder> slots,
   ) => tester.pumpWidget(
-    MaterialApp(
-      localizationsDelegates: AppLocalizations.localizationsDelegates,
-      supportedLocales: AppLocalizations.supportedLocales,
-      theme: AppTheme.light,
-      home: Material(child: HomeScreen(slots: slots)),
+    // Home's pull-to-refresh and import progress read the SMS importer.
+    ProviderScope(
+      child: MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        theme: AppTheme.light,
+        home: Material(child: HomeScreen(slots: slots)),
+      ),
     ),
   );
 
