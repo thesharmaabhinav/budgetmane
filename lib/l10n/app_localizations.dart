@@ -1299,6 +1299,120 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{prompt} Review'**
   String smsReviewPromptSemantics(String prompt);
+
+  /// You tab row and screen title for the list of SMS senders BudgetMane reads bank messages from.
+  ///
+  /// In en, this message translates to:
+  /// **'Senders'**
+  String get smsSendersTitle;
+
+  /// Row on the Senders screen that opens the Add sender sheet.
+  ///
+  /// In en, this message translates to:
+  /// **'Add sender'**
+  String get smsSendersAdd;
+
+  /// Senders screen group header: sender IDs that came with BudgetMane's bank list.
+  ///
+  /// In en, this message translates to:
+  /// **'Bank senders'**
+  String get smsSendersSeededGroup;
+
+  /// Senders screen group header: sender IDs the user added.
+  ///
+  /// In en, this message translates to:
+  /// **'Added by you'**
+  String get smsSendersUserGroup;
+
+  /// Senders screen when no sender is active.
+  ///
+  /// In en, this message translates to:
+  /// **'No senders yet. Add one, or paste a message from your Inbox.'**
+  String get smsSendersEmpty;
+
+  /// Senders screen when the sender list can't be read from storage.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t load your senders.'**
+  String get smsSendersLoadFailed;
+
+  /// TalkBack label of a Senders row with a known bank: the sender ID, then the bank's name.
+  ///
+  /// In en, this message translates to:
+  /// **'{key}, {bank}'**
+  String smsSenderRowSemantics(String key, String bank);
+
+  /// TalkBack label of the remove button on a Senders row.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove {key}'**
+  String smsSenderRemoveSemantics(String key);
+
+  /// Dialog asking the user to confirm removing a sender; imported transactions are not changed.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop reading messages from {key}? Messages already imported stay as they are.'**
+  String smsSenderRemoveConfirm(String key);
+
+  /// Confirm button of the remove sender dialog.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove'**
+  String get smsSenderRemove;
+
+  /// Snackbar when removing a sender fails in storage.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t remove that sender. Try again.'**
+  String get smsSenderRemoveFailed;
+
+  /// Title of the Add sender sheet.
+  ///
+  /// In en, this message translates to:
+  /// **'Add a sender'**
+  String get smsSenderAddTitle;
+
+  /// Label of the Add sender sheet's field: the ID bank messages come from.
+  ///
+  /// In en, this message translates to:
+  /// **'Sender ID'**
+  String get smsSenderAddField;
+
+  /// Hint in the Add sender sheet's field: an example SMS sender ID. Keep the ID itself as is.
+  ///
+  /// In en, this message translates to:
+  /// **'e.g. VM-HDFCBK-T'**
+  String get smsSenderAddHint;
+
+  /// Button that adds the typed sender.
+  ///
+  /// In en, this message translates to:
+  /// **'Add'**
+  String get smsSenderAddSubmit;
+
+  /// Inline error in the Add sender sheet when the text is not a valid sender ID (for example a phone number).
+  ///
+  /// In en, this message translates to:
+  /// **'That isn\'t a bank sender ID. Use the letters your bank\'s messages come from, like HDFCBK.'**
+  String get smsSenderAddInvalid;
+
+  /// Inline message in the Add sender sheet when the sender is already active.
+  ///
+  /// In en, this message translates to:
+  /// **'{key} is already added.'**
+  String smsSenderAddAlready(String key);
+
+  /// Inline error in the Add sender sheet when saving fails in storage.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t add that sender. Try again.'**
+  String get smsSenderAddFailed;
+
+  /// Snackbar after a sender was added or re-enabled: only new messages are captured, older ones can be pasted.
+  ///
+  /// In en, this message translates to:
+  /// **'New messages from {key} will be captured from now on. Older ones can be pasted from your Inbox.'**
+  String smsSenderAdded(String key);
 }
 
 class _AppLocalizationsDelegate

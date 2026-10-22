@@ -7,6 +7,7 @@ import '../screens/home/register_health_card.dart';
 import '../screens/home/register_transactions.dart';
 import '../screens/inbox/register_inbox.dart';
 import '../screens/onboarding/register_onboarding.dart';
+import '../screens/senders/register_senders.dart';
 import '../screens/settings/register_settings.dart';
 import '../screens/sms/register_sms_debug.dart';
 import '../screens/you/you_screen.dart';
@@ -68,6 +69,7 @@ AppRegistrations buildRegistrations() {
   registerInbox(r);
   registerYou(r);
   registerCategories(r);
+  registerSenders(r);
   registerSettings(r);
   registerTransactions(r);
   registerHealthCard(r);
