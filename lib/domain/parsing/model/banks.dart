@@ -48,11 +48,17 @@
 // - moneylife.in: https://www.moneylife.in/article/fraud-alert-stay-away-from-dangerous-links-in-bank-sms/70038.html
 // - trak.in: https://trak.in/stories/attention-hdfc-customers-how-to-identify-fake-hdfc-smses-mails-keep-your-money-safe/
 //
-// Every bank starts at BankCoverage.generic with no format rows.
+// Coverage: sbi, hdfc, bob and union_bank are BankCoverage.verified, proven
+// by the redacted real messages in test/fixtures/sms/<bankId>.yaml (Story
+// 3.12); bob and union_bank carry format rows for the messages the generic
+// patterns miss. Every other bank is BankCoverage.generic with no format
+// rows.
 //
 // Entries: 95
 
+import '../../ledger/model/transaction_direction.dart';
 import 'bank.dart';
+import 'format_row.dart';
 
 /// Every supported bank, grouped by sector in RBI order (AD-9).
 const List<Bank> banks = [
@@ -67,7 +73,7 @@ const List<Bank> banks = [
       'SBIUPI', // Tier B: ClearSMS directory + Kharcha defaults
       'ATMSBI', // Tier B: PennyWise tests + ClearSMS directory
     ],
-    coverage: BankCoverage.generic,
+    coverage: BankCoverage.verified,
     formats: [],
   ),
   Bank(
@@ -78,8 +84,21 @@ const List<Bank> banks = [
       'BOBTXN', // Tier B: PennyWise tests + ClearSMS directory
       'BOBSMS', // Tier B: PennyWise tests + ClearSMS directory
     ],
-    coverage: BankCoverage.generic,
-    formats: [],
+    coverage: BankCoverage.verified,
+    formats: [
+      // "Dear BOB UPI User: Your account is credited with 200.00 on ... by
+      // UPI Ref No 123456789012 AvlBal:Rs ...": no currency precedes the
+      // amount, so the generic patterns miss it.
+      FormatRow(
+        pattern:
+            r'\bYour account is credited with (\d[\d,]*(?:\.\d+)?) on .*?'
+            r'\bUPI Ref No (\d+)',
+        direction: TransactionDirection.credit,
+        amountGroup: 1,
+        referenceGroup: 2,
+        confidence: 0.95,
+      ),
+    ],
   ),
   Bank(
     bankId: 'boi',
@@ -179,8 +198,33 @@ const List<Bank> banks = [
     senderKeys: [
       'UNIONB', // Tier B: Filtrix SMS backup + ClearSMS directory
     ],
-    coverage: BankCoverage.generic,
-    formats: [],
+    coverage: BankCoverage.verified,
+    formats: [
+      // "A/c *1234 Debited for Rs:10.00 on ... by Mob Bk ref no ...": the
+      // generic patterns read no amount after "Rs:".
+      FormatRow(
+        pattern:
+            r'\bA/c \*(\d+) Debited for (Rs):(\d[\d,]*(?:\.\d+)?) on .*?'
+            r'\bref no (\d+)',
+        direction: TransactionDirection.debit,
+        amountGroup: 3,
+        currencyGroup: 2,
+        accountGroup: 1,
+        referenceGroup: 4,
+        confidence: 0.95,
+      ),
+      FormatRow(
+        pattern:
+            r'\bA/c \*(\d+) Credited for (Rs):(\d[\d,]*(?:\.\d+)?) on .*?'
+            r'\bref no (\d+)',
+        direction: TransactionDirection.credit,
+        amountGroup: 3,
+        currencyGroup: 2,
+        accountGroup: 1,
+        referenceGroup: 4,
+        confidence: 0.95,
+      ),
+    ],
   ),
 
   // Domestic private sector banks (21).
@@ -265,7 +309,7 @@ const List<Bank> banks = [
       'HDFCBK', // Tier B: moneylife.in + trak.in quoting the bank
       'HDFCBN', // Tier B: moneylife.in + trak.in quoting the bank
     ],
-    coverage: BankCoverage.generic,
+    coverage: BankCoverage.verified,
     formats: [],
   ),
   Bank(

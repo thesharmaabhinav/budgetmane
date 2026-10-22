@@ -1,0 +1,22 @@
+# Verified State Bank of India fixtures (Story 3.12).
+# The bodies are real messages, redacted per Story 3.12: account digits,
+# references, person names, private merchant or place names and balances are
+# replaced; everything else is the source text exactly.
+# Sources (GPL-3.0, mhsuhail00/Filtrix):
+# - case 0: https://github.com/mhsuhail00/Filtrix/blob/181605f682db85aaf16a7f027c58a60b8ba51908/sms-20250724144910.xml#L9057 (GPL-3.0)
+# - case 1: https://github.com/mhsuhail00/Filtrix/blob/181605f682db85aaf16a7f027c58a60b8ba51908/sms-20250722210237.xml#L42 (GPL-3.0)
+bankId: sbi
+suffixes: [S]
+cases:
+  - sender: JD-SBIUPI-S
+    body: "Dear UPI user A/C X4321 debited by 20.0 on date 21Jun25 trf to PP SAVIT 24C Refno 628512340311. If not u? call 1800111109. -SBI"
+    amountMinor: 2000
+    currency: INR
+    direction: debit
+    band: auto
+  - sender: JK-SBIUPI-S
+    body: "Dear SBI User, your A/c X6150-credited by Rs.50 on 19May25 transfer from Rohan  Mehtar Ref No 628512340412 -SBI"
+    amountMinor: 5000
+    currency: INR
+    direction: credit
+    band: auto

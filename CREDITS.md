@@ -91,6 +91,18 @@ the parser test cases ported into `test/fixtures/sms/generic.yaml` (from
 > OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 > SOFTWARE.
 
+## Bank SMS fixtures
+
+The verified bank fixtures `test/fixtures/sms/sbi.yaml`,
+`test/fixtures/sms/hdfc.yaml`, `test/fixtures/sms/bob.yaml` and
+`test/fixtures/sms/union_bank.yaml` hold real bank alerts from the SMS backups
+in [mhsuhail00/Filtrix](https://github.com/mhsuhail00/Filtrix) at commit
+`181605f682db85aaf16a7f027c58a60b8ba51908` (`sms-20250722210237.xml` and
+`sms-20250724144910.xml`), under the GNU GPLv3. The messages were redacted
+before use: account and card digits, references, person names, private
+merchant and place names, personal VPAs, ATM terminal ids and balances were
+replaced. Each fixture file lists the permalink of every message it uses.
+
 ## Fonts
 
 Nunito, by the Nunito Project Authors, under the SIL Open Font License 1.1

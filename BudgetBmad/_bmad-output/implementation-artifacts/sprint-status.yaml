@@ -83,7 +83,7 @@ development_status:
   3-10-sms-onboarding-and-settings: done
   3-11-integration-with-health-bars-conditional: done
   # DEFERRED: outside Epic 3 definition of done; start only when bank SMS samples arrive.
-  3-12-promote-banks-to-verified-deferred: backlog
+  3-12-promote-banks-to-verified-deferred: done
   epic-3-retrospective: optional
 
   epic-4: backlog

@@ -1,0 +1,36 @@
+# Verified Union Bank of India fixtures (Story 3.12).
+# The bodies are real messages, redacted per Story 3.12: account digits,
+# references and balances are replaced; everything else is the source text
+# exactly.
+# Sources (GPL-3.0, mhsuhail00/Filtrix):
+# - case 0: https://github.com/mhsuhail00/Filtrix/blob/181605f682db85aaf16a7f027c58a60b8ba51908/sms-20250722210237.xml#L14 (GPL-3.0)
+# - case 1: https://github.com/mhsuhail00/Filtrix/blob/181605f682db85aaf16a7f027c58a60b8ba51908/sms-20250722210237.xml#L103 (GPL-3.0)
+# - case 2: https://github.com/mhsuhail00/Filtrix/blob/181605f682db85aaf16a7f027c58a60b8ba51908/sms-20250722210237.xml#L35 (GPL-3.0)
+# - case 3: https://github.com/mhsuhail00/Filtrix/blob/181605f682db85aaf16a7f027c58a60b8ba51908/sms-20250722210237.xml#L113 (GPL-3.0)
+bankId: union_bank
+suffixes: [S]
+cases:
+  - sender: VA-UNIONB-S
+    body: "A/c *6203 Debited for Rs:10.00 on 16-05-2025 18:08:37 by Mob Bk ref no 628512341162 Avl Bal Rs:71.52.If not you, Call 1800222243 -Union Bank of India"
+    amountMinor: 1000
+    currency: INR
+    direction: debit
+    band: auto
+  - sender: JD-UNIONB-S
+    body: "A/c *6203 Debited for Rs:135.00 on 28-05-2025 17:23:40 by Mob Bk ref no 628512341263 Avl Bal Rs:184.09.If not you, Call 1800222243 -Union Bank of India"
+    amountMinor: 13500
+    currency: INR
+    direction: debit
+    band: auto
+  - sender: JX-UNIONB-S
+    body: "A/c *6203 Credited for Rs:20.00 on 19-05-2025 07:02:31 by Mob Bk ref no 628512341366 Avl Bal Rs:35.48.Never Share OTP/PIN/CVV-Union Bank of India"
+    amountMinor: 2000
+    currency: INR
+    direction: credit
+    band: auto
+  - sender: VK-UNIONB-S
+    body: "A/c *6203 Credited for Rs:10000.00 on 30-05-2025 11:19:56 by Mob Bk ref no 628512341467 Avl Bal Rs:10283.15.Never Share OTP/PIN/CVV-Union Bank of India"
+    amountMinor: 1000000
+    currency: INR
+    direction: credit
+    band: auto

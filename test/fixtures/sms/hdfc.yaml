@@ -1,0 +1,30 @@
+# Verified HDFC Bank fixtures (Story 3.12).
+# The bodies are real messages, redacted per Story 3.12: account and card
+# digits, references, private merchant or place names, personal VPAs and
+# balances are replaced; everything else is the source text exactly,
+# including line breaks and trailing newlines.
+# Sources (GPL-3.0, mhsuhail00/Filtrix):
+# - case 0: https://github.com/mhsuhail00/Filtrix/blob/181605f682db85aaf16a7f027c58a60b8ba51908/sms-20250722210237.xml#L128 (GPL-3.0)
+# - case 1: https://github.com/mhsuhail00/Filtrix/blob/181605f682db85aaf16a7f027c58a60b8ba51908/sms-20250722210237.xml#L101 (GPL-3.0)
+# - case 2: https://github.com/mhsuhail00/Filtrix/blob/181605f682db85aaf16a7f027c58a60b8ba51908/sms-20250722210237.xml#L69 (GPL-3.0)
+bankId: hdfc
+suffixes: [S]
+cases:
+  - sender: VM-HDFCBK-S
+    body: "Sent Rs.4900.00\nFrom HDFC Bank A/C *5821\nTo SURABHI DAIRY SUPPLIERS\nOn 02/06/25\nRef 628512340513\nNot You?\nCall 18002586161/SMS BLOCK UPI to 7308080808\n"
+    amountMinor: 490000
+    currency: INR
+    direction: debit
+    band: review
+  - sender: JD-HDFCBK-S
+    body: "Withdrawn Rs.1000 From HDFC Bank Card x3074 At IDBI XYZ MARKET SITAPUR On 2025-05-28:17:12:16 Bal Rs.3172 Not You? Call 18002586161/SMS BLOCK DC  3074 to 7308080808"
+    amountMinor: 100000
+    currency: INR
+    direction: debit
+    band: review
+  - sender: VM-HDFCBK-S
+    body: "Credit Alert!\nRs.5000.00 credited to HDFC Bank A/c XX5821 on 23-05-25 from VPA 9000012345@ybl (UPI 628512340621)\n"
+    amountMinor: 500000
+    currency: INR
+    direction: credit
+    band: review
