@@ -80,7 +80,7 @@ development_status:
   3-7-senders-screen: done
   3-8-sms-notification-listener-and-flavor: done
   3-9-import-captured-sms: done
-  3-10-sms-onboarding-and-settings: backlog
+  3-10-sms-onboarding-and-settings: done
   3-11-integration-with-health-bars-conditional: backlog
   # DEFERRED: outside Epic 3 definition of done; start only when bank SMS samples arrive.
   3-12-promote-banks-to-verified-deferred: backlog
