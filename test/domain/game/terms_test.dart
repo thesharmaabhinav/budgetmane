@@ -5,12 +5,15 @@ import 'package:budgetmane/domain/budget/rules/budget_period.dart';
 import 'package:budgetmane/domain/budget/rules/hp.dart';
 import 'package:budgetmane/domain/budget/rules/max_hp.dart';
 import 'package:budgetmane/domain/budget/rules/net_spend.dart';
+import 'package:budgetmane/domain/game/model/game_snapshot.dart';
 import 'package:budgetmane/domain/game/rules/terms.dart';
 import 'package:budgetmane/domain/ledger/model/transaction.dart';
 import 'package:budgetmane/domain/ledger/model/transaction_direction.dart';
 import 'package:budgetmane/domain/ledger/model/transaction_origin.dart';
 import 'package:budgetmane/domain/ledger/model/transaction_status.dart';
 import 'package:budgetmane/domain/money/model/money.dart';
+import 'package:budgetmane/domain/settings/model/app_settings.dart';
+import 'package:budgetmane/domain/time/model/clock.dart';
 import 'package:budgetmane/domain/time/model/time_range.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -603,6 +606,588 @@ void main() {
       // April ends by endedAt, so it is not yet final, then breaks the count.
       expect(streakOf(ledger, budget: ended, now: istMs(2026, 5, 2)), 1);
       expect(streakOf(ledger, budget: ended, now: istMs(2026, 5, 10)), 0);
+    });
+  });
+
+  // Story 4.1: the XP and award terms. Limit 3000 on `food`, carry off,
+  // started on the Mar 1 boundary unless stated.
+  final limits3000 = [limit(3000, istMs(2026, 3, 1))];
+
+  Transaction row(
+    String id, {
+    required int createdAt,
+    int? occurredAt,
+    String categoryId = 'food',
+    TransactionOrigin origin = TransactionOrigin.manual,
+    TransactionStatus? status,
+  }) => Transaction(
+    id: id,
+    direction: TransactionDirection.debit,
+    amount: inr(100),
+    merchant: 'Shop',
+    categoryId: categoryId,
+    occurredAt: occurredAt ?? createdAt,
+    createdAt: createdAt,
+    origin: origin,
+    status:
+        status ??
+        (origin == TransactionOrigin.manual
+            ? TransactionStatus.manual
+            : TransactionStatus.auto),
+  );
+
+  bool eligible(
+    Iterable<Transaction> ledger, {
+    Budget? budget,
+    List<BudgetReset> resets = const [],
+  }) => isEligible(
+    budget ?? food(),
+    april,
+    resets: resets,
+    ledger: ledger,
+    periodStartDay: 1,
+    clock: clock,
+  );
+
+  bool underBudget(
+    int day,
+    Iterable<Transaction> ledger, {
+    Budget? budget,
+    List<BudgetReset> resets = const [],
+    List<BudgetLimit>? limitList,
+    Clock? zoneClock,
+  }) => isDayUnderBudget(
+    budget ?? food(),
+    day,
+    limits: limitList ?? limits3000,
+    resets: resets,
+    ledger: ledger,
+    periodStartDay: 1,
+    clock: zoneClock ?? clock,
+  );
+
+  GameSnapshot snapshotAt(
+    int now,
+    Iterable<Transaction> ledger, {
+    Clock? zoneClock,
+  }) => GameSnapshot(
+    transactions: ledger,
+    budgets: const [],
+    limits: const [],
+    resets: const [],
+    periods: const {},
+    settings: AppSettings(),
+    nowUtcMs: now,
+    clock: zoneClock ?? clock,
+  );
+
+  // Apr 2 02:00 IST: clocks move to +06:30, so Apr 2 has 23 hours.
+  const afterDst = Duration(hours: 6, minutes: 30);
+  final dstClock = FixedClock(
+    istMs(2026, 4, 10),
+    offsetAt: steppedZone(
+      transition: DateTime.utc(2026, 4, 1, 20, 30),
+      before: ist,
+      after: afterDst,
+    ),
+  );
+  int dstMs(int m, int d, [int h = 0, int min = 0]) =>
+      localMs(afterDst, 2026, m, d, h, min);
+
+  group('window', () {
+    test('runs from the boundary at or before the instant to the next', () {
+      expect(
+        window(istMs(2026, 4, 15, 12), periodStartDay: 1, clock: clock),
+        april,
+      );
+      expect(window(istMs(2026, 4, 1), periodStartDay: 1, clock: clock), april);
+    });
+
+    test('spans the DST change in local midnights', () {
+      expect(
+        window(dstMs(4, 15, 12), periodStartDay: 1, clock: dstClock),
+        TimeRange(istMs(2026, 4, 1), dstMs(5, 1)),
+      );
+    });
+  });
+
+  group('isEligible', () {
+    test('a debit in the window makes the budget eligible', () {
+      expect(eligible([debit('a', 100, istMs(2026, 4, 3))]), isTrue);
+    });
+
+    test('a credit or a debit in another category does not', () {
+      expect(eligible([credit('c', 100, istMs(2026, 4, 3))]), isFalse);
+      expect(
+        eligible([
+          row('o', createdAt: istMs(2026, 4, 3), categoryId: 'travel'),
+        ]),
+        isFalse,
+      );
+      expect(eligible(const []), isFalse);
+    });
+
+    test('a debit outside the window or not counted does not', () {
+      expect(eligible([debit('m', 100, istMs(2026, 3, 31, 23, 59))]), isFalse);
+      expect(eligible([debit('may', 100, istMs(2026, 5, 1))]), isFalse);
+      expect(
+        eligible([
+          row(
+            'r',
+            createdAt: istMs(2026, 4, 3),
+            status: TransactionStatus.review,
+          ),
+        ]),
+        isFalse,
+      );
+    });
+
+    test('a debit is placed by occurredAt, not createdAt', () {
+      expect(
+        eligible([
+          debit('late', 100, istMs(2026, 4, 3), createdAt: istMs(2026, 5, 2)),
+        ]),
+        isTrue,
+      );
+      expect(
+        eligible([
+          debit('back', 100, istMs(2026, 3, 20), createdAt: istMs(2026, 4, 3)),
+        ]),
+        isFalse,
+      );
+    });
+
+    final aprilDebit = [debit('a', 100, istMs(2026, 4, 15))];
+
+    test('a budget created mid-window is not eligible', () {
+      expect(
+        eligible(aprilDebit, budget: food(startedAt: istMs(2026, 4, 10))),
+        isFalse,
+      );
+    });
+
+    test('startedAt on the window start keeps it eligible', () {
+      expect(
+        eligible(aprilDebit, budget: food(startedAt: istMs(2026, 4, 1))),
+        isTrue,
+      );
+    });
+
+    test('a budget ended at the window start is not eligible', () {
+      expect(
+        eligible(aprilDebit, budget: food(endedAt: istMs(2026, 4, 1))),
+        isFalse,
+      );
+    });
+
+    test('a reset at the window start makes it ineligible', () {
+      expect(
+        eligible(
+          aprilDebit,
+          resets: [BudgetReset(budgetId: 'b', at: istMs(2026, 4, 1))],
+        ),
+        isFalse,
+      );
+    });
+
+    test('a reset or endedAt inside the window keeps it eligible', () {
+      final ledger = [debit('a', 100, istMs(2026, 4, 3))];
+      expect(
+        eligible(
+          ledger,
+          resets: [BudgetReset(budgetId: 'b', at: istMs(2026, 4, 12, 15))],
+        ),
+        isTrue,
+      );
+      expect(
+        eligible(ledger, budget: food(endedAt: istMs(2026, 4, 12, 15))),
+        isTrue,
+      );
+    });
+  });
+
+  group('isDayUnderBudget', () {
+    test('on pace: spend × periodDays ≤ maxHp × elapsedDays', () {
+      final ledger = [debit('a', 1000, istMs(2026, 4, 10, 18))];
+      // 1000 × 30 ≤ 3000 × 10.
+      expect(underBudget(istMs(2026, 4, 10, 9), ledger), isTrue);
+      // Nothing spent by the end of Apr 9.
+      expect(underBudget(istMs(2026, 4, 9, 23, 59), ledger), isTrue);
+    });
+
+    test('over pace is not under budget', () {
+      final ledger = [debit('a', 1001, istMs(2026, 4, 10, 18))];
+      expect(underBudget(istMs(2026, 4, 10), ledger), isFalse);
+      expect(underBudget(istMs(2026, 4, 9), ledger), isTrue);
+      // 1001 × 30 ≤ 3000 × 11 on the next day.
+      expect(underBudget(istMs(2026, 4, 11), ledger), isTrue);
+    });
+
+    test('credits net off the spend', () {
+      final ledger = [
+        debit('a', 2000, istMs(2026, 4, 3)),
+        credit('c', 1000, istMs(2026, 4, 5)),
+      ];
+      expect(underBudget(istMs(2026, 4, 4), ledger), isFalse);
+      expect(underBudget(istMs(2026, 4, 10), ledger), isTrue);
+    });
+
+    test('a mid-window reset makes that day and later days false', () {
+      final resets = [BudgetReset(budgetId: 'b', at: istMs(2026, 4, 12, 15))];
+      expect(underBudget(istMs(2026, 4, 11), const [], resets: resets), isTrue);
+      expect(
+        underBudget(istMs(2026, 4, 12), const [], resets: resets),
+        isFalse,
+      );
+      expect(
+        underBudget(istMs(2026, 4, 20), const [], resets: resets),
+        isFalse,
+      );
+      final over = [debit('a', 2000, istMs(2026, 4, 3))];
+      // Apr 11 is judged normally: 2000 × 30 > 3000 × 11.
+      expect(underBudget(istMs(2026, 4, 11), over, resets: resets), isFalse);
+    });
+
+    test('a reset at the local midnight after the day leaves it judged', () {
+      final resets = [BudgetReset(budgetId: 'b', at: istMs(2026, 4, 13))];
+      expect(underBudget(istMs(2026, 4, 12), const [], resets: resets), isTrue);
+      expect(
+        underBudget(istMs(2026, 4, 13), const [], resets: resets),
+        isFalse,
+      );
+    });
+
+    test('an endedAt inside the window makes that day and later days '
+        'false', () {
+      final budget = food(endedAt: istMs(2026, 4, 20, 10));
+      expect(underBudget(istMs(2026, 4, 19), const [], budget: budget), isTrue);
+      expect(
+        underBudget(istMs(2026, 4, 20), const [], budget: budget),
+        isFalse,
+      );
+      expect(
+        underBudget(istMs(2026, 4, 25), const [], budget: budget),
+        isFalse,
+      );
+    });
+
+    test('no period at the window start is false', () {
+      final budget = food(startedAt: istMs(2026, 4, 10));
+      expect(
+        underBudget(
+          istMs(2026, 4, 15),
+          const [],
+          budget: budget,
+          limitList: [limit(3000, istMs(2026, 4, 10))],
+        ),
+        isFalse,
+      );
+    });
+
+    test('with maxHp 0 only zero net spend is under budget', () {
+      final budget = food(carry: true);
+      // March overspends by 3000, so April's dayMaxHp is 0.
+      final overspent = [debit('m', 6000, istMs(2026, 3, 15))];
+      expect(
+        underBudget(istMs(2026, 4, 10), overspent, budget: budget),
+        isTrue,
+      );
+      expect(underBudget(istMs(2026, 4, 1), overspent, budget: budget), isTrue);
+      final spent = [
+        ...overspent,
+        Transaction(
+          id: 'tiny',
+          direction: TransactionDirection.debit,
+          amount: inr(1),
+          merchant: 'Shop',
+          categoryId: 'food',
+          occurredAt: istMs(2026, 4, 5),
+          createdAt: istMs(2026, 4, 5),
+          origin: TransactionOrigin.manual,
+          status: TransactionStatus.manual,
+        ),
+      ];
+      expect(underBudget(istMs(2026, 4, 10), spent, budget: budget), isFalse);
+      expect(underBudget(istMs(2026, 4, 4), spent, budget: budget), isTrue);
+    });
+
+    test('carried debt shrinks dayMaxHp, and a memo gives the same '
+        'answer', () {
+      final budget = food(carry: true);
+      final ledger = [
+        debit('m', 4500, istMs(2026, 3, 15)),
+        debit('a', 500, istMs(2026, 4, 10)),
+      ];
+      // dayMaxHp = 3000 − 1500 = 1500: 500 × 30 ≤ 1500 × 10.
+      expect(underBudget(istMs(2026, 4, 10), ledger, budget: budget), isTrue);
+      expect(
+        underBudget(istMs(2026, 4, 9, 12), [
+          ...ledger,
+          debit('b', 1, istMs(2026, 4, 9)),
+        ], budget: budget),
+        isTrue,
+      );
+      final memo = <(String, int), Money>{};
+      bool memoized(int day) => isDayUnderBudget(
+        budget,
+        day,
+        limits: limits3000,
+        resets: const [],
+        ledger: ledger,
+        periodStartDay: 1,
+        clock: clock,
+        memo: memo,
+      );
+      expect(memoized(istMs(2026, 4, 10)), isTrue);
+      expect(memoized(istMs(2026, 4, 9)), isTrue);
+      expect(memo, isNotEmpty);
+      final over = [...ledger, debit('c', 1, istMs(2026, 4, 10))];
+      expect(underBudget(istMs(2026, 4, 10), over, budget: budget), isFalse);
+    });
+
+    test('dayMaxHp carries over the full ledger, not the survival ledger', () {
+      final budget = food(carry: true);
+      final aprilSpend = [
+        debit('m', 3000, istMs(2026, 3, 15)),
+        debit('a', 1000, istMs(2026, 4, 10)),
+      ];
+      // Without the back-dated row, dayMaxHp is 3000: 1000 × 30 ≤ 3000 × 10.
+      expect(
+        underBudget(istMs(2026, 4, 10), aprilSpend, budget: budget),
+        isTrue,
+      );
+      // Created after March's graceEnd (Apr 4), so survival ignores it, but
+      // it still carries 1500 of debt: 1000 × 30 > 1500 × 10.
+      final backDated = [
+        ...aprilSpend,
+        debit('late', 1500, istMs(2026, 3, 20), createdAt: istMs(2026, 4, 10)),
+      ];
+      expect(graceEnd(march, clock), lessThan(istMs(2026, 4, 10)));
+      expect(
+        underBudget(istMs(2026, 4, 10), backDated, budget: budget),
+        isFalse,
+      );
+    });
+
+    test('a mid-month window counts its own local dates', () {
+      final budget = food(startedAt: istMs(2026, 4, 15));
+      final midLimits = [limit(3000, istMs(2026, 4, 15))];
+      expect(
+        window(istMs(2026, 5, 3, 12), periodStartDay: 15, clock: clock),
+        TimeRange(istMs(2026, 4, 15), istMs(2026, 5, 15)),
+      );
+      bool onMay3(int amount) => isDayUnderBudget(
+        budget,
+        istMs(2026, 5, 3, 12),
+        limits: midLimits,
+        resets: const [],
+        ledger: [debit('a', amount, istMs(2026, 5, 2))],
+        periodStartDay: 15,
+        clock: clock,
+      );
+      // 30 local dates; May 3 is the 19th: 1900 × 30 ≤ 3000 × 19.
+      expect(onMay3(1900), isTrue);
+      expect(onMay3(1901), isFalse);
+    });
+
+    test('a late limit raise does not make a past day under budget', () {
+      final ledger = [debit('a', 1000, istMs(2026, 4, 5))];
+      // 1000 × 30 = 30000 > 3000 × 5 = 15000.
+      expect(underBudget(istMs(2026, 4, 5), ledger), isFalse);
+      final raised = [...limits3000, limit(9000, istMs(2026, 4, 20))];
+      expect(
+        underBudget(istMs(2026, 4, 5), ledger, limitList: raised),
+        isFalse,
+      );
+    });
+
+    test('a limit cut mid-window applies to every day', () {
+      final cut = [...limits3000, limit(1500, istMs(2026, 4, 20))];
+      final ledger = [debit('a', 1000, istMs(2026, 4, 10))];
+      expect(underBudget(istMs(2026, 4, 10), ledger), isTrue);
+      expect(underBudget(istMs(2026, 4, 10), ledger, limitList: cut), isFalse);
+    });
+
+    test('counts local dates across DST, not 24-hour spans', () {
+      final budget = food();
+      // April has 30 local dates though the window is 1 hour short of 30
+      // days, and Apr 10 is the 10th local date.
+      final onPace = [debit('a', 1000, dstMs(4, 10, 12))];
+      final over = [debit('a', 1001, dstMs(4, 10, 12))];
+      expect(
+        underBudget(
+          dstMs(4, 10, 20),
+          onPace,
+          budget: budget,
+          zoneClock: dstClock,
+        ),
+        isTrue,
+      );
+      expect(
+        underBudget(
+          dstMs(4, 10, 20),
+          over,
+          budget: budget,
+          zoneClock: dstClock,
+        ),
+        isFalse,
+      );
+      // Apr 2 is the short day: 200 × 30 ≤ 3000 × 2, 201 × 30 > 3000 × 2.
+      expect(
+        underBudget(
+          dstMs(4, 2, 12),
+          [debit('b', 200, dstMs(4, 2, 10))],
+          budget: budget,
+          zoneClock: dstClock,
+        ),
+        isTrue,
+      );
+      expect(
+        underBudget(
+          dstMs(4, 2, 12),
+          [debit('b', 201, dstMs(4, 2, 10))],
+          budget: budget,
+          zoneClock: dstClock,
+        ),
+        isFalse,
+      );
+    });
+  });
+
+  group('isDayLogged', () {
+    test('uses createdAt, not occurredAt', () {
+      final ledger = [
+        debit('back', 100, istMs(2026, 3, 2), createdAt: istMs(2026, 4, 10)),
+      ];
+      expect(isDayLogged(istMs(2026, 4, 10, 18), ledger, clock), isTrue);
+      expect(isDayLogged(istMs(2026, 3, 2, 12), ledger, clock), isFalse);
+    });
+
+    test('imported and auto-added rows count by createdAt', () {
+      final ledger = [
+        smsDebit(
+          'sms',
+          100,
+          istMs(2026, 4, 1),
+          createdAt: istMs(2026, 4, 10, 8),
+          capturedAt: istMs(2026, 4, 2),
+        ),
+      ];
+      expect(ledger.single.status, TransactionStatus.auto);
+      expect(isDayLogged(istMs(2026, 4, 10), ledger, clock), isTrue);
+      expect(isDayLogged(istMs(2026, 4, 2), ledger, clock), isFalse);
+      final pasted = [
+        row(
+          'p',
+          createdAt: istMs(2026, 4, 11, 23, 59),
+          origin: TransactionOrigin.paste,
+        ),
+      ];
+      expect(isDayLogged(istMs(2026, 4, 11), pasted, clock), isTrue);
+      expect(isDayLogged(istMs(2026, 4, 12), pasted, clock), isFalse);
+    });
+
+    test('a credit logs its day like a debit', () {
+      final ledger = [
+        credit('c', 100, istMs(2026, 3, 20), createdAt: istMs(2026, 4, 10, 9)),
+      ];
+      expect(isDayLogged(istMs(2026, 4, 10), ledger, clock), isTrue);
+      expect(logStreak(snapshotAt(istMs(2026, 4, 10, 20), ledger)), 1);
+    });
+
+    test('a review or ignored row does not log its day', () {
+      for (final status in [
+        TransactionStatus.review,
+        TransactionStatus.ignored,
+      ]) {
+        final ledger = [
+          row(
+            'r',
+            createdAt: istMs(2026, 4, 10, 12),
+            origin: TransactionOrigin.sms,
+            status: status,
+          ),
+        ];
+        expect(isDayLogged(istMs(2026, 4, 10), ledger, clock), isFalse);
+      }
+    });
+
+    test('uses the local date in the offset at createdAt across DST', () {
+      // Apr 3 00:30 at +06:30 is Apr 2 23:30 at IST.
+      final ledger = [row('d', createdAt: dstMs(4, 3, 0, 30))];
+      expect(isDayLogged(dstMs(4, 3, 12), ledger, dstClock), isTrue);
+      expect(isDayLogged(dstMs(4, 2, 12), ledger, dstClock), isFalse);
+    });
+  });
+
+  group('logStreak', () {
+    final ledger = [
+      row('8', createdAt: istMs(2026, 4, 8, 23, 59)),
+      row('9', createdAt: istMs(2026, 4, 9)),
+      row('10', createdAt: istMs(2026, 4, 10, 12)),
+      row('6', createdAt: istMs(2026, 4, 6, 12)),
+    ];
+
+    test('counts consecutive logged dates ending today', () {
+      expect(logStreak(snapshotAt(istMs(2026, 4, 10, 20), ledger)), 3);
+      expect(logStreak(snapshotAt(istMs(2026, 4, 10), ledger)), 3);
+    });
+
+    test('ends yesterday when today is not logged yet', () {
+      expect(logStreak(snapshotAt(istMs(2026, 4, 11, 23, 59), ledger)), 3);
+    });
+
+    test('is 0 when neither today nor yesterday is logged', () {
+      expect(logStreak(snapshotAt(istMs(2026, 4, 12), ledger)), 0);
+      expect(logStreak(snapshotAt(istMs(2026, 4, 10), const [])), 0);
+    });
+
+    test('a gap ends the count', () {
+      expect(logStreak(snapshotAt(istMs(2026, 4, 7, 12), ledger)), 1);
+    });
+
+    test('uses createdAt, not occurredAt, and skips uncounted rows', () {
+      final rows = [
+        row('a', createdAt: istMs(2026, 4, 10), occurredAt: istMs(2026, 1, 1)),
+        row(
+          'r',
+          createdAt: istMs(2026, 4, 9),
+          status: TransactionStatus.review,
+        ),
+        row('b', createdAt: istMs(2026, 4, 8)),
+      ];
+      expect(logStreak(snapshotAt(istMs(2026, 4, 10, 12), rows)), 1);
+    });
+
+    test('steps back over local dates across DST', () {
+      final rows = [
+        row('1', createdAt: istMs(2026, 4, 1, 23, 30)),
+        row('2', createdAt: dstMs(4, 2, 12)),
+        row('3', createdAt: dstMs(4, 3, 0, 30)),
+      ];
+      expect(
+        logStreak(snapshotAt(dstMs(4, 3, 18), rows, zoneClock: dstClock)),
+        3,
+      );
+      expect(
+        logStreak(snapshotAt(dstMs(4, 4, 18), rows, zoneClock: dstClock)),
+        3,
+      );
+    });
+  });
+
+  group('isImported', () {
+    test('is true for sms and paste rows and false for manual ones', () {
+      final now = istMs(2026, 4, 10);
+      expect(
+        isImported(row('s', createdAt: now, origin: TransactionOrigin.sms)),
+        isTrue,
+      );
+      expect(
+        isImported(row('p', createdAt: now, origin: TransactionOrigin.paste)),
+        isTrue,
+      );
+      expect(isImported(row('m', createdAt: now)), isFalse);
     });
   });
 }
