@@ -122,6 +122,10 @@ void main() {
 
   Future<void> openAll(WidgetTester tester) async {
     await pumpHome(tester);
+    // The XP header can push the link below the default test surface's
+    // fold.
+    await tester.ensureVisible(find.byKey(RecentSlot.seeAllKey));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(RecentSlot.seeAllKey));
     await tester.pumpAndSettle();
   }

@@ -1569,6 +1569,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Open app settings'**
   String get smsRestrictedOpenAppSettings;
+
+  /// XP progress under the bar on Home's XP header: XP earned into the current level, then XP needed for the next level.
+  ///
+  /// In en, this message translates to:
+  /// **'{into} / {next} XP'**
+  String gameXpProgress(int into, int next);
+
+  /// TalkBack label of Home's XP header: the level, then XP earned into it of the XP needed to reach the next level.
+  ///
+  /// In en, this message translates to:
+  /// **'Level {level}, {into} of {next} XP to level {nextLevel}'**
+  String gameXpSemantics(int level, int into, int next, int nextLevel);
+
+  /// TalkBack clause for the logging streak on Home's XP header: consecutive days with a logged transaction.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1-day logging streak} other{{count}-day logging streak}}'**
+  String gameLogStreakSemantics(int count);
+
+  /// Joins the XP header's TalkBack label and its logging streak clause.
+  ///
+  /// In en, this message translates to:
+  /// **'{xp}, {streak}'**
+  String gameXpSemanticsWithStreak(String xp, String streak);
 }
 
 class _AppLocalizationsDelegate

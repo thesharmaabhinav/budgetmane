@@ -5,6 +5,7 @@ import '../screens/categories/register_categories.dart';
 import '../screens/home/home_screen.dart';
 import '../screens/home/register_health_card.dart';
 import '../screens/home/register_transactions.dart';
+import '../screens/home/register_xp_header.dart';
 import '../screens/inbox/register_inbox.dart';
 import '../screens/onboarding/register_onboarding.dart';
 import '../screens/onboarding/register_sms_onboarding.dart';
@@ -75,6 +76,7 @@ AppRegistrations buildRegistrations({bool smsCapture = false}) {
   registerSenders(r);
   registerSettings(r);
   registerTransactions(r);
+  registerXpHeader(r);
   registerHealthCard(r);
   registerOnboarding(r);
   if (smsCapture) registerSmsOnboarding(r);
