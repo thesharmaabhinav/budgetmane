@@ -12,6 +12,7 @@ import 'package:budgetmane/state/clock_provider.dart';
 import 'package:budgetmane/state/database_provider.dart';
 import 'package:budgetmane/state/transactions/transactions_provider.dart';
 import 'package:budgetmane/ui/shell/registrations.dart';
+import 'package:budgetmane/ui/theme/app_tokens.dart';
 import 'package:budgetmane/ui/widgets/health_bar.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -32,6 +33,9 @@ void main() {
 
   Finder onBar(String text) =>
       find.descendant(of: find.byType(HealthBar), matching: find.text(text));
+
+  final settleMs = AppMotion.damageImportSettle.inMilliseconds;
+  final comboGapMs = AppMotion.damageComboGap.inMilliseconds;
 
   Future<void> pumpMs(WidgetTester tester, int ms) =>
       tester.pump(Duration(milliseconds: ms));
@@ -185,6 +189,287 @@ void main() {
       expect(h.haptics, hasLength(3));
       expect(find.text('−₹1,000'), findsNWidgets(3));
       await tester.pumpAndSettle();
+    });
+  });
+
+  group('the hold during an SMS drain', () {
+    testWidgets('scan drops merge while draining and play as one combo '
+        'after the settle', (tester) async {
+      final h = DamageHarness(tester);
+      final c0 = card('A');
+      final c1 = card('A', spent: 100);
+      final c2 = card('A', spent: 300);
+      final c3 = card('A', spent: 600);
+      await h.start([c0]);
+      await h.setDraining(true);
+
+      await h.apply(
+        [c1],
+        [
+          changeOf(c0, c1, hits: [100], scan: true),
+        ],
+      );
+      await pumpMs(tester, 16);
+      // Held: the bar keeps its old value and nothing plays.
+      expect(h.painter('A').trail, isNull);
+      expect(h.painter('A').ratio, 1);
+      expect(h.label('A'), '₹8,000 / ₹8,000');
+      expect(h.haptics, isEmpty);
+
+      await h.apply(
+        [c2],
+        [
+          changeOf(c1, c2, hits: [200], scan: true),
+        ],
+      );
+      await pumpMs(tester, 16);
+      await h.apply(
+        [c3],
+        [
+          changeOf(c2, c3, hits: [300], scan: true),
+        ],
+      );
+      await pumpMs(tester, 500);
+      expect(h.haptics, isEmpty);
+      expect(h.painter('A').ratio, 1);
+
+      await h.setDraining(false);
+      // The settle window still holds.
+      await pumpMs(tester, settleMs - 10);
+      expect(h.haptics, isEmpty);
+      expect(h.painter('A').trail, isNull);
+      await pumpMs(tester, 20); // just past the settle: the hold lifted
+      await tester.pump();
+      expect(h.haptics, [medium]);
+      expect(find.text('−₹100'), findsOneWidget);
+      expect(find.text('−₹200'), findsNothing);
+      await pumpMs(tester, comboGapMs + 1);
+      expect(h.haptics, hasLength(2));
+      expect(find.text('−₹200'), findsOneWidget);
+      await pumpMs(tester, comboGapMs);
+      expect(h.haptics, [medium, medium, medium]);
+      expect(find.text('−₹300'), findsOneWidget);
+      await tester.pumpAndSettle();
+      expect(h.haptics, hasLength(3));
+      expect(h.painter('A').trail, isNull);
+      expect(h.painter('A').ratio, closeTo(7400 / 8000, 1e-9));
+    });
+
+    testWidgets('a batch landing in the settle window still merges', (
+      tester,
+    ) async {
+      final h = DamageHarness(tester);
+      final c0 = card('A');
+      final c1 = card('A', spent: 100);
+      final c2 = card('A', spent: 300);
+      await h.start([c0]);
+      await h.setDraining(true);
+      await h.apply(
+        [c1],
+        [
+          changeOf(c0, c1, hits: [100], scan: true),
+        ],
+      );
+      await h.setDraining(false);
+      await pumpMs(tester, 50);
+      await h.apply(
+        [c2],
+        [
+          changeOf(c1, c2, hits: [200], scan: true),
+        ],
+      );
+      await pumpMs(tester, 50);
+      expect(h.haptics, isEmpty);
+      await tester.pumpAndSettle();
+      expect(h.haptics, [medium, medium]);
+    });
+
+    testWidgets('a drain starting during the settle keeps holding', (
+      tester,
+    ) async {
+      final h = DamageHarness(tester);
+      final c0 = card('A');
+      final c1 = card('A', spent: 100);
+      await h.start([c0]);
+      await h.setDraining(true);
+      await h.apply(
+        [c1],
+        [
+          changeOf(c0, c1, hits: [100], scan: true),
+        ],
+      );
+      await h.setDraining(false);
+      await pumpMs(tester, 50);
+      await h.setDraining(true);
+      await pumpMs(tester, 500);
+      expect(h.haptics, isEmpty);
+      await h.setDraining(false);
+      await tester.pumpAndSettle();
+      expect(h.haptics, [medium]);
+    });
+
+    testWidgets('a user drop while draining starts at once', (tester) async {
+      final h = DamageHarness(tester);
+      final before = card('A');
+      final after = card('A', spent: 450);
+      await h.start([before]);
+      await h.setDraining(true);
+      await h.apply(
+        [after],
+        [
+          changeOf(before, after, hits: [450]),
+        ],
+      );
+      expect(h.painter('A').trail, isNotNull);
+      expect(h.haptics, [medium]);
+      expect(find.text('−₹450'), findsOneWidget);
+      await tester.pumpAndSettle();
+      await h.setDraining(false);
+      await tester.pumpAndSettle();
+      expect(h.haptics, [medium]);
+    });
+
+    testWidgets('a held scan drop merged with a user drop starts at once', (
+      tester,
+    ) async {
+      final h = DamageHarness(tester);
+      final c0 = card('A');
+      final c1 = card('A', spent: 100);
+      final c2 = card('A', spent: 300);
+      await h.start([c0]);
+      await h.setDraining(true);
+      await h.apply(
+        [c1],
+        [
+          changeOf(c0, c1, hits: [100], scan: true),
+        ],
+      );
+      await pumpMs(tester, 16);
+      expect(h.haptics, isEmpty);
+      await h.apply(
+        [c2],
+        [
+          changeOf(c1, c2, hits: [200]),
+        ],
+      );
+      expect(h.haptics, [medium]);
+      expect(find.text('−₹100'), findsOneWidget);
+      await tester.pumpAndSettle();
+      expect(h.haptics, [medium, medium]);
+      expect(h.painter('A').ratio, closeTo(7700 / 8000, 1e-9));
+    });
+
+    testWidgets('a playing bar still retargets while draining', (tester) async {
+      final h = DamageHarness(tester);
+      final a = card('A');
+      final b = card('A', spent: 2000);
+      final c = card('A', spent: 3000);
+      await h.start([a]);
+      await h.apply(
+        [b],
+        [
+          changeOf(a, b, hits: [2000], scan: true),
+        ],
+      );
+      await pumpMs(tester, 60);
+      expect(h.painter('A').trail, isNotNull);
+      final mid = h.painter('A').ratio;
+
+      await h.setDraining(true);
+      await h.apply(
+        [c],
+        [
+          changeOf(b, c, hits: [1000], scan: true),
+        ],
+      );
+      expect(h.painter('A').ratio, closeTo(mid, 0.02));
+      await pumpMs(tester, 130);
+      expect(h.painter('A').ratio, closeTo(5000 / 8000, 1e-9));
+      expect(h.haptics, [medium, medium]);
+      await h.setDraining(false);
+      await tester.pumpAndSettle();
+      expect(h.haptics, [medium, medium]);
+    });
+
+    testWidgets('with reduced motion the merged total shows once, with one '
+        'haptic', (tester) async {
+      final h = DamageHarness(tester);
+      final c0 = card('A');
+      final c1 = card('A', spent: 250);
+      final c2 = card('A', spent: 500);
+      final c3 = card('A', spent: 750);
+      await h.start([c0], disableAnimations: true);
+      await h.setDraining(true);
+      await h.apply(
+        [c1],
+        [
+          changeOf(c0, c1, hits: [250], scan: true),
+        ],
+      );
+      await h.apply(
+        [c2],
+        [
+          changeOf(c1, c2, hits: [250], scan: true),
+        ],
+      );
+      await h.apply(
+        [c3],
+        [
+          changeOf(c2, c3, hits: [250], scan: true),
+        ],
+      );
+      await pumpMs(tester, 16);
+      expect(h.haptics, isEmpty);
+      expect(find.textContaining('−₹'), findsNothing);
+      await h.setDraining(false);
+      await pumpMs(tester, settleMs + 10);
+      await tester.pump();
+      expect(find.text('−₹750'), findsOneWidget);
+      expect(find.text('−₹250'), findsNothing);
+      expect(h.haptics, [medium]);
+      expect(h.painter('A').ratio, closeTo(7250 / 8000, 1e-9));
+      await tester.pumpAndSettle();
+      expect(h.haptics, [medium]);
+    });
+
+    testWidgets('a scope mounted mid-drain holds until the drain ends', (
+      tester,
+    ) async {
+      final h = DamageHarness(tester);
+      final c0 = card('A');
+      final c1 = card('A', spent: 100);
+      final c2 = card('A', spent: 300);
+      await h.start([c0], draining: true);
+      await h.apply(
+        [c1],
+        [
+          changeOf(c0, c1, hits: [100], scan: true),
+        ],
+      );
+      await h.apply(
+        [c2],
+        [
+          changeOf(c1, c2, hits: [200], scan: true),
+        ],
+      );
+      await pumpMs(tester, 500);
+      expect(h.haptics, isEmpty);
+      expect(h.painter('A').trail, isNull);
+      expect(h.painter('A').ratio, 1);
+
+      await h.setDraining(false);
+      await pumpMs(tester, settleMs - 10);
+      expect(h.haptics, isEmpty);
+      await pumpMs(tester, 20);
+      await tester.pump();
+      expect(h.haptics, [medium]);
+      expect(find.text('−₹100'), findsOneWidget);
+      await pumpMs(tester, comboGapMs + 1);
+      expect(h.haptics, [medium, medium]);
+      expect(find.text('−₹200'), findsOneWidget);
+      await tester.pumpAndSettle();
+      expect(h.haptics, [medium, medium]);
+      expect(h.painter('A').ratio, closeTo(7700 / 8000, 1e-9));
     });
   });
 

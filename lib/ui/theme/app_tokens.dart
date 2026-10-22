@@ -93,6 +93,10 @@ abstract final class AppMotion {
   /// Damage: the most bars playing at once.
   static const int damageMaxAnimating = 2;
 
+  /// Damage: how long scan-only drops stay held after an SMS drain ends, so
+  /// a batch landing just after it still merges into the drain's combo.
+  static const Duration damageImportSettle = Duration(milliseconds: 150);
+
   static const Duration xpFill = Duration(milliseconds: 400);
   static const Duration levelUp = Duration(milliseconds: 900);
 }
