@@ -1,14 +1,17 @@
-// Period game terms (AD-8): game time, grace, finality, boundaries, survival
-// and `periodStreak`, defined once here and built on the budget rules of
+// Game terms (AD-8), defined once here and built on the budget rules of
 // Stories 2.2 and 2.3.
 //
-// Game time is `capturedAt ?? createdAt` ([gameTime]); survival is judged on
-// it, never on `occurredAt`. A period is pending until its [graceEnd]: it is
-// not final, not survived and skipped by `periodStreak`. "Day logged" uses
-// `createdAt`, not game time.
+// Period terms (Story 2.4): game time, grace, finality, boundaries, survival
+// and `periodStreak`. Game time is `capturedAt ?? createdAt` ([gameTime]);
+// survival is judged on it, never on `occurredAt`. A period is pending until
+// its [graceEnd]: it is not final, not survived and skipped by
+// `periodStreak`.
 //
-// Epic 4 adds to this same file: day logged, `logStreak`, window, eligible
-// budget, `isImported` and XP dating. It never defines these terms elsewhere.
+// XP and award terms (Story 4.1): window, eligible budget, day under budget,
+// day logged, `logStreak` and `isImported`. "Day logged" uses `createdAt`,
+// not game time; day counts use local dates, so they are DST-safe. XP dating
+// is added by Story 4.2 in this same file. None of these terms is defined
+// elsewhere, and none is persisted (AD-2).
 
 import '../../budget/model/budget.dart';
 import '../../budget/model/budget_limit.dart';
@@ -18,11 +21,15 @@ import '../../budget/rules/max_hp.dart';
 import '../../budget/rules/net_spend.dart';
 import '../../budget/rules/period_limit.dart';
 import '../../ledger/model/transaction.dart';
+import '../../ledger/model/transaction_direction.dart';
+import '../../ledger/model/transaction_origin.dart';
+import '../../ledger/rules/counted.dart';
 import '../../money/model/money.dart';
 import '../../time/model/clock.dart';
 import '../../time/model/time_range.dart';
 import '../../time/rules/calendar_boundaries.dart';
 import '../../time/rules/local_time.dart';
+import '../model/game_snapshot.dart';
 
 /// The end of [period]'s grace window (AD-8): local 00:00 three local dates
 /// after the local date of `period.end`, in UTC epoch ms.
@@ -125,15 +132,7 @@ Money survivalHp(
       if (gameTime(t) < cutoff) t,
   ];
 
-  final start = period.startUtcMs;
-  final atStart = periodLimit(budget, limits, TimeRange(start, start + 1));
-  final resolved = periodLimit(budget, limits, period);
-  if (atStart == null || resolved == null) {
-    throw StateError('Budget ${budget.id} has no limit for $period');
-  }
-  final survivalLimit = atStart < resolved ? atStart : resolved;
-
-  final carried = carriedPenalty(
+  final survivalMax = _survivalMax(
     budget,
     period,
     limits: limits,
@@ -142,9 +141,6 @@ Money survivalHp(
     periodStartDay: periodStartDay,
     clock: clock,
   );
-  final zero = Money(0, budget.currency);
-  final shrunk = survivalLimit - carried;
-  final survivalMax = shrunk < zero ? zero : shrunk;
   return survivalMax - netSpend(budget, period, survivalLedger);
 }
 
@@ -256,6 +252,236 @@ int periodStreak(
   }
   return streak;
 }
+
+/// The window containing [utcMs] (AD-8): from the calendar boundary at or
+/// before it to the next one, the same span as [periodContaining].
+///
+/// Throws `InvalidPeriodStartDayError` when [periodStartDay] is outside
+/// 1–31.
+TimeRange window(
+  int utcMs, {
+  required int periodStartDay,
+  required Clock clock,
+}) => periodContaining(utcMs, periodStartDay, clock);
+
+/// Whether [budget] is eligible in the window [span] (AD-8).
+///
+/// True iff all of these hold:
+/// - it was active at `span.start`: `startedAt ≤ span.start` and `endedAt`
+///   is null or after `span.start`;
+/// - its period at `span.start` [startedOnBoundary], so a reset at
+///   `span.start` makes it ineligible while a `startedAt` there does not;
+/// - [ledger] has at least one [isCounted] debit in its category whose
+///   `occurredAt` is in [span].
+///
+/// Later resets and an `endedAt` inside [span] do not change it. It reads no
+/// amounts or currencies.
+///
+/// Precondition: [span] must be one returned by [window] for the same
+/// [periodStartDay] and [clock].
+bool isEligible(
+  Budget budget,
+  TimeRange span, {
+  required Iterable<BudgetReset> resets,
+  required Iterable<Transaction> ledger,
+  required int periodStartDay,
+  required Clock clock,
+}) {
+  final start = span.startUtcMs;
+  // Null before `startedAt` and at or after `endedAt`.
+  final period = budgetPeriodAt(
+    budget,
+    resets,
+    start,
+    periodStartDay: periodStartDay,
+    clock: clock,
+  );
+  if (period == null ||
+      !startedOnBoundary(
+        budget,
+        resets,
+        period,
+        periodStartDay: periodStartDay,
+        clock: clock,
+      )) {
+    return false;
+  }
+  for (final t in ledger) {
+    if (isCounted(t) &&
+        t.direction == TransactionDirection.debit &&
+        t.categoryId == budget.categoryId &&
+        span.contains(t.occurredAt)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/// Whether [budget] was under budget on the local date d of [dayUtcMs]
+/// (AD-8), which may be any instant on d.
+///
+/// With w the [window] containing d and p the budget's period at `w.start`,
+/// it is false when p is null or `p.end` is before the end of d (local
+/// midnight after d), so a reset or `endedAt` on or before d makes d and
+/// every later day of w false. Otherwise it is true iff
+/// `netSpend(p.start → end of d) × periodDays ≤ dayMaxHp × elapsedDays`,
+/// where `periodDays` is the number of local dates in w, `elapsedDays` counts
+/// local dates from `w.start` through d inclusive, and `dayMaxHp` is the
+/// survival max HP over the full [ledger]:
+/// `max(0, min(limit at p.start, periodLimit(p)) − carriedPenalty(p))`. The
+/// comparison is exact integer maths, so with `dayMaxHp` 0 the day is under
+/// budget iff the net spend is 0.
+///
+/// It does not check eligibility, so a budget reset at `w.start` still has
+/// its days judged; callers combine it with [isEligible]. Nor does it check
+/// whether d has ended, so today or a future day with no spend is true; XP
+/// counts d only after it ends (Story 4.2).
+///
+/// [memo] is passed on to [carriedPenalty]; see [MaxHpMemo] for its scope.
+///
+/// Throws [StateError] when a needed limit version is missing.
+bool isDayUnderBudget(
+  Budget budget,
+  int dayUtcMs, {
+  required Iterable<BudgetLimit> limits,
+  required Iterable<BudgetReset> resets,
+  required Iterable<Transaction> ledger,
+  required int periodStartDay,
+  required Clock clock,
+  MaxHpMemo? memo,
+}) {
+  final w = window(dayUtcMs, periodStartDay: periodStartDay, clock: clock);
+  final period = budgetPeriodAt(
+    budget,
+    resets,
+    w.startUtcMs,
+    periodStartDay: periodStartDay,
+    clock: clock,
+  );
+  if (period == null) return false;
+  final day = _localDate(dayUtcMs, clock);
+  final endOfDay = localMidnightUtcMs(day.year, day.month, day.day + 1, clock);
+  if (period.endUtcMs < endOfDay) return false;
+
+  final firstDate = _localDate(w.startUtcMs, clock);
+  final periodDays = _daysBetween(firstDate, _localDate(w.endUtcMs, clock));
+  final elapsedDays = _daysBetween(firstDate, day) + 1;
+
+  final dayMaxHp = _survivalMax(
+    budget,
+    period,
+    limits: limits,
+    resets: resets,
+    ledger: ledger,
+    periodStartDay: periodStartDay,
+    clock: clock,
+    memo: memo,
+  );
+  final spend = netSpend(
+    budget,
+    TimeRange(period.startUtcMs, endOfDay),
+    ledger,
+  );
+  return BigInt.from(spend.amountMinor) * BigInt.from(periodDays) <=
+      BigInt.from(dayMaxHp.amountMinor) * BigInt.from(elapsedDays);
+}
+
+/// Whether the local date of [dayUtcMs] is logged (AD-8): some [isCounted]
+/// row of [ledger], in any direction, has its `createdAt` on that local date.
+///
+/// `occurredAt`, `capturedAt` and origin are ignored, so imported and
+/// auto-added rows count.
+bool isDayLogged(int dayUtcMs, Iterable<Transaction> ledger, Clock clock) {
+  final day = _localDate(dayUtcMs, clock);
+  for (final t in ledger) {
+    if (_loggedDate(t, clock) == day) return true;
+  }
+  return false;
+}
+
+/// The number of consecutive logged local dates ([isDayLogged]) ending today
+/// or yesterday, at `snapshot.nowUtcMs` (AD-8).
+///
+/// The count starts at today when it is logged, else at yesterday, and walks
+/// back to the first date that is not logged. Returns 0 when neither today
+/// nor yesterday is logged. Derived on read, never stored (AD-2).
+int logStreak(GameSnapshot snapshot) {
+  final clock = snapshot.clock;
+  final logged = <DateTime>{
+    for (final t in snapshot.transactions) ?_loggedDate(t, clock),
+  };
+  var day = _localDate(snapshot.nowUtcMs, clock);
+  if (!logged.contains(day)) day = _previousDate(day);
+  var streak = 0;
+  while (logged.contains(day)) {
+    streak++;
+    day = _previousDate(day);
+  }
+  return streak;
+}
+
+/// Whether [t] was imported (AD-8): it came from an SMS or a paste.
+bool isImported(Transaction t) => switch (t.origin) {
+  TransactionOrigin.sms || TransactionOrigin.paste => true,
+  TransactionOrigin.manual => false,
+};
+
+/// `max(0, min(limit at period.start, periodLimit(period)) − carried)`: the
+/// survival max HP of [period], with carry computed over [ledger].
+///
+/// Throws [StateError] when a needed limit version is missing.
+Money _survivalMax(
+  Budget budget,
+  TimeRange period, {
+  required Iterable<BudgetLimit> limits,
+  required Iterable<BudgetReset> resets,
+  required Iterable<Transaction> ledger,
+  required int periodStartDay,
+  required Clock clock,
+  MaxHpMemo? memo,
+}) {
+  final start = period.startUtcMs;
+  final atStart = periodLimit(budget, limits, TimeRange(start, start + 1));
+  final resolved = periodLimit(budget, limits, period);
+  if (atStart == null || resolved == null) {
+    throw StateError('Budget ${budget.id} has no limit for $period');
+  }
+  final survivalLimit = atStart < resolved ? atStart : resolved;
+
+  final carried = carriedPenalty(
+    budget,
+    period,
+    limits: limits,
+    resets: resets,
+    ledger: ledger,
+    periodStartDay: periodStartDay,
+    clock: clock,
+    memo: memo,
+  );
+  final zero = Money(0, budget.currency);
+  final shrunk = survivalLimit - carried;
+  return shrunk < zero ? zero : shrunk;
+}
+
+/// The local date of [utcMs] as UTC midnight of that date: a key that two
+/// instants share iff they fall on the same local date.
+DateTime _localDate(int utcMs, Clock clock) {
+  final local = localWallClock(utcMs, clock);
+  return DateTime.utc(local.year, local.month, local.day);
+}
+
+/// The local date that [t] logs, a key from [_localDate]: that of its
+/// `createdAt` when it [isCounted], else null. The one "day logged" row test.
+DateTime? _loggedDate(Transaction t, Clock clock) =>
+    isCounted(t) ? _localDate(t.createdAt, clock) : null;
+
+/// The date before [date], a key from [_localDate].
+DateTime _previousDate(DateTime date) =>
+    DateTime.utc(date.year, date.month, date.day - 1);
+
+/// Whole dates from [from] to [to], both keys from [_localDate]. UTC has no
+/// DST, so the difference is an exact number of days.
+int _daysBetween(DateTime from, DateTime to) => to.difference(from).inDays;
 
 bool _hasResetAt(Budget budget, Iterable<BudgetReset> resets, int utcMs) {
   for (final reset in resets) {
