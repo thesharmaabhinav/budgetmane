@@ -1343,5 +1343,85 @@
   "smsImportDropped": "Some messages were missed while BudgetMane was closed for a long time. Paste them from your Inbox.",
   "@smsImportDropped": {
     "description": "One-time snackbar when captured bank SMS were dropped because the app stayed closed too long; the user can paste them from the Inbox."
+  },
+  "smsImportReady": "New bank SMS will land here as they arrive.",
+  "@smsImportReady": {
+    "description": "Snackbar as Home opens after onboarding, when SMS capture is on and no bank SMS were waiting to import."
+  },
+  "smsOnboardingTitle": "Bank SMS",
+  "@smsOnboardingTitle": {
+    "description": "Title of the SMS onboarding step."
+  },
+  "smsOnboardingBody": "BudgetMane reads only bank SMS notifications from known bank senders, to add your spending for you. Nothing leaves your phone.",
+  "@smsOnboardingBody": {
+    "description": "The one short paragraph explaining SMS capture on the SMS onboarding step."
+  },
+  "smsOnboardingPaste": "Rather not? You can paste a bank SMS from your Inbox any time.",
+  "@smsOnboardingPaste": {
+    "description": "On the SMS onboarding step: explains that pasting an SMS is the alternative to SMS capture."
+  },
+  "smsCaptureTurnOn": "Turn on SMS capture",
+  "@smsCaptureTurnOn": {
+    "description": "Button that turns on SMS capture and opens Android's notification-access settings."
+  },
+  "smsCaptureIsOn": "SMS capture is on",
+  "@smsCaptureIsOn": {
+    "description": "Status line on the SMS onboarding step once notification access is granted."
+  },
+  "smsCaptureIsOff": "SMS capture is off.",
+  "@smsCaptureIsOff": {
+    "description": "SMS capture card text when notification access is not enabled."
+  },
+  "smsCapturePasteOnly": "This build imports by paste only.",
+  "@smsCapturePasteOnly": {
+    "description": "SMS capture card text on a build without SMS capture; the user can still paste an SMS."
+  },
+  "smsCaptureLowRam": "This phone can't run SMS capture, so paste your bank SMS instead.",
+  "@smsCaptureLowRam": {
+    "description": "One sentence explaining that SMS capture is unavailable on a low-memory phone running Android 10 or older."
+  },
+  "smsCaptureNoSmsApp": "This phone has no default SMS app, so SMS capture can't run; paste your bank SMS instead.",
+  "@smsCaptureNoSmsApp": {
+    "description": "One sentence explaining that SMS capture is unavailable because the phone has no default SMS app."
+  },
+  "smsAutoAdd": "Auto-add confident matches",
+  "@smsAutoAdd": {
+    "description": "Switch label: add confidently parsed bank SMS without review."
+  },
+  "smsAutoAddHint": "Other matches wait in your Inbox for review.",
+  "@smsAutoAddHint": {
+    "description": "Hint under the auto-add switch."
+  },
+  "smsSettingsGroup": "SMS",
+  "@smsSettingsGroup": {
+    "description": "Settings group header for the SMS settings."
+  },
+  "smsSettingsCapture": "SMS capture",
+  "@smsSettingsCapture": {
+    "description": "Settings switch label that turns importing captured bank SMS on or off."
+  },
+  "smsSettingsRevokeHint": "To fully stop it, turn off BudgetMane's notification access in Android Settings.",
+  "@smsSettingsRevokeHint": {
+    "description": "Hint under the SMS capture switch explaining how to revoke notification access."
+  },
+  "smsRestrictedTitle": "If Android said this setting is restricted",
+  "@smsRestrictedTitle": {
+    "description": "Heading of the steps for allowing restricted settings on Android 13 and newer."
+  },
+  "smsRestrictedStep1": "1. Open app settings for BudgetMane.",
+  "@smsRestrictedStep1": {
+    "description": "First restricted-settings step."
+  },
+  "smsRestrictedStep2": "2. Open the ⋮ menu and tap \"Allow restricted settings\".",
+  "@smsRestrictedStep2": {
+    "description": "Second restricted-settings step. \"Allow restricted settings\" is Android's menu item name."
+  },
+  "smsRestrictedStep3": "3. Come back and turn on SMS capture.",
+  "@smsRestrictedStep3": {
+    "description": "Third restricted-settings step."
+  },
+  "smsRestrictedOpenAppSettings": "Open app settings",
+  "@smsRestrictedOpenAppSettings": {
+    "description": "Button that opens BudgetMane's Android app info page."
   }
 }

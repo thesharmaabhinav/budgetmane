@@ -34,5 +34,5 @@ SmsCaptureState classifySmsCapture(
   }
   return status.listenerEnabled
       ? const SmsCaptureAvailable()
-      : const SmsCaptureOff();
+      : SmsCaptureOff(apiLevel: status.apiLevel);
 }

@@ -34,7 +34,7 @@ void main() {
     await tester.runAsync(() async {
       await SettingsRepository(db)
           .save(AppSettings(theme: ThemeChoice.dark, onboardingDone: true));
-      container = await bootstrap(db);
+      container = (await bootstrap(db)).container;
     });
     addTearDown(container.dispose);
 
@@ -58,14 +58,14 @@ void main() {
   test('bootstrap falls back to the defaults when loading fails', () async {
     // Fault injection on the throwaway in-memory test database only.
     await db.customStatement('DROP TABLE settings');
-    final container = await bootstrap(db);
+    final container = (await bootstrap(db)).container;
     addTearDown(container.dispose);
     expect(container.read(settingsProvider), AppSettings());
   });
 
   test('bootstrap seeds the eight categories once', () async {
     for (var run = 0; run < 2; run++) {
-      final container = await bootstrap(db);
+      final container = (await bootstrap(db)).container;
       container.dispose();
     }
     final rows = await db.select(db.categories).get();
@@ -88,7 +88,7 @@ void main() {
       for (final b in banks)
         for (final k in b.senderKeys) k: b.bankId,
     };
-    final container = await bootstrap(db);
+    final container = (await bootstrap(db)).container;
     container.dispose();
     final first = await db.select(db.senderRules).get();
     expect(first, hasLength(owner.length));
@@ -98,7 +98,7 @@ void main() {
       expect(row.disabledAt, isNull);
     }
 
-    final again = await bootstrap(db);
+    final again = (await bootstrap(db)).container;
     again.dispose();
     final second = await db.select(db.senderRules).get();
     expect(second, first);
@@ -108,7 +108,7 @@ void main() {
     // Fault injection on the throwaway in-memory test database only.
     await db.customStatement('DROP TABLE sender_rules');
     await SettingsRepository(db).save(AppSettings(theme: ThemeChoice.dark));
-    final container = await bootstrap(db);
+    final container = (await bootstrap(db)).container;
     addTearDown(container.dispose);
     expect(container.read(settingsProvider).theme, ThemeChoice.dark);
   });
@@ -117,7 +117,7 @@ void main() {
     // Fault injection on the throwaway in-memory test database only.
     await db.customStatement('DROP TABLE categories');
     await SettingsRepository(db).save(AppSettings(theme: ThemeChoice.dark));
-    final container = await bootstrap(db);
+    final container = (await bootstrap(db)).container;
     addTearDown(container.dispose);
     expect(container.read(settingsProvider).theme, ThemeChoice.dark);
   });
@@ -151,10 +151,34 @@ void main() {
       messenger.setMockMethodCallHandler(sms, null);
     });
 
-    final container = await bootstrap(db);
+    final container = (await bootstrap(db)).container;
     addTearDown(container.dispose);
     await pumpEventQueue();
 
     expect(smsCalls.where((m) => m == 'recoverListener'), hasLength(1));
   });
+
+  for (final (name, reply, expected) in [
+    ('true', true, true),
+    ('false', false, false),
+    ('a failing call', null, false),
+  ]) {
+    test(
+      'bootstrap returns smsCapture $expected for a flavor flag of $name',
+      () async {
+        final messenger =
+            TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+        const platform = MethodChannel(kPlatformChannel);
+        messenger.setMockMethodCallHandler(platform, (call) async {
+          if (reply == null) throw PlatformException(code: 'boom');
+          return reply;
+        });
+        addTearDown(() => messenger.setMockMethodCallHandler(platform, null));
+
+        final booted = await bootstrap(db);
+        addTearDown(booted.container.dispose);
+        expect(booted.smsCapture, expected);
+      },
+    );
+  }
 }

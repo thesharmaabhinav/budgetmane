@@ -19,6 +19,7 @@ import '../../theme/app_tokens.dart';
 import '../../theme/app_typography.dart';
 import '../../widgets/buttons/secondary_button.dart';
 import '../../widgets/review_card.dart';
+import '../../widgets/sms_capture_card.dart';
 import '../../widgets/sms_import_progress.dart';
 import '../../widgets/swipe_reveal.dart';
 import '../paste_sms_sheet/paste_sms_sheet.dart';
@@ -27,7 +28,8 @@ import '../transaction_sheet/transaction_sheet.dart';
 
 /// The Inbox tab: a title row with "Paste SMS", then each `review` row as a
 /// [ReviewCard], newest first. With no rows it reads "All clear." and keeps
-/// Paste SMS.
+/// Paste SMS. While SMS capture is off or unavailable, the SMS capture card
+/// sits above the list.
 ///
 /// Approve counts the row (with a light haptic) and Ignore sets it aside
 /// with an 8 s Undo; either way the card leaves through the stream. Edit
@@ -246,6 +248,9 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
                         ],
                       ),
                       const SizedBox(height: AppSpacing.s5),
+                      const SmsCaptureCard(
+                        padding: EdgeInsets.only(bottom: AppSpacing.s4),
+                      ),
                       if (inbox.hasError)
                         Text(
                           l10n.smsInboxLoadFailed,

@@ -29,7 +29,12 @@ export '../../domain/parsing/model/drain_result.dart';
 
 /// A finished drain that called the channel, for the UI's result snackbars.
 final class DrainReport {
-  const DrainReport(this.result, this.userInitiated, this.seq);
+  const DrainReport(
+    this.result,
+    this.userInitiated,
+    this.seq, {
+    this.afterOnboarding = false,
+  });
 
   final DrainResult result;
 
@@ -39,15 +44,20 @@ final class DrainReport {
   /// Increases with every report, so the UI shows each one once.
   final int seq;
 
+  /// Whether this is the drain that onboarding's commit triggered (and it
+  /// did not stop on a channel error with nothing imported).
+  final bool afterOnboarding;
+
   @override
   bool operator ==(Object other) =>
       other is DrainReport &&
       other.result == result &&
       other.userInitiated == userInitiated &&
-      other.seq == seq;
+      other.seq == seq &&
+      other.afterOnboarding == afterOnboarding;
 
   @override
-  int get hashCode => Object.hash(result, userInitiated, seq);
+  int get hashCode => Object.hash(result, userInitiated, seq, afterOnboarding);
 }
 
 /// The importer's state: whether a drain runs, and the last [DrainReport].
@@ -91,6 +101,13 @@ class SmsImportNotifier extends Notifier<SmsImportState> {
   /// Whether any call merged into the running drain was user-initiated.
   bool _userInitiated = false;
 
+  /// Whether the running drain is the post-onboarding one.
+  bool _afterOnboarding = false;
+
+  /// A post-onboarding call merged into a held lock: the next drain carries
+  /// it.
+  bool _afterOnboardingOwed = false;
+
   int _seq = 0;
 
   StreamSubscription<void>? _ticks;
@@ -103,6 +120,14 @@ class SmsImportNotifier extends Notifier<SmsImportState> {
     ref.listen(smsSenderMirrorProvider, (_, _) {});
     ref.listen(restoringProvider, (previous, restoring) {
       if (previous == true && !restoring && _rerun) unawaited(drain());
+    });
+    // The onboarding command's commit trigger (AD-9 Draining): the command
+    // stays channel-free, and the importer drains once onboarding is done.
+    ref.listen(settingsProvider.select((s) => s.onboardingDone), (
+      previous,
+      done,
+    ) {
+      if (previous == false && done) unawaited(drain(afterOnboarding: true));
     });
     ref.onDispose(() => unawaited(_ticks?.cancel()));
     unawaited(Future.microtask(recoverListener));
@@ -158,15 +183,20 @@ class SmsImportNotifier extends Notifier<SmsImportState> {
   /// throws a `DataError` stays pending for the next drain. A channel error
   /// stops the drain, keeps what it imported and re-derives the capture
   /// state.
-  Future<DrainResult?> drain({bool userInitiated = false}) {
+  Future<DrainResult?> drain({
+    bool userInitiated = false,
+    bool afterOnboarding = false,
+  }) {
     if (!ref.mounted) return Future.value();
     if (_running case final running?) {
       _rerun = true;
       if (userInitiated) _userInitiated = true;
+      if (afterOnboarding) _afterOnboardingOwed = true;
       return running;
     }
     if (_lock != null) {
       _rerun = true;
+      if (afterOnboarding) _afterOnboardingOwed = true;
       return Future.value();
     }
     final lock = _lock = Completer<void>();
@@ -174,6 +204,8 @@ class SmsImportNotifier extends Notifier<SmsImportState> {
     _running = done.future;
     _rerun = false;
     _userInitiated = userInitiated;
+    _afterOnboarding = afterOnboarding || _afterOnboardingOwed;
+    _afterOnboardingOwed = false;
     unawaited(_drainLocked(lock, done));
     return done.future;
   }
@@ -195,19 +227,24 @@ class SmsImportNotifier extends Notifier<SmsImportState> {
     _release(lock);
     final result = run?.result;
     if (ref.mounted) {
+      // A drain stopped by a channel error with nothing imported is neither
+      // "nothing new" nor "ready".
+      final failedEmpty =
+          run != null &&
+          run.channelFailed &&
+          result!.added + result.toReview == 0;
       state = SmsImportState(
         report: run != null && run.calledChannel
             ? DrainReport(
                 result!,
-                // A pull stopped by a channel error with nothing imported is
-                // not "nothing new".
-                _userInitiated &&
-                    !(run.channelFailed && result.added + result.toReview == 0),
+                _userInitiated && !failedEmpty,
                 ++_seq,
+                afterOnboarding: _afterOnboarding && !failedEmpty,
               )
             : state.report,
       );
     }
+    _afterOnboarding = false;
     done.complete(result);
     if (_rerun && ref.mounted && !ref.read(restoringProvider)) {
       unawaited(drain());

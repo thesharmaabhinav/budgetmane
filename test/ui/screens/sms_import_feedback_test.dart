@@ -358,7 +358,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(
       container.read(smsCaptureAvailableProvider).value,
-      const SmsCaptureOff(),
+      const SmsCaptureOff(apiLevel: 34),
     );
   });
 }

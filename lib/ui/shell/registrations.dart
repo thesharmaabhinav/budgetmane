@@ -7,9 +7,9 @@ import '../screens/home/register_health_card.dart';
 import '../screens/home/register_transactions.dart';
 import '../screens/inbox/register_inbox.dart';
 import '../screens/onboarding/register_onboarding.dart';
+import '../screens/onboarding/register_sms_onboarding.dart';
 import '../screens/senders/register_senders.dart';
 import '../screens/settings/register_settings.dart';
-import '../screens/sms/register_sms_debug.dart';
 import '../screens/you/you_screen.dart';
 import 'shell_entries.dart';
 
@@ -36,9 +36,9 @@ abstract final class YouOrder {
   static const int smsDebug = 70;
 }
 
-/// Onboarding step positions. Gaps of ten leave room between steps. The
-/// gaps `restore` (Epic 6), `sms` and `autoAdd` (Epic 3) are reserved and
-/// not registered yet.
+/// Onboarding step positions. Gaps of ten leave room between steps. `sms`
+/// is registered only on notify flavors; `restore` (Epic 6) is reserved, and
+/// `autoAdd` stays unused (the SMS step holds the auto-add toggle).
 abstract final class OnboardingOrder {
   static const int restore = 0;
   static const int periodStartDay = 10;
@@ -62,7 +62,10 @@ abstract final class TabId {
 /// Later epics add one `registerX(r)` call here (for example
 /// `registerInbox(r)`), defined in their own files, and never edit the
 /// shell itself.
-AppRegistrations buildRegistrations() {
+///
+/// [smsCapture] is the build's flavor flag (`BuildConfig.HAS_NOTIFY`, read
+/// by `bootstrap`): only then is the SMS onboarding step registered.
+AppRegistrations buildRegistrations({bool smsCapture = false}) {
   final r = AppRegistrations();
   registerHome(r);
   registerBudgets(r);
@@ -74,7 +77,7 @@ AppRegistrations buildRegistrations() {
   registerTransactions(r);
   registerHealthCard(r);
   registerOnboarding(r);
-  registerSmsDebug(r);
+  if (smsCapture) registerSmsOnboarding(r);
   return r;
 }
 

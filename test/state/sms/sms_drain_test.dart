@@ -185,7 +185,10 @@ void main() {
     test('capture not available: null, no channel call', () async {
       sms.currentStatus = captureStatus(listenerEnabled: false);
       final c = await start();
-      expect(c.read(smsCaptureAvailableProvider).value, const SmsCaptureOff());
+      expect(
+        c.read(smsCaptureAvailableProvider).value,
+        const SmsCaptureOff(apiLevel: 34),
+      );
       sms.addPending(_hdfc, _swiggy, received);
       expect(await importer(c).drain(), isNull);
       expect(sms.calls, isNot(contains('fetchPending')));
@@ -480,7 +483,10 @@ void main() {
     expect(result!.added, 1);
     expect(await rows(), hasLength(1));
     expect(sms.calls.last, 'status');
-    expect(c.read(smsCaptureAvailableProvider).value, const SmsCaptureOff());
+    expect(
+      c.read(smsCaptureAvailableProvider).value,
+      const SmsCaptureOff(apiLevel: 34),
+    );
     expect(c.read(smsImportNotifierProvider).draining, isFalse);
   });
 

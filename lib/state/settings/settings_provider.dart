@@ -58,6 +58,16 @@ class SettingsNotifier extends Notifier<AppSettings> {
   Future<void> setTheme(ThemeChoice theme) =>
       _commit((s) => s.copyWith(theme: theme));
 
+  /// Whether captured bank SMS are imported. The UI turns it on and off
+  /// through `SmsCaptureSettingsCommand`, which also clears pending messages
+  /// when it turns off.
+  Future<void> setReadSms(bool value) =>
+      _commit((s) => s.copyWith(readSms: value));
+
+  /// Whether confident SMS parses are added without review.
+  Future<void> setAutoAdd(bool value) =>
+      _commit((s) => s.copyWith(autoAdd: value));
+
   /// Records that the one-time swipe-to-delete hint was shown.
   Future<void> markSwipeHintSeen() =>
       _commit((s) => s.copyWith(swipeHintSeen: true));

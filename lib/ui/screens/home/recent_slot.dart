@@ -6,15 +6,18 @@ import 'package:phosphoricons_flutter/phosphoricons_flutter.dart';
 
 import '../../../domain/ledger/model/category.dart';
 import '../../../domain/ledger/model/transaction_origin.dart';
+import '../../../domain/parsing/model/sms_capture_state.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../state/budget/needs_rate_provider.dart';
 import '../../../state/categories/categories_provider.dart';
 import '../../../state/settings/settings_provider.dart';
+import '../../../state/sms/sms_capture_available_provider.dart';
 import '../../../state/transactions/transactions_provider.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_tokens.dart';
 import '../../theme/app_typography.dart';
 import '../../widgets/buttons/secondary_button.dart';
+import '../../widgets/sms_capture_card.dart';
 import '../../widgets/swipe_reveal.dart';
 import '../../widgets/transaction_row.dart';
 import '../all_transactions/all_transactions_screen.dart';
@@ -23,7 +26,8 @@ import '../transaction_sheet/transaction_sheet.dart';
 
 /// Home's `recent` slot: a "RECENT" label over the latest transactions, or
 /// the empty-ledger message with an Add transaction button that opens the
-/// transaction sheet. While the ledger has rows, "See all" beside the
+/// transaction sheet (and "Turn on SMS capture" beside it while capture is
+/// off). While the ledger has rows, "See all" beside the
 /// label pushes [AllTransactionsScreen] onto the Home tab's navigator.
 ///
 /// Tapping a row opens it in the transaction sheet. Swiping a manual row
@@ -36,6 +40,7 @@ class RecentSlot extends ConsumerStatefulWidget {
   /// Keys, for tests.
   static const Key emptyKey = ValueKey('recentEmpty');
   static const Key addKey = ValueKey('recentAdd');
+  static const Key turnOnKey = ValueKey('recentTurnOnSms');
   static const Key hintKey = ValueKey('recentSwipeHint');
   static const Key seeAllKey = ValueKey('recentSeeAll');
   static Key rowKey(String id) => ValueKey('recentRow$id');
@@ -104,6 +109,8 @@ class _RecentSlotState extends ConsumerState<RecentSlot> {
         c.id: c,
     };
     final items = recent.value;
+    final captureOff =
+        ref.watch(smsCaptureAvailableProvider).value is SmsCaptureOff;
     final hintSeen = ref.watch(settingsProvider.select((s) => s.swipeHintSeen));
     final firstManual = items
         ?.where((i) => i.transaction.origin == TransactionOrigin.manual)
@@ -198,10 +205,23 @@ class _RecentSlotState extends ConsumerState<RecentSlot> {
             const SizedBox(height: AppSpacing.s3),
             Align(
               alignment: AlignmentDirectional.centerStart,
-              child: SecondaryButton(
-                key: RecentSlot.addKey,
-                label: l10n.ledgerAdd,
-                onPressed: () => showTransactionSheet(context),
+              child: Wrap(
+                spacing: AppSpacing.s3,
+                runSpacing: AppSpacing.s2,
+                children: [
+                  SecondaryButton(
+                    key: RecentSlot.addKey,
+                    label: l10n.ledgerAdd,
+                    onPressed: () => showTransactionSheet(context),
+                  ),
+                  if (captureOff)
+                    SecondaryButton(
+                      key: RecentSlot.turnOnKey,
+                      label: l10n.smsCaptureTurnOn,
+                      onPressed: () =>
+                          unawaited(turnOnSmsCapture(context, ref)),
+                    ),
+                ],
               ),
             ),
           ] else if (items != null)

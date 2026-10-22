@@ -12,6 +12,7 @@ import 'state/database_provider.dart';
 import 'state/onboarding/onboarding_draft_provider.dart';
 import 'state/settings/settings_provider.dart';
 import 'state/sms/sender_repository_provider.dart';
+import 'state/sms/sms_capture_available_provider.dart';
 import 'state/sms/sms_import_notifier.dart';
 import 'state/sms/sms_sender_mirror_provider.dart';
 import 'ui/animation/damage_queue.dart';
@@ -27,12 +28,14 @@ Future<void> main() async {
   SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
   SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
 
-  final container = await bootstrap(AppDatabase.open());
+  final (:container, :smsCapture) = await bootstrap(AppDatabase.open());
 
   runApp(
     UncontrolledProviderScope(
       container: container,
-      child: BudgetManeApp(registrations: buildRegistrations()),
+      child: BudgetManeApp(
+        registrations: buildRegistrations(smsCapture: smsCapture),
+      ),
     ),
   );
 }
@@ -45,7 +48,13 @@ Future<void> main() async {
 /// It then starts the sender mirror and `SmsImportNotifier`, which asks
 /// Kotlin to recover the SMS listener and drains captured SMS after the first
 /// mirror push.
-Future<ProviderContainer> bootstrap(AppDatabase db) async {
+///
+/// It also resolves the flavor flag (`flavorHasNotifyProvider`; a channel
+/// error counts as `false`) and returns it as `smsCapture`, which gates the
+/// SMS onboarding step.
+Future<({ProviderContainer container, bool smsCapture})> bootstrap(
+  AppDatabase db,
+) async {
   final container = ProviderContainer(
     overrides: [databaseProvider.overrideWithValue(db)],
   );
@@ -71,7 +80,13 @@ Future<ProviderContainer> bootstrap(AppDatabase db) async {
   container
     ..listen(smsSenderMirrorProvider, (_, _) {})
     ..listen(smsImportNotifierProvider, (_, _) {});
-  return container;
+  var smsCapture = false;
+  try {
+    smsCapture = await container.read(flavorHasNotifyProvider.future);
+  } on Object catch (error) {
+    if (kDebugMode) debugPrint('SMS capture flavor flag failed: $error');
+  }
+  return (container: container, smsCapture: smsCapture);
 }
 
 /// Root widget. Until [AppSettings.onboardingDone] it shows the onboarding

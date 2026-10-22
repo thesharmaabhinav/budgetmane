@@ -1449,6 +1449,126 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Some messages were missed while BudgetMane was closed for a long time. Paste them from your Inbox.'**
   String get smsImportDropped;
+
+  /// Snackbar as Home opens after onboarding, when SMS capture is on and no bank SMS were waiting to import.
+  ///
+  /// In en, this message translates to:
+  /// **'New bank SMS will land here as they arrive.'**
+  String get smsImportReady;
+
+  /// Title of the SMS onboarding step.
+  ///
+  /// In en, this message translates to:
+  /// **'Bank SMS'**
+  String get smsOnboardingTitle;
+
+  /// The one short paragraph explaining SMS capture on the SMS onboarding step.
+  ///
+  /// In en, this message translates to:
+  /// **'BudgetMane reads only bank SMS notifications from known bank senders, to add your spending for you. Nothing leaves your phone.'**
+  String get smsOnboardingBody;
+
+  /// On the SMS onboarding step: explains that pasting an SMS is the alternative to SMS capture.
+  ///
+  /// In en, this message translates to:
+  /// **'Rather not? You can paste a bank SMS from your Inbox any time.'**
+  String get smsOnboardingPaste;
+
+  /// Button that turns on SMS capture and opens Android's notification-access settings.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn on SMS capture'**
+  String get smsCaptureTurnOn;
+
+  /// Status line on the SMS onboarding step once notification access is granted.
+  ///
+  /// In en, this message translates to:
+  /// **'SMS capture is on'**
+  String get smsCaptureIsOn;
+
+  /// SMS capture card text when notification access is not enabled.
+  ///
+  /// In en, this message translates to:
+  /// **'SMS capture is off.'**
+  String get smsCaptureIsOff;
+
+  /// SMS capture card text on a build without SMS capture; the user can still paste an SMS.
+  ///
+  /// In en, this message translates to:
+  /// **'This build imports by paste only.'**
+  String get smsCapturePasteOnly;
+
+  /// One sentence explaining that SMS capture is unavailable on a low-memory phone running Android 10 or older.
+  ///
+  /// In en, this message translates to:
+  /// **'This phone can\'t run SMS capture, so paste your bank SMS instead.'**
+  String get smsCaptureLowRam;
+
+  /// One sentence explaining that SMS capture is unavailable because the phone has no default SMS app.
+  ///
+  /// In en, this message translates to:
+  /// **'This phone has no default SMS app, so SMS capture can\'t run; paste your bank SMS instead.'**
+  String get smsCaptureNoSmsApp;
+
+  /// Switch label: add confidently parsed bank SMS without review.
+  ///
+  /// In en, this message translates to:
+  /// **'Auto-add confident matches'**
+  String get smsAutoAdd;
+
+  /// Hint under the auto-add switch.
+  ///
+  /// In en, this message translates to:
+  /// **'Other matches wait in your Inbox for review.'**
+  String get smsAutoAddHint;
+
+  /// Settings group header for the SMS settings.
+  ///
+  /// In en, this message translates to:
+  /// **'SMS'**
+  String get smsSettingsGroup;
+
+  /// Settings switch label that turns importing captured bank SMS on or off.
+  ///
+  /// In en, this message translates to:
+  /// **'SMS capture'**
+  String get smsSettingsCapture;
+
+  /// Hint under the SMS capture switch explaining how to revoke notification access.
+  ///
+  /// In en, this message translates to:
+  /// **'To fully stop it, turn off BudgetMane\'s notification access in Android Settings.'**
+  String get smsSettingsRevokeHint;
+
+  /// Heading of the steps for allowing restricted settings on Android 13 and newer.
+  ///
+  /// In en, this message translates to:
+  /// **'If Android said this setting is restricted'**
+  String get smsRestrictedTitle;
+
+  /// First restricted-settings step.
+  ///
+  /// In en, this message translates to:
+  /// **'1. Open app settings for BudgetMane.'**
+  String get smsRestrictedStep1;
+
+  /// Second restricted-settings step. "Allow restricted settings" is Android's menu item name.
+  ///
+  /// In en, this message translates to:
+  /// **'2. Open the ⋮ menu and tap \"Allow restricted settings\".'**
+  String get smsRestrictedStep2;
+
+  /// Third restricted-settings step.
+  ///
+  /// In en, this message translates to:
+  /// **'3. Come back and turn on SMS capture.'**
+  String get smsRestrictedStep3;
+
+  /// Button that opens BudgetMane's Android app info page.
+  ///
+  /// In en, this message translates to:
+  /// **'Open app settings'**
+  String get smsRestrictedOpenAppSettings;
 }
 
 class _AppLocalizationsDelegate

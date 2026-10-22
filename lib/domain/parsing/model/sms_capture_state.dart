@@ -28,16 +28,21 @@ final class SmsCaptureAvailable extends SmsCaptureState {
 /// Capture could run but notification access is not enabled; the UI offers
 /// "Turn on SMS capture".
 final class SmsCaptureOff extends SmsCaptureState {
-  const SmsCaptureOff();
+  const SmsCaptureOff({this.apiLevel = 0});
+
+  /// The device's Android API level (0 when unknown), for the
+  /// restricted-settings guidance on API 33+.
+  final int apiLevel;
 
   @override
-  bool operator ==(Object other) => other is SmsCaptureOff;
+  bool operator ==(Object other) =>
+      other is SmsCaptureOff && other.apiLevel == apiLevel;
 
   @override
-  int get hashCode => (SmsCaptureOff).hashCode;
+  int get hashCode => Object.hash(SmsCaptureOff, apiLevel);
 
   @override
-  String toString() => 'SmsCaptureOff()';
+  String toString() => 'SmsCaptureOff(apiLevel: $apiLevel)';
 }
 
 /// Capture can't run on this build or device, for [reason].

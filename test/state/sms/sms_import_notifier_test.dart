@@ -84,7 +84,10 @@ void main() {
     final c = container();
     await c.read(smsImportNotifierProvider.notifier).recoverListener();
     expect(sms.calls, containsAllInOrder(['recoverListener', 'status']));
-    expect(c.read(smsCaptureAvailableProvider).value, const SmsCaptureOff());
+    expect(
+      c.read(smsCaptureAvailableProvider).value,
+      const SmsCaptureOff(apiLevel: 34),
+    );
   });
 
   test('openSmsCaptureSettings sets notificationAccessAsked and opens '
