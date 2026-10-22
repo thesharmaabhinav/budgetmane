@@ -7,6 +7,7 @@ import '../../domain/budget/model/bar_change.dart';
 import '../../l10n/app_localizations.dart';
 import '../../state/budget/bar_changes_provider.dart';
 import '../../state/budget/budgets_provider.dart';
+import '../../state/sms/sms_import_notifier.dart';
 import '../theme/app_tokens.dart';
 import '../widgets/health_bar.dart';
 
@@ -64,6 +65,14 @@ abstract class DamageQueue {
 /// (the budget left the batch's active periods or changed period), and
 /// announces each user-made change once through TalkBack with the bar's new
 /// sentence. Scan-only changes stay silent. Nothing is persisted (AD-2).
+///
+/// An SMS drain imports one message per write, so each import arrives as its
+/// own batch. While a drain runs (`SmsImportState.draining`), and for
+/// [AppMotion.damageImportSettle] after it ends, a bar whose pending drop is
+/// scan-only does not start: the drain's drops merge into one pending change
+/// per bar (`mergePendingBarChanges`, at most five hits) and play as one
+/// combo when the hold lifts. The hold never delays a user-made drop, nor a
+/// retarget of a bar already playing.
 class DamageScope extends ConsumerStatefulWidget {
   const DamageScope({super.key, required this.child});
 
@@ -74,7 +83,7 @@ class DamageScope extends ConsumerStatefulWidget {
 }
 
 class _DamageScopeState extends ConsumerState<DamageScope>
-    with SingleTickerProviderStateMixin
+    with TickerProviderStateMixin
     implements DamageQueue {
   final Map<String, BarChange> _pending = {};
   final Set<DamageTarget> _targets = {};
@@ -88,12 +97,52 @@ class _DamageScopeState extends ConsumerState<DamageScope>
           if (status == AnimationStatus.completed) _schedule();
         });
 
+  /// Runs for [AppMotion.damageImportSettle] after a drain ends; scan-only
+  /// drops stay held meanwhile. Preserved under reduced motion: it waits for
+  /// the drain's last batch, it is not an animation.
+  late final AnimationController _settle =
+      AnimationController(
+        vsync: this,
+        duration: AppMotion.damageImportSettle,
+        animationBehavior: AnimationBehavior.preserve,
+      )..addStatusListener((status) {
+        if (status == AnimationStatus.completed) _scheduleSoon();
+      });
+
+  /// Whether an SMS drain is running.
+  bool _draining = false;
+
   bool _scheduled = false;
+
+  /// Whether scan-only drops wait instead of starting.
+  bool get _held => _draining || _settle.isAnimating;
+
+  @override
+  void initState() {
+    super.initState();
+    ref.listenManual(
+      smsImportNotifierProvider.select((s) => s.draining),
+      (_, draining) => _onDraining(draining),
+      fireImmediately: true,
+    );
+  }
 
   @override
   void dispose() {
     _gap.dispose();
+    _settle.dispose();
     super.dispose();
+  }
+
+  void _onDraining(bool draining) {
+    if (draining == _draining) return;
+    _draining = draining;
+    if (draining) {
+      // The hold continues; the settle starts again when this drain ends.
+      _settle.stop();
+    } else {
+      _settle.forward(from: 0);
+    }
   }
 
   @override
@@ -207,7 +256,8 @@ class _DamageScopeState extends ConsumerState<DamageScope>
   }
 
   /// Retargets playing bars, then starts the pending drops of visible bars
-  /// top to bottom while the gap and the limit allow.
+  /// top to bottom while the gap and the limit allow. While a drain holds,
+  /// scan-only drops wait to merge into one combo.
   void _schedule() {
     if (!mounted) return;
     final reduced = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
@@ -217,9 +267,12 @@ class _DamageScopeState extends ConsumerState<DamageScope>
       if (change != null) target.play(change);
     }
 
+    final held = _held;
     final waiting = [
       for (final t in _targets)
-        if (_pending.containsKey(t.budgetId) && !t.isPlaying && t.isVisible) t,
+        if (_pending[t.budgetId] case final change?
+            when !t.isPlaying && t.isVisible && (change.userMade || !held))
+          t,
     ]..sort((a, b) => a.globalTop.compareTo(b.globalTop));
     final started = <String>{};
     for (final target in waiting) {

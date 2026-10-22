@@ -14,6 +14,7 @@ import 'package:budgetmane/domain/time/model/time_range.dart';
 import 'package:budgetmane/l10n/app_localizations.dart';
 import 'package:budgetmane/state/budget/bar_changes_provider.dart';
 import 'package:budgetmane/state/budget/budgets_provider.dart';
+import 'package:budgetmane/state/sms/sms_import_notifier.dart';
 import 'package:budgetmane/ui/animation/damage_queue.dart';
 import 'package:budgetmane/ui/theme/app_theme.dart';
 import 'package:budgetmane/ui/widgets/budget_card.dart';
@@ -117,6 +118,20 @@ class FakeBarChanges extends BarChangesNotifier {
       );
 }
 
+/// An [SmsImportNotifier] with no channels: a test sets [draining].
+class FakeSmsImport extends SmsImportNotifier {
+  FakeSmsImport({this.initiallyDraining = false});
+
+  /// Whether a drain is already running when the notifier builds.
+  final bool initiallyDraining;
+
+  @override
+  SmsImportState build() => SmsImportState(draining: initiallyDraining);
+
+  void setDraining(bool draining) =>
+      state = SmsImportState(draining: draining, report: state.report);
+}
+
 /// Drives [BudgetCard]s inside a [DamageScope] with pushed batches.
 class DamageHarness {
   DamageHarness(this.tester);
@@ -139,6 +154,7 @@ class DamageHarness {
     bool disableAnimations = false,
     double gapAbove = 0,
     bool hiddenCopies = false,
+    bool draining = false,
   }) async {
     this.gapAbove = gapAbove;
     this.hiddenCopies = hiddenCopies;
@@ -147,6 +163,9 @@ class DamageHarness {
       overrides: [
         barChangesProvider.overrideWith(FakeBarChanges.new),
         budgetCardsProvider.overrideWith((ref) => AsyncData(cards)),
+        smsImportNotifierProvider.overrideWith(
+          () => FakeSmsImport(initiallyDraining: draining),
+        ),
       ],
     );
     addTearDown(container.dispose);
@@ -197,6 +216,13 @@ class DamageHarness {
       active: active,
     );
     _rebuild?.call();
+    await tester.pump();
+  }
+
+  /// Starts or ends a (fake) SMS drain, then pumps a frame.
+  Future<void> setDraining(bool draining) async {
+    (container.read(smsImportNotifierProvider.notifier) as FakeSmsImport)
+        .setDraining(draining);
     await tester.pump();
   }
 
