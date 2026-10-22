@@ -1,0 +1,37 @@
+# Verified Bank of Baroda fixtures (Story 3.12).
+# The bodies are real messages, redacted per Story 3.12: account digits,
+# references, the ATM terminal id, personal VPAs and balances are replaced
+# (a large public merchant's VPA keeps its name, with its digits replaced);
+# everything else is the source text exactly.
+# Sources (GPL-3.0, mhsuhail00/Filtrix):
+# - case 0: https://github.com/mhsuhail00/Filtrix/blob/181605f682db85aaf16a7f027c58a60b8ba51908/sms-20250724144910.xml#L8861 (GPL-3.0)
+# - case 1: https://github.com/mhsuhail00/Filtrix/blob/181605f682db85aaf16a7f027c58a60b8ba51908/sms-20250724144910.xml#L8602 (GPL-3.0)
+# - case 2: https://github.com/mhsuhail00/Filtrix/blob/181605f682db85aaf16a7f027c58a60b8ba51908/sms-20250724144910.xml#L8278 (GPL-3.0)
+# - case 3: https://github.com/mhsuhail00/Filtrix/blob/181605f682db85aaf16a7f027c58a60b8ba51908/sms-20250724144910.xml#L8818 (GPL-3.0)
+bankId: bob
+suffixes: [S]
+cases:
+  - sender: JK-BOBSMS-S
+    body: "Rs.265.00 debited from A/C XXXXXX2718 and trf to amazonsellerservices.41526073@hdfcbank. Ref:628512340750. Avl Bal:Rs 3518.46. Not you? Call 18005700/5000-BOB"
+    amountMinor: 26500
+    currency: INR
+    direction: debit
+    band: auto
+  - sender: JX-BOBTXN-S
+    body: "Rs.1000 withdrawn from A/c ...2718 at ATM TID PQRST472/C Ref.628512340851 Avlbl Amt:Rs.2518.46(29-05-2025 14:37:29). In case your a/c is debited but cash is not dispensed from the ATM, the transaction will be automatically reversed within 48 hours. TC apply. If not used by you, call 18005700-BOB"
+    amountMinor: 100000
+    currency: INR
+    direction: debit
+    band: review
+  - sender: JM-BOBTXN-S
+    body: "Rs.50 Credited to A/c ...2718 thru UPI/628512340953 by ravi.kant41_okh. Total Bal:Rs.1765.20CR. Avlbl Amt:Rs.1765.20(08-05-2025 02:52:01) - Bank of Baroda"
+    amountMinor: 5000
+    currency: INR
+    direction: credit
+    band: review
+  - sender: JK-BOBSMS-S
+    body: "Dear BOB UPI User: Your account is credited with 200.00 on 2025-06-08 10:42:03 PM by UPI Ref No 628512341054 AvlBal:Rs 4127.63 - BOB"
+    amountMinor: 20000
+    currency: INR
+    direction: credit
+    band: auto
