@@ -1413,6 +1413,42 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'New messages from {key} will be captured from now on. Older ones can be pasted from your Inbox.'**
   String smsSenderAdded(String key);
+
+  /// Snackbar after captured bank SMS were imported: how many were added to the ledger and how many wait in the Inbox for review.
+  ///
+  /// In en, this message translates to:
+  /// **'{added, plural, other{{added} added}} · {toReview, plural, other{{toReview} to review}}'**
+  String smsImportAddedAndReview(int added, int toReview);
+
+  /// Snackbar after captured bank SMS were imported and all were added to the ledger.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, other{{count} added}}'**
+  String smsImportAdded(int count);
+
+  /// Snackbar after captured bank SMS were imported and all wait in the Inbox for review.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, other{{count} to review}}'**
+  String smsImportToReview(int count);
+
+  /// TalkBack sentence read once for the import result snackbar: how many captured bank SMS were added and how many wait for review. At least one count is above zero.
+  ///
+  /// In en, this message translates to:
+  /// **'{added, plural, =0{{toReview, plural, =1{1 transaction waiting for review.} other{{toReview} transactions waiting for review.}}} =1{{toReview, plural, =0{1 transaction added.} =1{1 transaction added and 1 waiting for review.} other{1 transaction added and {toReview} waiting for review.}}} other{{toReview, plural, =0{{added} transactions added.} =1{{added} transactions added and 1 waiting for review.} other{{added} transactions added and {toReview} waiting for review.}}}}'**
+  String smsImportResultSemantics(int added, int toReview);
+
+  /// Snackbar after pull-to-refresh on Home or the Inbox found no new bank SMS to import.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing new'**
+  String get smsImportNothingNew;
+
+  /// One-time snackbar when captured bank SMS were dropped because the app stayed closed too long; the user can paste them from the Inbox.
+  ///
+  /// In en, this message translates to:
+  /// **'Some messages were missed while BudgetMane was closed for a long time. Paste them from your Inbox.'**
+  String get smsImportDropped;
 }
 
 class _AppLocalizationsDelegate

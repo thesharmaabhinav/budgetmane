@@ -13,8 +13,10 @@ import 'state/onboarding/onboarding_draft_provider.dart';
 import 'state/settings/settings_provider.dart';
 import 'state/sms/sender_repository_provider.dart';
 import 'state/sms/sms_import_notifier.dart';
+import 'state/sms/sms_sender_mirror_provider.dart';
 import 'ui/animation/damage_queue.dart';
 import 'ui/screens/onboarding/onboarding_screen.dart';
+import 'ui/screens/sms/sms_import_feedback.dart';
 import 'ui/shell/app_shell.dart';
 import 'ui/shell/registrations.dart';
 import 'ui/shell/shell_entries.dart';
@@ -40,8 +42,9 @@ Future<void> main() async {
 /// loads the stored settings before the first frame, so the stored theme
 /// shows without a flash. A [DataError] while seeding, applying the registry
 /// or loading is logged in debug builds only and leaves the defaults in place.
-/// It then creates `SmsImportNotifier`, which asks Kotlin to recover the SMS
-/// listener.
+/// It then starts the sender mirror and `SmsImportNotifier`, which asks
+/// Kotlin to recover the SMS listener and drains captured SMS after the first
+/// mirror push.
 Future<ProviderContainer> bootstrap(AppDatabase db) async {
   final container = ProviderContainer(
     overrides: [databaseProvider.overrideWithValue(db)],
@@ -61,8 +64,13 @@ Future<ProviderContainer> bootstrap(AppDatabase db) async {
   } on DataError catch (error) {
     if (kDebugMode) debugPrint('Settings failed to load: $error');
   }
-  // Created once here, so listener recovery runs at start (and on resume).
-  container.read(smsImportNotifierProvider);
+  // Kept listened for the app's lifetime (a plain read would leave them
+  // inactive, which pauses their subscriptions): the sender mirror first, so
+  // it pushes as soon as its sources load, then the importer, which recovers
+  // the listener at start and on resume and drains after the first push.
+  container
+    ..listen(smsSenderMirrorProvider, (_, _) {})
+    ..listen(smsImportNotifierProvider, (_, _) {});
   return container;
 }
 
@@ -95,7 +103,9 @@ class BudgetManeApp extends ConsumerWidget {
         ThemeChoice.dark || ThemeChoice.amoled => ThemeMode.dark,
       },
       home: onboarded
-          ? DamageScope(child: AppShell(registrations: registrations))
+          ? SmsImportFeedback(
+              child: DamageScope(child: AppShell(registrations: registrations)),
+            )
           : OnboardingScreen(steps: registrations.onboarding.steps),
     );
   }

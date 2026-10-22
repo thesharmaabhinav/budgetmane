@@ -11,6 +11,7 @@ import '../../../l10n/app_localizations.dart';
 import '../../../state/categories/categories_provider.dart';
 import '../../../state/sms/inbox_provider.dart';
 import '../../../state/sms/paste_sms_command.dart';
+import '../../../state/sms/sms_import_notifier.dart';
 import '../../../state/transactions/transactions_provider.dart';
 import '../../shell/shell_insets.dart';
 import '../../theme/app_colors.dart';
@@ -18,6 +19,7 @@ import '../../theme/app_tokens.dart';
 import '../../theme/app_typography.dart';
 import '../../widgets/buttons/secondary_button.dart';
 import '../../widgets/review_card.dart';
+import '../../widgets/sms_import_progress.dart';
 import '../../widgets/swipe_reveal.dart';
 import '../paste_sms_sheet/paste_sms_sheet.dart';
 import '../transaction_sheet/deleted_snackbar.dart';
@@ -32,6 +34,9 @@ import '../transaction_sheet/transaction_sheet.dart';
 /// opens the transaction sheet, where Save approves. Swiping a card only
 /// reveals Approve and Ignore. Taps on a row are ignored while its write is
 /// in flight.
+///
+/// Pulling the list down imports captured SMS (a user-initiated drain); the
+/// SMS import progress bar sits at the top, below the status bar.
 ///
 /// A transparent [Scaffold] hosts the snackbars.
 class InboxScreen extends ConsumerStatefulWidget {
@@ -201,52 +206,76 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
       resizeToAvoidBottomInset: false,
       body: Builder(
         // Below the Scaffold, so the snackbars show on it.
-        builder: (context) => ListView(
-          padding: ShellInsets.scroll(context),
-          children: [
-            const SizedBox(height: AppSpacing.s4),
-            Wrap(
-              alignment: WrapAlignment.spaceBetween,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              spacing: AppSpacing.s3,
-              runSpacing: AppSpacing.s2,
-              children: [
-                Semantics(
-                  header: true,
-                  child: Text(
-                    l10n.smsInboxTitle,
-                    style: AppTypography.title.copyWith(
-                      color: colors.inkPrimary,
-                    ),
+        builder: (context) {
+          final top = MediaQuery.paddingOf(context).top;
+          return Stack(
+            children: [
+              Positioned.fill(
+                child: RefreshIndicator(
+                  edgeOffset: top,
+                  color: colors.ember,
+                  backgroundColor: colors.surfaceRaised,
+                  onRefresh: () => ref
+                      .read(smsImportNotifierProvider.notifier)
+                      .drain(userInitiated: true),
+                  child: ListView(
+                    physics: const AlwaysScrollableScrollPhysics(),
+                    padding: ShellInsets.scroll(context),
+                    children: [
+                      const SizedBox(height: AppSpacing.s4),
+                      Wrap(
+                        alignment: WrapAlignment.spaceBetween,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        spacing: AppSpacing.s3,
+                        runSpacing: AppSpacing.s2,
+                        children: [
+                          Semantics(
+                            header: true,
+                            child: Text(
+                              l10n.smsInboxTitle,
+                              style: AppTypography.title.copyWith(
+                                color: colors.inkPrimary,
+                              ),
+                            ),
+                          ),
+                          SecondaryButton(
+                            key: InboxScreen.pasteKey,
+                            label: l10n.smsPaste,
+                            onPressed: () => _paste(context),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: AppSpacing.s5),
+                      if (inbox.hasError)
+                        Text(
+                          l10n.smsInboxLoadFailed,
+                          key: InboxScreen.errorKey,
+                          style: message,
+                        )
+                      else if (items != null && items.isEmpty)
+                        Semantics(
+                          liveRegion: true,
+                          child: Text(
+                            l10n.smsInboxEmpty,
+                            key: InboxScreen.emptyKey,
+                            style: message,
+                          ),
+                        )
+                      else if (items != null)
+                        for (final review in items) card(context, review),
+                    ],
                   ),
                 ),
-                SecondaryButton(
-                  key: InboxScreen.pasteKey,
-                  label: l10n.smsPaste,
-                  onPressed: () => _paste(context),
-                ),
-              ],
-            ),
-            const SizedBox(height: AppSpacing.s5),
-            if (inbox.hasError)
-              Text(
-                l10n.smsInboxLoadFailed,
-                key: InboxScreen.errorKey,
-                style: message,
-              )
-            else if (items != null && items.isEmpty)
-              Semantics(
-                liveRegion: true,
-                child: Text(
-                  l10n.smsInboxEmpty,
-                  key: InboxScreen.emptyKey,
-                  style: message,
-                ),
-              )
-            else if (items != null)
-              for (final review in items) card(context, review),
-          ],
-        ),
+              ),
+              Positioned(
+                top: top,
+                left: 0,
+                right: 0,
+                child: const SmsImportProgress(),
+              ),
+            ],
+          );
+        },
       ),
     );
   }

@@ -1056,4 +1056,78 @@ class AppLocalizationsEn extends AppLocalizations {
   String smsSenderAdded(String key) {
     return 'New messages from $key will be captured from now on. Older ones can be pasted from your Inbox.';
   }
+
+  @override
+  String smsImportAddedAndReview(int added, int toReview) {
+    String _temp0 = intl.Intl.pluralLogic(
+      added,
+      locale: localeName,
+      other: '$added added',
+    );
+    String _temp1 = intl.Intl.pluralLogic(
+      toReview,
+      locale: localeName,
+      other: '$toReview to review',
+    );
+    return '$_temp0 · $_temp1';
+  }
+
+  @override
+  String smsImportAdded(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count added',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String smsImportToReview(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count to review',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String smsImportResultSemantics(int added, int toReview) {
+    String _temp0 = intl.Intl.pluralLogic(
+      toReview,
+      locale: localeName,
+      other: '$added transactions added and $toReview waiting for review.',
+      one: '$added transactions added and 1 waiting for review.',
+      zero: '$added transactions added.',
+    );
+    String _temp1 = intl.Intl.pluralLogic(
+      toReview,
+      locale: localeName,
+      other: '1 transaction added and $toReview waiting for review.',
+      one: '1 transaction added and 1 waiting for review.',
+      zero: '1 transaction added.',
+    );
+    String _temp2 = intl.Intl.pluralLogic(
+      toReview,
+      locale: localeName,
+      other: '$toReview transactions waiting for review.',
+      one: '1 transaction waiting for review.',
+    );
+    String _temp3 = intl.Intl.pluralLogic(
+      added,
+      locale: localeName,
+      other: '$_temp0',
+      one: '$_temp1',
+      zero: '$_temp2',
+    );
+    return '$_temp3';
+  }
+
+  @override
+  String get smsImportNothingNew => 'Nothing new';
+
+  @override
+  String get smsImportDropped =>
+      'Some messages were missed while BudgetMane was closed for a long time. Paste them from your Inbox.';
 }
