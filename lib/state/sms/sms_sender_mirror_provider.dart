@@ -4,6 +4,9 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/errors/sms_channel_error.dart';
+import '../../domain/parsing/model/banks.dart';
+import '../../domain/parsing/rules/registry_sender_keys.dart';
+import '../onboarding/onboarding_draft_provider.dart';
 import '../settings/settings_provider.dart';
 import 'sender_repository_provider.dart';
 import 'sms_capture_available_provider.dart';
@@ -29,8 +32,9 @@ final activeSenderKeysProvider = StreamProvider<Set<String>>(
 /// `SmsChannelClient.setSenderKeys`.
 ///
 /// In a flavor with capture it pushes, after onboarding, the active sender
-/// keys when `readSms` is on, else an empty set (Story 3.10 adds the
-/// during-onboarding rule). It pushes only from loaded data, never from a
+/// keys when `readSms` is on, else an empty set. Before onboarding is done
+/// it pushes the registry-derived keys while the onboarding draft has
+/// `readSms` set, else an empty set. It pushes only from loaded data, never from a
 /// loading or error state, and pushes again on every later emission without
 /// de-duplicating, including the first one after the database provider is
 /// invalidated. It never clears pending messages.
@@ -62,9 +66,19 @@ class SmsSenderMirror extends Notifier<void> {
       default:
         return;
     }
-    final wanted = ref.watch(
-      settingsProvider.select((s) => s.onboardingDone && s.readSms),
+    final onboarded = ref.watch(
+      settingsProvider.select((s) => s.onboardingDone),
     );
+    if (!onboarded) {
+      // During onboarding: the registry keys once "Turn on SMS capture" set
+      // the draft's readSms, so SMS arriving meanwhile are buffered.
+      final draftOn = ref.watch(
+        onboardingDraftProvider.select((s) => s.readSms),
+      );
+      unawaited(_push(draftOn ? registrySenderKeys(banks) : const {}));
+      return;
+    }
+    final wanted = ref.watch(settingsProvider.select((s) => s.readSms));
     if (!wanted) {
       unawaited(_push(const {}));
       return;

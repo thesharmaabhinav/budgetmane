@@ -62,7 +62,7 @@ void main() {
         true,
         status(lowRam: true, apiLevel: 30, listenerEnabled: false),
       ),
-      const SmsCaptureOff(),
+      const SmsCaptureOff(apiLevel: 30),
     );
   });
 
@@ -88,7 +88,7 @@ void main() {
   test('access not enabled is off', () {
     expect(
       classifySmsCapture(true, status(listenerEnabled: false)),
-      const SmsCaptureOff(),
+      const SmsCaptureOff(apiLevel: 34),
     );
   });
 

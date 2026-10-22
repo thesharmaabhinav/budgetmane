@@ -12,7 +12,9 @@ const Duration kSmsImportSnackBarDuration = Duration(seconds: 4);
 
 /// Reports every finished SMS drain once, whichever tab is showing
 /// (UX-DR25, UX-DR41): "4 added · 2 to review" when it imported something,
-/// "Nothing new" after a pull-to-refresh that found nothing, and a one-time
+/// "Nothing new" after a pull-to-refresh that found nothing, "New bank SMS
+/// will land here as they arrive." after the post-onboarding drain found
+/// nothing (as Home opens), and a one-time
 /// note when the store dropped messages, acknowledged once that note has
 /// been shown and closed.
 ///
@@ -80,6 +82,8 @@ class _SmsImportFeedbackState extends ConsumerState<SmsImportFeedback> {
         (0, _) => l10n.smsImportToReview(toReview),
         _ => l10n.smsImportAddedAndReview(added, toReview),
       }, semantics: l10n.smsImportResultSemantics(added, toReview));
+    } else if (report.afterOnboarding) {
+      show(l10n.smsImportReady);
     } else if (report.userInitiated) {
       show(l10n.smsImportNothingNew);
     }

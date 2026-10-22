@@ -45,7 +45,10 @@ void main() {
 
     sms.currentStatus = captureStatus(listenerEnabled: false);
     await c.read(smsCaptureAvailableProvider.notifier).refresh();
-    expect(c.read(smsCaptureAvailableProvider).value, const SmsCaptureOff());
+    expect(
+      c.read(smsCaptureAvailableProvider).value,
+      const SmsCaptureOff(apiLevel: 34),
+    );
 
     sms.currentStatus = captureStatus(lowRam: true, apiLevel: 29);
     await c.read(smsCaptureAvailableProvider.notifier).refresh();
@@ -69,7 +72,7 @@ void main() {
     c.listen(smsCaptureAvailableProvider, (_, next) => states.add(next));
     expect(
       await c.read(smsCaptureAvailableProvider.future),
-      const SmsCaptureOff(),
+      const SmsCaptureOff(apiLevel: 34),
     );
 
     sms.currentStatus = captureStatus();
@@ -95,7 +98,10 @@ void main() {
     sms.errors.clear();
     sms.currentStatus = captureStatus(listenerEnabled: false);
     await c.read(smsCaptureAvailableProvider.notifier).refresh();
-    expect(c.read(smsCaptureAvailableProvider).value, const SmsCaptureOff());
+    expect(
+      c.read(smsCaptureAvailableProvider).value,
+      const SmsCaptureOff(apiLevel: 34),
+    );
   });
 
   test('a failed flavor flag is asked again on refresh', () async {

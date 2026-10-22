@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:budgetmane/data/db/app_database.dart';
 import 'package:budgetmane/domain/money/model/iso4217.dart';
 import 'package:budgetmane/domain/settings/model/app_settings.dart';
@@ -314,7 +316,12 @@ void main() {
         usePhone(tester);
         await openSettings(tester);
         // Scroll the row clear of the nav pill.
-        await tester.drag(find.byType(ListView), const Offset(0, -400));
+        unawaited(
+          Scrollable.ensureVisible(
+            tester.element(find.byKey(rowKey)),
+            alignment: 0.3,
+          ),
+        );
         await tester.pumpAndSettle();
         await tester.tap(find.byKey(rowKey));
         await tester.pumpAndSettle();

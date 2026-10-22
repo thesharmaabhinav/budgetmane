@@ -1130,4 +1130,70 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get smsImportDropped =>
       'Some messages were missed while BudgetMane was closed for a long time. Paste them from your Inbox.';
+
+  @override
+  String get smsImportReady => 'New bank SMS will land here as they arrive.';
+
+  @override
+  String get smsOnboardingTitle => 'Bank SMS';
+
+  @override
+  String get smsOnboardingBody =>
+      'BudgetMane reads only bank SMS notifications from known bank senders, to add your spending for you. Nothing leaves your phone.';
+
+  @override
+  String get smsOnboardingPaste =>
+      'Rather not? You can paste a bank SMS from your Inbox any time.';
+
+  @override
+  String get smsCaptureTurnOn => 'Turn on SMS capture';
+
+  @override
+  String get smsCaptureIsOn => 'SMS capture is on';
+
+  @override
+  String get smsCaptureIsOff => 'SMS capture is off.';
+
+  @override
+  String get smsCapturePasteOnly => 'This build imports by paste only.';
+
+  @override
+  String get smsCaptureLowRam =>
+      'This phone can\'t run SMS capture, so paste your bank SMS instead.';
+
+  @override
+  String get smsCaptureNoSmsApp =>
+      'This phone has no default SMS app, so SMS capture can\'t run; paste your bank SMS instead.';
+
+  @override
+  String get smsAutoAdd => 'Auto-add confident matches';
+
+  @override
+  String get smsAutoAddHint => 'Other matches wait in your Inbox for review.';
+
+  @override
+  String get smsSettingsGroup => 'SMS';
+
+  @override
+  String get smsSettingsCapture => 'SMS capture';
+
+  @override
+  String get smsSettingsRevokeHint =>
+      'To fully stop it, turn off BudgetMane\'s notification access in Android Settings.';
+
+  @override
+  String get smsRestrictedTitle => 'If Android said this setting is restricted';
+
+  @override
+  String get smsRestrictedStep1 => '1. Open app settings for BudgetMane.';
+
+  @override
+  String get smsRestrictedStep2 =>
+      '2. Open the ⋮ menu and tap \"Allow restricted settings\".';
+
+  @override
+  String get smsRestrictedStep3 => '3. Come back and turn on SMS capture.';
+
+  @override
+  String get smsRestrictedOpenAppSettings => 'Open app settings';
 }

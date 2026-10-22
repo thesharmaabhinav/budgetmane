@@ -5,6 +5,7 @@ import '../database_provider.dart';
 import '../onboarding/onboarding_draft_provider.dart';
 import '../registries/onboarding_step_registry.dart';
 import '../settings/settings_provider.dart';
+import '../sms/sender_repository_provider.dart';
 
 /// The [OnboardingCommand].
 final onboardingCommandProvider = Provider<OnboardingCommand>(
@@ -12,9 +13,11 @@ final onboardingCommandProvider = Provider<OnboardingCommand>(
 );
 
 /// Finishes first-run onboarding in one `db.transaction` (AD-3): every
-/// step's write, in order, then the draft settings with `onboardingDone`.
+/// step's write, in order, then `SenderRepository.applyRegistry()`, then the
+/// draft settings with `onboardingDone`.
 ///
-/// It knows nothing about specific steps.
+/// It knows nothing about specific steps and never calls the SMS channel;
+/// `SmsImportNotifier` drains once `onboardingDone` turns true.
 class OnboardingCommand {
   OnboardingCommand(this._ref);
 
@@ -45,6 +48,14 @@ class OnboardingCommand {
         for (final write in writes) {
           await write();
         }
+        // AD-3: the onboarding command is settings + sender_rules.
+        await _ref.read(senderRepositoryProvider).applyRegistry();
+        // `openSmsCaptureSettings` stores the flag mid-onboarding; the draft
+        // was taken before that, so keep whichever is set.
+        saved = saved.copyWith(
+          notificationAccessAsked:
+              stored.notificationAccessAsked || saved.notificationAccessAsked,
+        );
         await repository.save(saved);
       });
     } on DataError {
