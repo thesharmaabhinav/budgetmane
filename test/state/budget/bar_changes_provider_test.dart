@@ -221,7 +221,7 @@ void main() {
   });
 
   test(
-    'restoring a deleted sms debit through the notifier is user made',
+    'putting back a tombstoned sms debit through the notifier is user made',
     () async {
       await createFood();
       await container
@@ -234,7 +234,11 @@ void main() {
       final first = await nextBatch(hasChange);
       expect(first.changes.single.isDrop, isFalse);
 
-      await container.read(transactionsProvider.notifier).restore(deleted);
+      // Deleting an import keeps it as ignored (AD-9), so Undo is a status
+      // restore, not a re-insert.
+      await container
+          .read(transactionsProvider.notifier)
+          .restoreStatus(deleted);
       final change = (await nextBatch((b) => b.seq > first.seq && hasChange(b)))
           .changes
           .single;

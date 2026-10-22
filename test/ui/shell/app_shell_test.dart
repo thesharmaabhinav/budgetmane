@@ -335,10 +335,7 @@ void main() {
   testWidgets('content registered through AppRegistrations shows in the '
       'shell', (tester) async {
     final r = buildRegistrations()
-      ..homeSlots.register(
-        HomeSlot.reviewPrompt,
-        (_) => const Text('slot probe'),
-      )
+      ..homeSlots.register(HomeSlot.xpHeader, (_) => const Text('slot probe'))
       ..addYouSection(
         10,
         YouSection(id: 'probe', builder: (_) => const Text('probe')),

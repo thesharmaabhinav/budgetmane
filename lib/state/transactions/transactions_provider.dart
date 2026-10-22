@@ -9,6 +9,7 @@ import '../../domain/errors/model/invalid_converted_amount_error.dart';
 import '../../domain/errors/model/too_many_decimals_error.dart';
 import '../../domain/ledger/model/transaction.dart';
 import '../../domain/ledger/model/transaction_direction.dart';
+import '../../domain/ledger/model/transaction_status.dart';
 import '../../domain/money/model/money.dart';
 import '../../domain/money/rules/convert.dart';
 import '../../domain/money/rules/parse_money.dart';
@@ -161,8 +162,10 @@ class TransactionsNotifier extends Notifier<void> {
   }
 
   /// Edits [original] with the same inputs and validation as [add] and
-  /// returns the stored result. Its id, `createdAt`, `capturedAt`, `origin`,
-  /// `status` and import fields never change.
+  /// returns the stored result. Its id, `createdAt`, `capturedAt`, `origin`
+  /// and import fields never change. Its `status` is kept, except that a
+  /// `review` row is approved (`manual`): Save on a review row approves it
+  /// wherever it was opened (UX-DR20).
   ///
   /// When [date] is the local day [original] already falls on, its
   /// `occurredAt` is kept; another day is dated like [add].
@@ -209,12 +212,42 @@ class TransactionsNotifier extends Notifier<void> {
             occurredAt: sameDay
                 ? original.occurredAt
                 : occurredAtFor(date.year, date.month, date.day, clock),
+            approve: original.status == TransactionStatus.review,
           ),
     );
   }
 
-  /// Deletes the transaction [id] and returns it as it was, for [restore].
-  /// Throws a `DataError` when it fails.
+  /// Approves the review row [id]: its `status` becomes `manual`, so it
+  /// counts. Throws a `DataError` when it fails.
+  Future<void> approve(String id) async {
+    _markUserEdit(id);
+    await ref
+        .read(transactionRepositoryProvider)
+        .setStatus(id, TransactionStatus.manual);
+  }
+
+  /// Ignores the imported row [id] (`status = ignored`) and returns it as
+  /// it was, for [restoreStatus]. Throws a `DataError` when it fails.
+  Future<Transaction> ignore(String id) {
+    _markUserEdit(id);
+    return ref
+        .read(transactionRepositoryProvider)
+        .setStatus(id, TransactionStatus.ignored);
+  }
+
+  /// Puts back the `status` [before] had: the Undo of [ignore]. Throws a
+  /// `DataError` when it fails.
+  Future<void> restoreStatus(Transaction before) async {
+    _markUserEdit(before.id);
+    await ref
+        .read(transactionRepositoryProvider)
+        .setStatus(before.id, before.status);
+  }
+
+  /// Deletes the transaction [id] and returns it as it was. An imported row
+  /// (with a `sourceHash`) is kept as `ignored` instead, the AD-9
+  /// tombstone; any other row can be put back with [restore]. Throws a
+  /// `DataError` when it fails.
   Future<Transaction> delete(String id) {
     _markUserEdit(id);
     return ref.read(transactionRepositoryProvider).delete(id);

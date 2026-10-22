@@ -140,6 +140,6 @@ void main() {
     await pumpEventQueue();
     final items = sub.read().requireValue;
     expect(items, hasLength(1));
-    expect(items.single.transaction.merchant, isNotEmpty);
+    expect(items.single.item.transaction.merchant, isNotEmpty);
   });
 }

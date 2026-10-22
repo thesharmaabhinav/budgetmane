@@ -133,10 +133,16 @@ class _AllTransactionsScreenState extends ConsumerState<AllTransactionsScreen> {
       if (!manual) return tile;
       return SwipeReveal(
         key: AllTransactionsScreen.swipeKey(t.id),
-        actionKey: AllTransactionsScreen.deleteKey(t.id),
-        actionLabel: l10n.ledgerDelete,
-        actionIcon: PhosphorIconsRegular.trash,
-        onAction: () => _delete(item),
+        actions: [
+          SwipeRevealAction(
+            key: AllTransactionsScreen.deleteKey(t.id),
+            label: l10n.ledgerDelete,
+            icon: PhosphorIconsRegular.trash,
+            onTap: () => _delete(item),
+            background: colors.hpDebt,
+            foreground: colors.onEmber,
+          ),
+        ],
         child: tile,
       );
     }

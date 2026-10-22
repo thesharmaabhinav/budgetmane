@@ -19,9 +19,16 @@ EdgeInsets ledgerSnackBarMargin(BuildContext context) => EdgeInsets.fromLTRB(
   AppSpacing.fabClearance + MediaQuery.viewPaddingOf(context).bottom,
 );
 
+/// How long the "Ignored. It won't come back." snackbar shows.
+const Duration kImportDeletedSnackBarDuration = Duration(seconds: 4);
+
 /// Shows "Deleted." with Undo for [transaction] for
 /// [kUndoSnackBarDuration], or until dismissed while TalkBack is on. Undo
 /// puts it back unchanged; a failed Undo shows `ledgerUndoFailed`.
+///
+/// When [transaction] has a `sourceHash` it was an import, kept as ignored
+/// (the AD-9 tombstone): the snackbar reads "Ignored. It won't come back."
+/// for [kImportDeletedSnackBarDuration], with no Undo.
 ///
 /// Each delete queues its own snackbar through the [ScaffoldMessenger], so
 /// every Undo restores its own row. Everything the Undo needs is read now,
@@ -35,6 +42,18 @@ void showDeletedSnackbar(
   final messenger = ScaffoldMessenger.of(context);
   final notifier = ref.read(transactionsProvider.notifier);
   final margin = ledgerSnackBarMargin(context);
+  if (transaction.sourceHash != null) {
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text(l10n.smsDeletedImported),
+        duration: kImportDeletedSnackBarDuration,
+        persist: MediaQuery.accessibleNavigationOf(context),
+        behavior: SnackBarBehavior.floating,
+        margin: margin,
+      ),
+    );
+    return;
+  }
   messenger.showSnackBar(
     SnackBar(
       content: Text(l10n.ledgerDeleted),

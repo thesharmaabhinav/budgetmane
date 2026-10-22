@@ -127,10 +127,16 @@ class _RecentSlotState extends ConsumerState<RecentSlot> {
       if (!manual) return tile;
       return SwipeReveal(
         key: RecentSlot.swipeKey(t.id),
-        actionKey: RecentSlot.deleteKey(t.id),
-        actionLabel: l10n.ledgerDelete,
-        actionIcon: PhosphorIconsRegular.trash,
-        onAction: () => _delete(item),
+        actions: [
+          SwipeRevealAction(
+            key: RecentSlot.deleteKey(t.id),
+            label: l10n.ledgerDelete,
+            icon: PhosphorIconsRegular.trash,
+            onTap: () => _delete(item),
+            background: colors.hpDebt,
+            foreground: colors.onEmber,
+          ),
+        ],
         peekOnMount: peek,
         child: tile,
       );

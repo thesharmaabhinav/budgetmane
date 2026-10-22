@@ -74,6 +74,15 @@ abstract final class AppTypography {
     fontWeight: FontWeight.w700,
   );
 
+  /// The raw SMS text: the system monospace font, so nothing is bundled.
+  /// The one style outside Nunito.
+  static const TextStyle raw = TextStyle(
+    fontFamily: 'monospace',
+    fontSize: 13,
+    fontWeight: FontWeight.w400,
+    height: 1.4,
+  );
+
   /// Display text (GymMane `d`).
   static TextStyle d(
     double size, {
