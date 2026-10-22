@@ -66,19 +66,23 @@ class SenderRepository {
     }),
   );
 
-  /// Removes [senderKey] by setting `disabledAt` to now. The key is looked
-  /// up as `normalizeSender(senderKey) ?? senderKey`, so a raw header such as
+  /// Removes [senderKey] by setting `disabledAt` to now. A rule with exactly
+  /// [senderKey] is found first; otherwise the key is looked up as
+  /// `normalizeSender(senderKey) ?? senderKey`, so a raw header such as
   /// `JD-HDFCBK-S` finds `HDFCBK`. An already removed rule keeps its first
   /// `disabledAt`.
   ///
   /// Throws a [DataError] of [SenderRuleNotFound] when no rule has the key.
   Future<void> remove(String senderKey) => _guard(
     () => _db.transaction(() async {
-      final key = normalizeSender(senderKey) ?? senderKey;
-      final rule = await _find(key);
+      // An exact match wins: normalizeSender is not idempotent (a stored
+      // `AB-HDFCBK` would re-normalize to `HDFCBK`).
+      final rule =
+          await _find(senderKey) ??
+          await _find(normalizeSender(senderKey) ?? senderKey);
       if (rule == null) throw DataError(SenderRuleNotFound(senderKey));
       if (!rule.isActive) return;
-      await _setDisabledAt(key, _clock.nowUtcMs());
+      await _setDisabledAt(rule.senderKey, _clock.nowUtcMs());
     }),
   );
 

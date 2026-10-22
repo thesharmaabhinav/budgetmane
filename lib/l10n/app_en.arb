@@ -1177,5 +1177,115 @@
         "example": "3 messages need a look."
       }
     }
+  },
+  "smsSendersTitle": "Senders",
+  "@smsSendersTitle": {
+    "description": "You tab row and screen title for the list of SMS senders BudgetMane reads bank messages from."
+  },
+  "smsSendersAdd": "Add sender",
+  "@smsSendersAdd": {
+    "description": "Row on the Senders screen that opens the Add sender sheet."
+  },
+  "smsSendersSeededGroup": "Bank senders",
+  "@smsSendersSeededGroup": {
+    "description": "Senders screen group header: sender IDs that came with BudgetMane's bank list."
+  },
+  "smsSendersUserGroup": "Added by you",
+  "@smsSendersUserGroup": {
+    "description": "Senders screen group header: sender IDs the user added."
+  },
+  "smsSendersEmpty": "No senders yet. Add one, or paste a message from your Inbox.",
+  "@smsSendersEmpty": {
+    "description": "Senders screen when no sender is active."
+  },
+  "smsSendersLoadFailed": "Couldn't load your senders.",
+  "@smsSendersLoadFailed": {
+    "description": "Senders screen when the sender list can't be read from storage."
+  },
+  "smsSenderRowSemantics": "{key}, {bank}",
+  "@smsSenderRowSemantics": {
+    "description": "TalkBack label of a Senders row with a known bank: the sender ID, then the bank's name.",
+    "placeholders": {
+      "key": {
+        "type": "String",
+        "example": "HDFCBK"
+      },
+      "bank": {
+        "type": "String",
+        "example": "HDFC Bank"
+      }
+    }
+  },
+  "smsSenderRemoveSemantics": "Remove {key}",
+  "@smsSenderRemoveSemantics": {
+    "description": "TalkBack label of the remove button on a Senders row.",
+    "placeholders": {
+      "key": {
+        "type": "String",
+        "example": "HDFCBK"
+      }
+    }
+  },
+  "smsSenderRemoveConfirm": "Stop reading messages from {key}? Messages already imported stay as they are.",
+  "@smsSenderRemoveConfirm": {
+    "description": "Dialog asking the user to confirm removing a sender; imported transactions are not changed.",
+    "placeholders": {
+      "key": {
+        "type": "String",
+        "example": "HDFCBK"
+      }
+    }
+  },
+  "smsSenderRemove": "Remove",
+  "@smsSenderRemove": {
+    "description": "Confirm button of the remove sender dialog."
+  },
+  "smsSenderRemoveFailed": "Couldn't remove that sender. Try again.",
+  "@smsSenderRemoveFailed": {
+    "description": "Snackbar when removing a sender fails in storage."
+  },
+  "smsSenderAddTitle": "Add a sender",
+  "@smsSenderAddTitle": {
+    "description": "Title of the Add sender sheet."
+  },
+  "smsSenderAddField": "Sender ID",
+  "@smsSenderAddField": {
+    "description": "Label of the Add sender sheet's field: the ID bank messages come from."
+  },
+  "smsSenderAddHint": "e.g. VM-HDFCBK-T",
+  "@smsSenderAddHint": {
+    "description": "Hint in the Add sender sheet's field: an example SMS sender ID. Keep the ID itself as is."
+  },
+  "smsSenderAddSubmit": "Add",
+  "@smsSenderAddSubmit": {
+    "description": "Button that adds the typed sender."
+  },
+  "smsSenderAddInvalid": "That isn't a bank sender ID. Use the letters your bank's messages come from, like HDFCBK.",
+  "@smsSenderAddInvalid": {
+    "description": "Inline error in the Add sender sheet when the text is not a valid sender ID (for example a phone number)."
+  },
+  "smsSenderAddAlready": "{key} is already added.",
+  "@smsSenderAddAlready": {
+    "description": "Inline message in the Add sender sheet when the sender is already active.",
+    "placeholders": {
+      "key": {
+        "type": "String",
+        "example": "HDFCBK"
+      }
+    }
+  },
+  "smsSenderAddFailed": "Couldn't add that sender. Try again.",
+  "@smsSenderAddFailed": {
+    "description": "Inline error in the Add sender sheet when saving fails in storage."
+  },
+  "smsSenderAdded": "New messages from {key} will be captured from now on. Older ones can be pasted from your Inbox.",
+  "@smsSenderAdded": {
+    "description": "Snackbar after a sender was added or re-enabled: only new messages are captured, older ones can be pasted.",
+    "placeholders": {
+      "key": {
+        "type": "String",
+        "example": "HDFCBK"
+      }
+    }
   }
 }

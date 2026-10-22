@@ -986,4 +986,74 @@ class AppLocalizationsEn extends AppLocalizations {
   String smsReviewPromptSemantics(String prompt) {
     return '$prompt Review';
   }
+
+  @override
+  String get smsSendersTitle => 'Senders';
+
+  @override
+  String get smsSendersAdd => 'Add sender';
+
+  @override
+  String get smsSendersSeededGroup => 'Bank senders';
+
+  @override
+  String get smsSendersUserGroup => 'Added by you';
+
+  @override
+  String get smsSendersEmpty =>
+      'No senders yet. Add one, or paste a message from your Inbox.';
+
+  @override
+  String get smsSendersLoadFailed => 'Couldn\'t load your senders.';
+
+  @override
+  String smsSenderRowSemantics(String key, String bank) {
+    return '$key, $bank';
+  }
+
+  @override
+  String smsSenderRemoveSemantics(String key) {
+    return 'Remove $key';
+  }
+
+  @override
+  String smsSenderRemoveConfirm(String key) {
+    return 'Stop reading messages from $key? Messages already imported stay as they are.';
+  }
+
+  @override
+  String get smsSenderRemove => 'Remove';
+
+  @override
+  String get smsSenderRemoveFailed =>
+      'Couldn\'t remove that sender. Try again.';
+
+  @override
+  String get smsSenderAddTitle => 'Add a sender';
+
+  @override
+  String get smsSenderAddField => 'Sender ID';
+
+  @override
+  String get smsSenderAddHint => 'e.g. VM-HDFCBK-T';
+
+  @override
+  String get smsSenderAddSubmit => 'Add';
+
+  @override
+  String get smsSenderAddInvalid =>
+      'That isn\'t a bank sender ID. Use the letters your bank\'s messages come from, like HDFCBK.';
+
+  @override
+  String smsSenderAddAlready(String key) {
+    return '$key is already added.';
+  }
+
+  @override
+  String get smsSenderAddFailed => 'Couldn\'t add that sender. Try again.';
+
+  @override
+  String smsSenderAdded(String key) {
+    return 'New messages from $key will be captured from now on. Older ones can be pasted from your Inbox.';
+  }
 }
