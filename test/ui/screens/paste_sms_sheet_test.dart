@@ -12,7 +12,7 @@ import 'package:budgetmane/ui/screens/inbox/inbox_screen.dart';
 import 'package:budgetmane/ui/screens/paste_sms_sheet/paste_sms_sheet.dart';
 import 'package:budgetmane/ui/shell/nav_pill.dart';
 import 'package:budgetmane/ui/shell/registrations.dart';
-import 'package:budgetmane/ui/widgets/transaction_row.dart';
+import 'package:budgetmane/ui/widgets/review_card.dart';
 import 'package:drift/drift.dart' show Value;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -172,7 +172,7 @@ void main() {
     await submit(tester);
     expect(find.byType(PasteSmsSheet), findsNothing);
     expect(find.text(l10n.smsPasteAdded), findsOneWidget);
-    expect(find.byType(TransactionTile), findsOneWidget);
+    expect(find.byType(ReviewCard), findsOneWidget);
     final row = (await tester.runAsync(rows))!.single;
     expect(row.origin, 'paste');
     expect(row.status, 'review');

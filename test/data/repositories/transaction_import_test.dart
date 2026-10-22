@@ -3,6 +3,7 @@ import 'package:budgetmane/data/errors/data_error.dart';
 import 'package:budgetmane/data/repositories/category_repository.dart';
 import 'package:budgetmane/data/repositories/transaction_repository.dart';
 import 'package:budgetmane/domain/errors/model/empty_merchant_error.dart';
+import 'package:budgetmane/domain/ledger/model/transaction.dart';
 import 'package:budgetmane/domain/ledger/model/transaction_direction.dart';
 import 'package:budgetmane/domain/ledger/model/transaction_origin.dart';
 import 'package:budgetmane/domain/ledger/model/transaction_status.dart';
@@ -436,6 +437,169 @@ void main() {
       final review = await repository.watchReview().first;
       expect([for (final t in review) t.id], [newer.id, older.id]);
       expect(review.every((t) => t.origin == TransactionOrigin.paste), isTrue);
+    });
+  });
+
+  group('review queue (Story 3.6)', () {
+    Future<Transaction> pasted() async =>
+        (await paste() as Inserted).transaction;
+
+    Future<TransactionRow> rowOf(String id) =>
+        (db.select(db.transactions)..where((t) => t.id.equals(id))).getSingle();
+
+    Future<Transaction> manual() => repository.addManual(
+      direction: TransactionDirection.debit,
+      amount: Money(9900, 'INR'),
+      merchant: 'Manual',
+      categoryId: food,
+      occurredAt: now,
+      createdAtUtcMs: now,
+    );
+
+    test('setStatus writes only status and returns the prior row', () async {
+      final t = await pasted();
+      final before = await rowOf(t.id);
+      final prior = await repository.setStatus(t.id, TransactionStatus.manual);
+      expect(prior, t);
+      expect(prior.status, TransactionStatus.review);
+      final after = await rowOf(t.id);
+      expect(after.status, 'manual');
+      expect(after.copyWith(status: before.status), before);
+    });
+
+    test(
+      'setStatus on an unknown id throws DataError and writes nothing',
+      () async {
+        final t = await pasted();
+        await expectLater(
+          repository.setStatus('nope', TransactionStatus.ignored),
+          throwsA(isA<DataError>()),
+        );
+        expect((await rowOf(t.id)).status, 'review');
+      },
+    );
+
+    test('setStatus refuses to move a manual entry out of manual', () async {
+      final t = await manual();
+      for (final status in [
+        TransactionStatus.review,
+        TransactionStatus.ignored,
+        TransactionStatus.auto,
+      ]) {
+        await expectLater(
+          repository.setStatus(t.id, status),
+          throwsA(
+            isA<DataError>().having((e) => e.cause, 'cause', isA<StateError>()),
+          ),
+        );
+      }
+      expect((await rowOf(t.id)).status, 'manual');
+      // manual → manual is a no-op, not an error.
+      await repository.setStatus(t.id, TransactionStatus.manual);
+    });
+
+    test('ignore then restore puts back the prior status', () async {
+      final t = await pasted();
+      final prior = await repository.setStatus(t.id, TransactionStatus.ignored);
+      expect((await rowOf(t.id)).status, 'ignored');
+      await repository.setStatus(prior.id, prior.status);
+      expect((await rowOf(t.id)).status, 'review');
+    });
+
+    test('setStatus failing in storage throws DataError', () async {
+      final t = await pasted();
+      await failTransactionUpdates(db);
+      await expectLater(
+        repository.setStatus(t.id, TransactionStatus.manual),
+        throwsA(isA<DataError>()),
+      );
+    });
+
+    test(
+      'delete keeps an import as ignored and returns it as it was',
+      () async {
+        final t = await pasted();
+        final before = await rowOf(t.id);
+        final deleted = await repository.delete(t.id);
+        expect(deleted, t);
+        final after = await rowOf(t.id);
+        expect(after.status, 'ignored');
+        expect(after.copyWith(status: before.status), before);
+      },
+    );
+
+    test(
+      'a deleted import never comes back: a re-paste is a duplicate',
+      () async {
+        final t = await pasted();
+        await repository.delete(t.id);
+        final again = await paste();
+        expect(again, isA<Duplicate>());
+        expect((again as Duplicate).existingStatus, TransactionStatus.ignored);
+        expect(await rows(), hasLength(1));
+      },
+    );
+
+    test('delete still hard-deletes a row without a sourceHash', () async {
+      final t = await manual();
+      await repository.delete(t.id);
+      expect(await rows(), isEmpty);
+    });
+
+    test('updateManual with approve also sets status manual', () async {
+      final t = await pasted();
+      final updated = await repository.updateManual(
+        t.id,
+        direction: t.direction,
+        amount: t.amount,
+        merchant: 'Swiggy Instamart',
+        categoryId: t.categoryId,
+        occurredAt: t.occurredAt,
+        approve: true,
+      );
+      expect(updated.status, TransactionStatus.manual);
+      final row = await rowOf(t.id);
+      expect(row.status, 'manual');
+      expect(row.merchant, 'Swiggy Instamart');
+      expect(row.origin, 'paste');
+      expect(row.sourceHash, t.sourceHash);
+      expect(row.rawBody, t.rawBody);
+      expect(row.sender, t.sender);
+      expect(row.senderKey, t.senderKey);
+      expect(row.createdAt, t.createdAt);
+    });
+
+    test('updateManual without approve keeps the status', () async {
+      final t = await pasted();
+      await repository.updateManual(
+        t.id,
+        direction: t.direction,
+        amount: t.amount,
+        merchant: 'Other',
+        categoryId: t.categoryId,
+        occurredAt: t.occurredAt,
+      );
+      expect((await rowOf(t.id)).status, 'review');
+    });
+
+    test('watchReviewCount counts only review rows, live', () async {
+      final counts = <int>[];
+      final sub = repository.watchReviewCount().listen(counts.add);
+      addTearDown(sub.cancel);
+      await pumpEventQueue();
+      expect(counts.last, 0);
+      final t = await pasted();
+      await paste(sender: 'VM-ICICIB-T', body: 'INR 640.00 spent at DMART');
+      await capture(
+        body: 'INR 99.00 spent at Uber',
+        status: TransactionStatus.auto,
+      );
+      await manual();
+      await pumpEventQueue();
+      expect(counts.last, 2);
+      await repository.setStatus(t.id, TransactionStatus.manual);
+      await pumpEventQueue();
+      expect(counts.last, 1);
     });
   });
 }

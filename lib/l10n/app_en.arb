@@ -1099,5 +1099,83 @@
   "smsPasteAdded": "Added to your Inbox.",
   "@smsPasteAdded": {
     "description": "Snackbar after a pasted SMS was added to the Inbox for review."
+  },
+  "smsReviewChip": "Needs review",
+  "@smsReviewChip": {
+    "description": "Chip on an Inbox review card: this imported SMS transaction is not counted until the user approves it."
+  },
+  "smsReviewSemantics": "Needs review, {row}",
+  "@smsReviewSemantics": {
+    "description": "TalkBack summary of an Inbox review card: the review state, then the row sentence (for example 'spent ₹450 at Swiggy').",
+    "placeholders": {
+      "row": {
+        "type": "String",
+        "example": "spent ₹450 at Swiggy"
+      }
+    }
+  },
+  "smsReviewConfidenceHigh": "Confident match",
+  "@smsReviewConfidenceHigh": {
+    "description": "Review card hint: the SMS was read with high confidence."
+  },
+  "smsReviewConfidenceLow": "Check the details",
+  "@smsReviewConfidenceLow": {
+    "description": "Review card hint: the SMS was read with low confidence, so the user should check the amount, merchant and category."
+  },
+  "smsReviewApprove": "Approve",
+  "@smsReviewApprove": {
+    "description": "Review card button (and swipe action) that accepts the imported transaction, so it counts."
+  },
+  "smsReviewEdit": "Edit",
+  "@smsReviewEdit": {
+    "description": "Review card button that opens the imported transaction for editing; saving it approves it."
+  },
+  "smsReviewIgnore": "Ignore",
+  "@smsReviewIgnore": {
+    "description": "Review card button (and swipe action) that ignores the imported transaction: it never counts and is kept under All transactions, Ignored."
+  },
+  "smsReviewIgnored": "Ignored.",
+  "@smsReviewIgnored": {
+    "description": "Snackbar after a review card was ignored; it offers Undo."
+  },
+  "smsReviewApproveFailed": "Couldn't approve that. Try again.",
+  "@smsReviewApproveFailed": {
+    "description": "Snackbar when approving a review card fails in storage."
+  },
+  "smsReviewIgnoreFailed": "Couldn't ignore that. Try again.",
+  "@smsReviewIgnoreFailed": {
+    "description": "Snackbar when ignoring a review card fails in storage."
+  },
+  "smsRawLabel": "Original SMS",
+  "@smsRawLabel": {
+    "description": "Label above the original SMS text in the transaction sheet of an imported transaction."
+  },
+  "smsDeletedImported": "Ignored. It won't come back.",
+  "@smsDeletedImported": {
+    "description": "Snackbar after deleting an imported SMS transaction: it is kept as ignored so the same SMS is never imported again. No Undo."
+  },
+  "smsReviewPrompt": "{count, plural, =1{1 message needs a look.} other{{count} messages need a look.}}",
+  "@smsReviewPrompt": {
+    "description": "Home card when imported SMS wait in the Inbox for review.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "3"
+      }
+    }
+  },
+  "smsReviewPromptAction": "Review ›",
+  "@smsReviewPromptAction": {
+    "description": "Link text on Home's review card that opens the Inbox tab."
+  },
+  "smsReviewPromptSemantics": "{prompt} Review",
+  "@smsReviewPromptSemantics": {
+    "description": "TalkBack label of Home's review card, read as one button: the prompt, then the action.",
+    "placeholders": {
+      "prompt": {
+        "type": "String",
+        "example": "3 messages need a look."
+      }
+    }
   }
 }

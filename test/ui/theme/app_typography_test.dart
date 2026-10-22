@@ -37,6 +37,12 @@ void main() {
     }
   });
 
+  test('raw is the system monospace font, without tabular figures', () {
+    expect(AppTypography.raw.fontFamily, 'monospace');
+    expect(AppTypography.raw.fontSize, 13);
+    expect(AppTypography.raw.fontFeatures, isNull);
+  });
+
   test('the d/f/s helpers keep GymMane defaults', () {
     final d = AppTypography.d(30);
     expect(

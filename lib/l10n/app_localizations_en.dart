@@ -929,4 +929,61 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get smsPasteAdded => 'Added to your Inbox.';
+
+  @override
+  String get smsReviewChip => 'Needs review';
+
+  @override
+  String smsReviewSemantics(String row) {
+    return 'Needs review, $row';
+  }
+
+  @override
+  String get smsReviewConfidenceHigh => 'Confident match';
+
+  @override
+  String get smsReviewConfidenceLow => 'Check the details';
+
+  @override
+  String get smsReviewApprove => 'Approve';
+
+  @override
+  String get smsReviewEdit => 'Edit';
+
+  @override
+  String get smsReviewIgnore => 'Ignore';
+
+  @override
+  String get smsReviewIgnored => 'Ignored.';
+
+  @override
+  String get smsReviewApproveFailed => 'Couldn\'t approve that. Try again.';
+
+  @override
+  String get smsReviewIgnoreFailed => 'Couldn\'t ignore that. Try again.';
+
+  @override
+  String get smsRawLabel => 'Original SMS';
+
+  @override
+  String get smsDeletedImported => 'Ignored. It won\'t come back.';
+
+  @override
+  String smsReviewPrompt(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count messages need a look.',
+      one: '1 message needs a look.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get smsReviewPromptAction => 'Review ›';
+
+  @override
+  String smsReviewPromptSemantics(String prompt) {
+    return '$prompt Review';
+  }
 }

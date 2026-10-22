@@ -1209,6 +1209,96 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Added to your Inbox.'**
   String get smsPasteAdded;
+
+  /// Chip on an Inbox review card: this imported SMS transaction is not counted until the user approves it.
+  ///
+  /// In en, this message translates to:
+  /// **'Needs review'**
+  String get smsReviewChip;
+
+  /// TalkBack summary of an Inbox review card: the review state, then the row sentence (for example 'spent ₹450 at Swiggy').
+  ///
+  /// In en, this message translates to:
+  /// **'Needs review, {row}'**
+  String smsReviewSemantics(String row);
+
+  /// Review card hint: the SMS was read with high confidence.
+  ///
+  /// In en, this message translates to:
+  /// **'Confident match'**
+  String get smsReviewConfidenceHigh;
+
+  /// Review card hint: the SMS was read with low confidence, so the user should check the amount, merchant and category.
+  ///
+  /// In en, this message translates to:
+  /// **'Check the details'**
+  String get smsReviewConfidenceLow;
+
+  /// Review card button (and swipe action) that accepts the imported transaction, so it counts.
+  ///
+  /// In en, this message translates to:
+  /// **'Approve'**
+  String get smsReviewApprove;
+
+  /// Review card button that opens the imported transaction for editing; saving it approves it.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit'**
+  String get smsReviewEdit;
+
+  /// Review card button (and swipe action) that ignores the imported transaction: it never counts and is kept under All transactions, Ignored.
+  ///
+  /// In en, this message translates to:
+  /// **'Ignore'**
+  String get smsReviewIgnore;
+
+  /// Snackbar after a review card was ignored; it offers Undo.
+  ///
+  /// In en, this message translates to:
+  /// **'Ignored.'**
+  String get smsReviewIgnored;
+
+  /// Snackbar when approving a review card fails in storage.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t approve that. Try again.'**
+  String get smsReviewApproveFailed;
+
+  /// Snackbar when ignoring a review card fails in storage.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t ignore that. Try again.'**
+  String get smsReviewIgnoreFailed;
+
+  /// Label above the original SMS text in the transaction sheet of an imported transaction.
+  ///
+  /// In en, this message translates to:
+  /// **'Original SMS'**
+  String get smsRawLabel;
+
+  /// Snackbar after deleting an imported SMS transaction: it is kept as ignored so the same SMS is never imported again. No Undo.
+  ///
+  /// In en, this message translates to:
+  /// **'Ignored. It won\'t come back.'**
+  String get smsDeletedImported;
+
+  /// Home card when imported SMS wait in the Inbox for review.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 message needs a look.} other{{count} messages need a look.}}'**
+  String smsReviewPrompt(int count);
+
+  /// Link text on Home's review card that opens the Inbox tab.
+  ///
+  /// In en, this message translates to:
+  /// **'Review ›'**
+  String get smsReviewPromptAction;
+
+  /// TalkBack label of Home's review card, read as one button: the prompt, then the action.
+  ///
+  /// In en, this message translates to:
+  /// **'{prompt} Review'**
+  String smsReviewPromptSemantics(String prompt);
 }
 
 class _AppLocalizationsDelegate

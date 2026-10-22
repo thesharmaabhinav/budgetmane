@@ -56,6 +56,42 @@ class TransactionRepository {
           .watch()
           .map((rows) => [for (final r in rows) _toModel(r)]);
 
+  /// How many rows are `review`: a SQL `COUNT`, re-emitted on every change.
+  Stream<int> watchReviewCount() {
+    final count = _db.transactions.id.count();
+    return (_db.selectOnly(_db.transactions)
+          ..addColumns([count])
+          ..where(
+            _db.transactions.status.equals(TransactionStatus.review.name),
+          ))
+        .watchSingle()
+        .map((row) => row.read(count) ?? 0);
+  }
+
+  /// Writes only the `status` of row [id] and returns the row as it was
+  /// before, so the caller can put the old status back.
+  ///
+  /// Throws a [DataError] when no row has [id], and a
+  /// `DataError(StateError)` when [id] is a non-imported (`origin` manual)
+  /// row whose `status` is `manual` and [status] is anything else: manual
+  /// entries have no review state. Either way nothing is written.
+  Future<Transaction> setStatus(String id, TransactionStatus status) => _guard(
+    () => _db.transaction(() async {
+      final existing = _toModel(await _rowById(id));
+      if (existing.origin == TransactionOrigin.manual &&
+          existing.status == TransactionStatus.manual &&
+          status != TransactionStatus.manual) {
+        throw DataError(
+          StateError('Manual transaction $id has no review state'),
+        );
+      }
+      await (_db.update(_db.transactions)..where((t) => t.id.equals(id))).write(
+        TransactionsCompanion(status: Value(status.name)),
+      );
+      return existing;
+    }),
+  );
+
   /// Imports one SMS in one `db.transaction` (AD-9 Importing).
   ///
   /// A [PasteImport] is a [Duplicate] when its `senderKey`
@@ -247,7 +283,9 @@ class TransactionRepository {
   /// Edits the transaction [id] and returns it as stored. Only `direction`,
   /// `amount`, `converted`, `merchant` (trimmed), `categoryId` and
   /// `occurredAt` are written; `id`, `createdAt`, `capturedAt`, `origin`,
-  /// `status` and the import fields keep their stored values.
+  /// `status` and the import fields keep their stored values. With
+  /// [approve], `status` is also set to `manual`: Save on a review row
+  /// approves it (UX-DR20).
   ///
   /// The merged entry is validated by the [Transaction] constructor first, so
   /// its `DomainError`s write nothing. Throws a [DataError] when no row has
@@ -260,6 +298,7 @@ class TransactionRepository {
     required String merchant,
     required String categoryId,
     required int occurredAt,
+    bool approve = false,
   }) => _guard(
     () => _db.transaction(() async {
       final existing = _toModel(await _rowById(id));
@@ -274,7 +313,7 @@ class TransactionRepository {
         createdAt: existing.createdAt,
         capturedAt: existing.capturedAt,
         origin: existing.origin,
-        status: existing.status,
+        status: approve ? TransactionStatus.manual : existing.status,
         sourceHash: existing.sourceHash,
         rawBody: existing.rawBody,
         sender: existing.sender,
@@ -290,19 +329,33 @@ class TransactionRepository {
           merchant: Value(updated.merchant),
           categoryId: Value(updated.categoryId),
           occurredAt: Value(updated.occurredAt),
+          status: approve ? Value(updated.status.name) : const Value.absent(),
         ),
       );
       return updated;
     }),
   );
 
-  /// Deletes the transaction [id] and returns it as it was stored, so
-  /// [restore] can put it back. Throws a [DataError] when no row has [id] or
-  /// the write fails.
+  /// Deletes the transaction [id] and returns it as it was stored.
+  ///
+  /// A row with a `sourceHash` (an import) is never hard-deleted: it is kept
+  /// with `status = ignored`, the AD-9 tombstone, so the same SMS never
+  /// comes back. Any other row is removed, and [restore] can put it back.
+  /// Throws a [DataError] when no row has [id] or the write fails.
   Future<Transaction> delete(String id) => _guard(
     () => _db.transaction(() async {
       final existing = _toModel(await _rowById(id));
-      await (_db.delete(_db.transactions)..where((t) => t.id.equals(id))).go();
+      if (existing.sourceHash != null) {
+        await (_db.update(
+          _db.transactions,
+        )..where((t) => t.id.equals(id))).write(
+          TransactionsCompanion(status: Value(TransactionStatus.ignored.name)),
+        );
+      } else {
+        await (_db.delete(
+          _db.transactions,
+        )..where((t) => t.id.equals(id))).go();
+      }
       return existing;
     }),
   );

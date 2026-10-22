@@ -9,6 +9,7 @@ import '../../../domain/ledger/model/category.dart';
 import '../../../domain/ledger/model/transaction.dart';
 import '../../../domain/ledger/model/transaction_direction.dart';
 import '../../../domain/ledger/model/transaction_origin.dart';
+import '../../../domain/ledger/model/transaction_status.dart';
 import '../../../domain/money/model/iso4217.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../state/categories/categories_provider.dart';
@@ -19,6 +20,7 @@ import '../../theme/app_tokens.dart';
 import '../../theme/app_typography.dart';
 import '../../widgets/buttons/primary_button.dart';
 import '../../widgets/buttons/secondary_button.dart';
+import '../../widgets/raw_sms_block.dart';
 import '../../widgets/sheets/app_sheet.dart';
 import '../settings/currency_sheet.dart';
 import '../settings/settings_sheet_parts.dart';
@@ -35,6 +37,7 @@ final class TransactionSaved extends TransactionSheetOutcome {
 }
 
 /// The edited entry was deleted; [transaction] is what was stored, for Undo.
+/// When it has a `sourceHash` it was kept as ignored instead, with no Undo.
 final class TransactionDeleted extends TransactionSheetOutcome {
   const TransactionDeleted(this.transaction);
 
@@ -58,8 +61,10 @@ Future<TransactionSheetOutcome?> showTransactionSheet(
 ///
 /// Adding, it starts on Debit, the default currency, today and no category,
 /// with focus on the amount. Editing, every field starts from [editing]
-/// (a converted amount as the charged amount), nothing is focused, and a
-/// manual entry also gets Delete. Validation runs on Save: each refusal
+/// (a converted amount as the charged amount), nothing is focused, an
+/// imported entry shows its original SMS, and Delete is offered on manual
+/// entries and on imports not already ignored. Saving a review row approves
+/// it. Validation runs on Save: each refusal
 /// shows under its field and the sheet stays open with nothing written.
 class TransactionSheet extends ConsumerStatefulWidget {
   const TransactionSheet({super.key, this.editing});
@@ -83,6 +88,7 @@ class TransactionSheet extends ConsumerStatefulWidget {
   static const Key saveKey = ValueKey('txSave');
   static const Key deleteKey = ValueKey('txDelete');
   static const Key deleteFailedKey = ValueKey('txDeleteFailed');
+  static const Key rawLabelKey = ValueKey('txRawLabel');
   static Key categoryKey(String id) => ValueKey('txCategory$id');
 
   @override
@@ -240,8 +246,9 @@ class _TransactionSheetState extends ConsumerState<TransactionSheet> {
     }
   }
 
-  /// Deletes the edited entry and closes with [TransactionDeleted]; a
-  /// failure keeps the sheet open with `ledgerDeleteFailed`.
+  /// Deletes the edited entry (an import is kept as ignored) and closes with
+  /// [TransactionDeleted]; a failure keeps the sheet open with
+  /// `ledgerDeleteFailed`.
   Future<void> _delete() async {
     final editing = widget.editing;
     if (_busy || editing == null) return;
@@ -278,9 +285,13 @@ class _TransactionSheetState extends ConsumerState<TransactionSheet> {
         for (final Category c in ref.watch(categoriesProvider).value ?? [])
           if (c.isArchived && c.id == editing.transaction.categoryId) c,
     ];
+    // Manual rows, and imports not already ignored (deleting an import
+    // keeps it as ignored, the AD-9 tombstone).
     final canDelete =
         editing != null &&
-        editing.transaction.origin == TransactionOrigin.manual;
+        (editing.transaction.origin == TransactionOrigin.manual ||
+            editing.transaction.status != TransactionStatus.ignored);
+    final rawBody = editing?.transaction.rawBody;
     final dateText = DateFormat.yMMMd(l10n.localeName).format(_date);
     final currencyName = l10n.settingsCurrencyName(_currency);
 
@@ -441,6 +452,18 @@ class _TransactionSheetState extends ConsumerState<TransactionSheet> {
               semanticLabel: l10n.ledgerDateSemantics(dateText),
               onTap: _pickDate,
             ),
+            if (rawBody != null) ...[
+              const SizedBox(height: AppSpacing.s5),
+              Text(
+                l10n.smsRawLabel,
+                key: TransactionSheet.rawLabelKey,
+                style: AppTypography.labelCaps.copyWith(
+                  color: colors.inkSecondary,
+                ),
+              ),
+              const SizedBox(height: AppSpacing.s2),
+              RawSmsBlock(body: rawBody),
+            ],
             if (_saveFailed)
               TransactionFailure(
                 l10n.ledgerSaveFailed,

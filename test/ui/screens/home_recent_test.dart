@@ -435,8 +435,8 @@ void main() {
       expect(await rows(tester), isEmpty);
     });
 
-    testWidgets('an imported row has no swipe, no Delete action and no '
-        'Delete in the sheet', (tester) async {
+    testWidgets('an imported row has no swipe and no Delete action, and its '
+        'sheet offers Delete (the tombstone)', (tester) async {
       final handle = tester.ensureSemantics();
       await tester.runAsync(
         () => container
@@ -465,7 +465,7 @@ void main() {
       await tester.tap(find.byType(TransactionTile));
       await tester.pumpAndSettle();
       expect(find.byType(TransactionSheet), findsOneWidget);
-      expect(find.byKey(TransactionSheet.deleteKey), findsNothing);
+      expect(find.byKey(TransactionSheet.deleteKey), findsOneWidget);
       handle.dispose();
     });
 

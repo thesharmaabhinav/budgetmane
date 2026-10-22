@@ -6,10 +6,16 @@ import 'package:budgetmane/domain/errors/model/invalid_rate_error.dart';
 import 'package:budgetmane/domain/errors/model/too_many_decimals_error.dart';
 import 'package:budgetmane/domain/ledger/model/transaction.dart';
 import 'package:budgetmane/domain/ledger/model/transaction_direction.dart';
+import 'package:budgetmane/domain/ledger/model/period_totals.dart';
+import 'package:budgetmane/domain/ledger/model/transaction_origin.dart';
+import 'package:budgetmane/domain/ledger/model/transaction_status.dart';
 import 'package:budgetmane/domain/money/model/money.dart';
 import 'package:budgetmane/state/categories/categories_provider.dart';
 import 'package:budgetmane/state/clock_provider.dart';
 import 'package:budgetmane/state/database_provider.dart';
+import 'package:budgetmane/state/budget/bar_changes_provider.dart';
+import 'package:budgetmane/state/ledger/ledger_provider.dart';
+import 'package:budgetmane/state/sms/paste_sms_command.dart';
 import 'package:budgetmane/state/transactions/transactions_provider.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -376,6 +382,129 @@ void main() {
       await failTransactionWrites(db);
       await expectLater(notifier().restore(deleted), throwsA(isA<DataError>()));
       expect(await rows(), isEmpty);
+    });
+  });
+
+  group('review (Story 3.6)', () {
+    const body =
+        'Rs.250.00 debited from A/c XX4521 on 12-10-26 to VPA swiggy@icici. '
+        'UPI Ref 628512341111.';
+
+    /// Pastes [body] and returns the stored review row.
+    Future<Transaction> pasted() async {
+      expect(
+        await container
+            .read(pasteSmsCommandProvider.notifier)
+            .paste(sender: 'VM-HDFCBK-T', body: body),
+        PasteOutcome.added,
+      );
+      return (await container
+              .read(transactionRepositoryProvider)
+              .watchReview()
+              .first)
+          .single;
+    }
+
+    Future<String> status(String id) async =>
+        (await rows()).singleWhere((r) => r.id == id).status;
+
+    test('approve sets manual, marks the edit and the row counts', () async {
+      final sub = container.listen(periodTotalsProvider, (_, _) {});
+      addTearDown(sub.close);
+      final t = await pasted();
+      await pumpEventQueue();
+      expect(sub.read().requireValue, PeriodTotals());
+
+      await notifier().approve(t.id);
+      expect(await status(t.id), 'manual');
+      expect(container.read(userLedgerEditsProvider), contains(t.id));
+      await pumpEventQueue();
+      expect(
+        sub.read().requireValue,
+        PeriodTotals(debits: [Money(25000, 'INR')]),
+      );
+    });
+
+    test(
+      'ignore returns the prior row; restoreStatus puts back review',
+      () async {
+        final t = await pasted();
+        final before = await notifier().ignore(t.id);
+        expect(before.status, TransactionStatus.review);
+        expect(await status(t.id), 'ignored');
+        expect(container.read(userLedgerEditsProvider), contains(t.id));
+
+        await notifier().restoreStatus(before);
+        expect(await status(t.id), 'review');
+      },
+    );
+
+    test('approve of an unknown id throws DataError', () async {
+      await expectLater(notifier().approve('nope'), throwsA(isA<DataError>()));
+    });
+
+    test(
+      'edit + Save on a review row stores the edit and approves it',
+      () async {
+        final t = await pasted();
+        await notifier().edit(
+          t,
+          direction: t.direction,
+          amountText: '250',
+          currency: 'INR',
+          merchant: 'Swiggy Instamart',
+          categoryId: food,
+          date: DateTime(2026, 10, 18),
+        );
+        final row = (await rows()).single;
+        expect(row.merchant, 'Swiggy Instamart');
+        expect(row.status, 'manual');
+        expect(row.origin, 'paste');
+      },
+    );
+
+    test('edit of an auto or manual row keeps its status', () async {
+      final auto = Transaction(
+        id: 'auto',
+        direction: TransactionDirection.debit,
+        amount: Money(9900, 'INR'),
+        merchant: 'Uber',
+        categoryId: food,
+        occurredAt: now,
+        createdAt: now,
+        origin: TransactionOrigin.sms,
+        status: TransactionStatus.auto,
+        sourceHash: 'h',
+      );
+      await container.read(transactionRepositoryProvider).restore(auto);
+      await notifier().edit(
+        auto,
+        direction: auto.direction,
+        amountText: '100',
+        currency: 'INR',
+        merchant: 'Uber',
+        categoryId: food,
+        date: DateTime(2026, 10, 18),
+      );
+      expect(await status('auto'), 'auto');
+
+      await add();
+      final manual = (await rows()).singleWhere((r) => r.id != 'auto');
+      final stored = await container
+          .read(transactionRepositoryProvider)
+          .watchAll()
+          .first
+          .then((l) => l.singleWhere((t) => t.id == manual.id));
+      await notifier().edit(
+        stored,
+        direction: stored.direction,
+        amountText: '500',
+        currency: 'INR',
+        merchant: 'Swiggy',
+        categoryId: food,
+        date: DateTime(2026, 10, 18),
+      );
+      expect(await status(manual.id), 'manual');
     });
   });
 }
