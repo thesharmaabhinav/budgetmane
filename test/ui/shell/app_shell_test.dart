@@ -334,7 +334,11 @@ void main() {
 
   testWidgets('content registered through AppRegistrations shows in the '
       'shell', (tester) async {
-    final r = buildRegistrations()
+    // buildRegistrations() fills every Home slot, so probe a bare Home.
+    final r = AppRegistrations();
+    registerHome(r);
+    registerYou(r);
+    r
       ..homeSlots.register(HomeSlot.xpHeader, (_) => const Text('slot probe'))
       ..addYouSection(
         10,

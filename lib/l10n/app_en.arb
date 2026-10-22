@@ -1423,5 +1423,72 @@
   "smsRestrictedOpenAppSettings": "Open app settings",
   "@smsRestrictedOpenAppSettings": {
     "description": "Button that opens BudgetMane's Android app info page."
+  },
+  "gameXpProgress": "{into} / {next} XP",
+  "@gameXpProgress": {
+    "description": "XP progress under the bar on Home's XP header: XP earned into the current level, then XP needed for the next level.",
+    "placeholders": {
+      "into": {
+        "type": "int",
+        "format": "decimalPattern",
+        "example": "400"
+      },
+      "next": {
+        "type": "int",
+        "format": "decimalPattern",
+        "example": "800"
+      }
+    }
+  },
+  "gameXpSemantics": "Level {level}, {into} of {next} XP to level {nextLevel}",
+  "@gameXpSemantics": {
+    "description": "TalkBack label of Home's XP header: the level, then XP earned into it of the XP needed to reach the next level.",
+    "placeholders": {
+      "level": {
+        "type": "int",
+        "format": "decimalPattern",
+        "example": "8"
+      },
+      "into": {
+        "type": "int",
+        "format": "decimalPattern",
+        "example": "400"
+      },
+      "next": {
+        "type": "int",
+        "format": "decimalPattern",
+        "example": "800"
+      },
+      "nextLevel": {
+        "type": "int",
+        "format": "decimalPattern",
+        "example": "9"
+      }
+    }
+  },
+  "gameLogStreakSemantics": "{count, plural, =1{1-day logging streak} other{{count}-day logging streak}}",
+  "@gameLogStreakSemantics": {
+    "description": "TalkBack clause for the logging streak on Home's XP header: consecutive days with a logged transaction.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern",
+        "example": "12"
+      }
+    }
+  },
+  "gameXpSemanticsWithStreak": "{xp}, {streak}",
+  "@gameXpSemanticsWithStreak": {
+    "description": "Joins the XP header's TalkBack label and its logging streak clause.",
+    "placeholders": {
+      "xp": {
+        "type": "String",
+        "example": "Level 8, 400 of 800 XP to level 9"
+      },
+      "streak": {
+        "type": "String",
+        "example": "12-day logging streak"
+      }
+    }
   }
 }

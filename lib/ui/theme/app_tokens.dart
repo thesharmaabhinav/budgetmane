@@ -97,7 +97,11 @@ abstract final class AppMotion {
   /// a batch landing just after it still merges into the drain's combo.
   static const Duration damageImportSettle = Duration(milliseconds: 150);
 
+  /// The XP bar moving to a new value, in either direction.
   static const Duration xpFill = Duration(milliseconds: 400);
+  static const Curve xpFillCurve = Curves.easeOut;
+
+  /// The level badge's pulse when the level rises.
   static const Duration levelUp = Duration(milliseconds: 900);
 }
 

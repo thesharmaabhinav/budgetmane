@@ -388,6 +388,11 @@ void main() {
 
     testWidgets('two deletes queue two snackbars, each restoring its own '
         'row', (tester) async {
+      // A tall surface keeps the second row's Delete clear of the first
+      // snackbar now that the XP header sits above the recent rows.
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(800, 1200);
+      addTearDown(tester.view.reset);
       await add(tester, merchant: 'A');
       await add(tester, merchant: 'B');
       await pumpHome(tester);

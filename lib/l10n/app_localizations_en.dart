@@ -1196,4 +1196,58 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get smsRestrictedOpenAppSettings => 'Open app settings';
+
+  @override
+  String gameXpProgress(int into, int next) {
+    final intl.NumberFormat intoNumberFormat = intl.NumberFormat.decimalPattern(
+      localeName,
+    );
+    final String intoString = intoNumberFormat.format(into);
+    final intl.NumberFormat nextNumberFormat = intl.NumberFormat.decimalPattern(
+      localeName,
+    );
+    final String nextString = nextNumberFormat.format(next);
+
+    return '$intoString / $nextString XP';
+  }
+
+  @override
+  String gameXpSemantics(int level, int into, int next, int nextLevel) {
+    final intl.NumberFormat levelNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String levelString = levelNumberFormat.format(level);
+    final intl.NumberFormat intoNumberFormat = intl.NumberFormat.decimalPattern(
+      localeName,
+    );
+    final String intoString = intoNumberFormat.format(into);
+    final intl.NumberFormat nextNumberFormat = intl.NumberFormat.decimalPattern(
+      localeName,
+    );
+    final String nextString = nextNumberFormat.format(next);
+    final intl.NumberFormat nextLevelNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String nextLevelString = nextLevelNumberFormat.format(nextLevel);
+
+    return 'Level $levelString, $intoString of $nextString XP to level $nextLevelString';
+  }
+
+  @override
+  String gameLogStreakSemantics(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$countString-day logging streak',
+      one: '1-day logging streak',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String gameXpSemanticsWithStreak(String xp, String streak) {
+    return '$xp, $streak';
+  }
 }
