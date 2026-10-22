@@ -77,7 +77,7 @@ development_status:
   3-4-sender-rules: done
   3-5-paste-an-sms: done
   3-6-review-queue: done
-  3-7-senders-screen: backlog
+  3-7-senders-screen: done
   3-8-sms-notification-listener-and-flavor: review
   3-9-import-captured-sms: backlog
   3-10-sms-onboarding-and-settings: backlog
