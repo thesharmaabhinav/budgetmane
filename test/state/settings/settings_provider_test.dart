@@ -147,4 +147,16 @@ void main() {
     await second.read(settingsProvider.notifier).load();
     expect(second.read(settingsProvider).swipeHintSeen, isTrue);
   });
+
+  test('markAwardsShelfOpened persists across a reload', () async {
+    final first = container();
+    expect(first.read(settingsProvider).awardsShelfOpenedAt, isNull);
+    await first.read(settingsProvider.notifier).markAwardsShelfOpened(1234);
+    expect(first.read(settingsProvider).awardsShelfOpenedAt, 1234);
+    await first.read(settingsProvider.notifier).markAwardsShelfOpened(5678);
+
+    final second = container();
+    await second.read(settingsProvider.notifier).load();
+    expect(second.read(settingsProvider).awardsShelfOpenedAt, 5678);
+  });
 }

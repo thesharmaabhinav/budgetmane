@@ -1381,4 +1381,92 @@ class AppLocalizationsEn extends AppLocalizations {
   String gameAwardLockedSemantics(String name) {
     return '$name, locked';
   }
+
+  @override
+  String gameTotalXp(int total) {
+    final intl.NumberFormat totalNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String totalString = totalNumberFormat.format(total);
+
+    return '$totalString XP total';
+  }
+
+  @override
+  String gameYouProgressSemantics(String xp, int total) {
+    final intl.NumberFormat totalNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String totalString = totalNumberFormat.format(total);
+
+    return '$xp, $totalString XP total';
+  }
+
+  @override
+  String get gameAwardsTitle => 'Awards';
+
+  @override
+  String gameAwardsCount(int unlocked, int total) {
+    final intl.NumberFormat unlockedNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String unlockedString = unlockedNumberFormat.format(unlocked);
+    final intl.NumberFormat totalNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String totalString = totalNumberFormat.format(total);
+
+    return '$unlockedString of $totalString unlocked';
+  }
+
+  @override
+  String gameAwardsNewCount(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$countString new',
+      one: '1 new',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get gameAwardNew => 'new';
+
+  @override
+  String gameAwardUnlockedOn(String date) {
+    return 'Unlocked $date';
+  }
+
+  @override
+  String gameAwardsPreviewSemantics(int unlocked, int total) {
+    final intl.NumberFormat unlockedNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String unlockedString = unlockedNumberFormat.format(unlocked);
+    final intl.NumberFormat totalNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String totalString = totalNumberFormat.format(total);
+
+    return 'Awards, $unlockedString of $totalString unlocked';
+  }
+
+  @override
+  String gameAwardsPreviewNewSemantics(String preview, String newCount) {
+    return '$preview, $newCount';
+  }
+
+  @override
+  String gameAwardTileNewSemantics(String tile) {
+    return '$tile, new';
+  }
+
+  @override
+  String gameAwardTileUnlockedSemantics(String title, String date) {
+    return '$title, unlocked $date';
+  }
+
+  @override
+  String gameAwardTileLockedSemantics(String title, String condition) {
+    return '$title, locked, $condition';
+  }
 }
