@@ -7,6 +7,7 @@ import 'data/db/app_database.dart';
 import 'data/errors/data_error.dart';
 import 'domain/settings/model/app_settings.dart';
 import 'l10n/app_localizations.dart';
+import 'state/award_evaluator.dart';
 import 'state/categories/categories_provider.dart';
 import 'state/database_provider.dart';
 import 'state/onboarding/onboarding_draft_provider.dart';
@@ -47,7 +48,9 @@ Future<void> main() async {
 /// or loading is logged in debug builds only and leaves the defaults in place.
 /// It then starts the sender mirror and `SmsImportNotifier`, which asks
 /// Kotlin to recover the SMS listener and drains captured SMS after the first
-/// mirror push.
+/// mirror push, and keeps the award evaluator listened for the app's
+/// lifetime, so awards unlock from every loaded game snapshot without any
+/// caller touching it.
 ///
 /// It also resolves the flavor flag (`flavorHasNotifyProvider`; a channel
 /// error counts as `false`) and returns it as `smsCapture`, which gates the
@@ -77,9 +80,11 @@ Future<({ProviderContainer container, bool smsCapture})> bootstrap(
   // inactive, which pauses their subscriptions): the sender mirror first, so
   // it pushes as soon as its sources load, then the importer, which recovers
   // the listener at start and on resume and drains after the first push.
+  // The award evaluator listens to the game snapshot from here on.
   container
     ..listen(smsSenderMirrorProvider, (_, _) {})
-    ..listen(smsImportNotifierProvider, (_, _) {});
+    ..listen(smsImportNotifierProvider, (_, _) {})
+    ..listen(awardEvaluatorProvider, (_, _) {});
   var smsCapture = false;
   try {
     smsCapture = await container.read(flavorHasNotifyProvider.future);

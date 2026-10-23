@@ -575,6 +575,100 @@ void main() {
     });
   });
 
+  group('survivalHpRatio', () {
+    double ratioOf(
+      TimeRange period,
+      Iterable<Transaction> ledger, {
+      Budget? budget,
+      List<BudgetLimit>? limitList,
+    }) => survivalHpRatio(
+      budget ?? food(),
+      period,
+      limits: limitList ?? limits,
+      resets: const [],
+      ledger: ledger,
+      periodStartDay: 1,
+      clock: clock,
+    );
+
+    test('is survival HP over survival max HP', () {
+      final small = [limit(3000, istMs(2026, 3, 1))];
+      expect(
+        ratioOf(march, [
+          debit('m', 2000, istMs(2026, 3, 15)),
+        ], limitList: small),
+        closeTo(1 / 3, 1e-12),
+      );
+      expect(ratioOf(march, [debit('m', 4000, istMs(2026, 3, 15))]), 0.5);
+      expect(ratioOf(march, const []), 1.0);
+    });
+
+    test('is negative iff survival HP is below 0', () {
+      final over = [debit('m', 10000, istMs(2026, 3, 15))];
+      expect(survivalOf(march, over), inr(-2000));
+      expect(ratioOf(march, over), -0.25);
+      final exact = [debit('m', 8000, istMs(2026, 3, 15))];
+      expect(ratioOf(march, exact), 0.0);
+      final oneOver = [debit('m', 8001, istMs(2026, 3, 15))];
+      expect(ratioOf(march, oneOver), lessThan(0));
+    });
+
+    test('with a survival max HP of 0 it is -1 or 0', () {
+      final budget = food(carry: true, startedAt: istMs(2026, 2, 1));
+      final carryLimits = [limit(8000, istMs(2026, 2, 1))];
+      final debt = debit('f', 17000, istMs(2026, 2, 15));
+      expect(
+        ratioOf(march, [debt], budget: budget, limitList: carryLimits),
+        0.0,
+      );
+      expect(
+        ratioOf(
+          march,
+          [debt, debit('m', 100, istMs(2026, 3, 15))],
+          budget: budget,
+          limitList: carryLimits,
+        ),
+        -1.0,
+      );
+    });
+
+    test('reads only the grace-cut ledger, carry included', () {
+      // graceEnd(March) is Apr 4 00:00: rows created from then are ignored.
+      final late = debit(
+        'late',
+        9000,
+        istMs(2026, 3, 20),
+        createdAt: istMs(2026, 4, 4),
+      );
+      expect(ratioOf(march, [late]), 1.0);
+      final inGrace = debit(
+        'grace',
+        9000,
+        istMs(2026, 3, 20),
+        createdAt: istMs(2026, 4, 3, 23, 59),
+      );
+      expect(ratioOf(march, [inGrace]), -0.125);
+
+      final budget = food(carry: true, startedAt: istMs(2026, 2, 1));
+      final carryLimits = [limit(8000, istMs(2026, 2, 1))];
+      final ledger = [
+        debit('f', 8500, istMs(2026, 2, 15), createdAt: istMs(2026, 4, 10)),
+        debit('m', 7600, istMs(2026, 3, 15)),
+      ];
+      expect(
+        ratioOf(march, ledger, budget: budget, limitList: carryLimits),
+        closeTo(400 / 8000, 1e-12),
+      );
+    });
+
+    test('throws StateError when a limit version is missing', () {
+      expect(
+        () => ratioOf(march, const [], limitList: const []),
+        throwsStateError,
+      );
+    });
+  });
+
   group('periodStreak', () {
     final ledger = [
       debit('mar', 7000, istMs(2026, 3, 15)),
