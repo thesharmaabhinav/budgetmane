@@ -5,14 +5,44 @@ following work, each under its own license.
 
 ## GymMane art
 
-Artwork reused from [GymMane](https://github.com/EliteOneDev/GymMane) is
+Artwork reused from [GymMane](https://github.com/InlitX/GymMane) is
 licensed under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/),
 and BudgetMane's copy stays under that same license. Each reused asset is
 listed here when it is added, with any changes made.
 
+Copied from GymMane's `assets/badges/`, by InlitX, CC BY-SA 4.0, unchanged:
+
+- `firstStep.webp` → `assets/badges/first-log.webp`
+- `firstStep_off.webp` → `assets/badges/first-log_off.webp`
+- `streak7.webp` → `assets/badges/log-streak-7.webp`
+- `streak7_off.webp` → `assets/badges/log-streak-7_off.webp`
+- `streak30.webp` → `assets/badges/log-streak-30.webp`
+- `streak30_off.webp` → `assets/badges/log-streak-30_off.webp`
+- `streak100.webp` → `assets/badges/log-streak-100.webp`
+- `streak100_off.webp` → `assets/badges/log-streak-100_off.webp`
+
+Rendered with BudgetMane's port of GymMane's `medal.frag` (GPLv3), in brass
+with the award's Phosphor glyph, by `tool/badge_art/render_badges_test.dart`
+(see `tool/badge_art/README.md`), by the BudgetMane authors, CC BY-SA 4.0:
+
+- `assets/badges/first-budget.webp` and `assets/badges/first-budget_off.webp`
+- `assets/badges/first-sms.webp` and `assets/badges/first-sms_off.webp`
+- `assets/badges/log-streak-365.webp` and `assets/badges/log-streak-365_off.webp`
+- `assets/badges/survivor.webp` and `assets/badges/survivor_off.webp`
+- `assets/badges/period-streak-3.webp` and `assets/badges/period-streak-3_off.webp`
+- `assets/badges/period-streak-6.webp` and `assets/badges/period-streak-6_off.webp`
+- `assets/badges/period-streak-12.webp` and `assets/badges/period-streak-12_off.webp`
+- `assets/badges/untouched.webp` and `assets/badges/untouched_off.webp`
+- `assets/badges/comeback.webp` and `assets/badges/comeback_off.webp`
+- `assets/badges/full-house.webp` and `assets/badges/full-house_off.webp`
+- `assets/badges/level-5.webp` and `assets/badges/level-5_off.webp`
+- `assets/badges/level-10.webp` and `assets/badges/level-10_off.webp`
+- `assets/badges/level-20.webp` and `assets/badges/level-20_off.webp`
+- `assets/badges/level-30.webp` and `assets/badges/level-30_off.webp`
+
 ## GymMane code (GPLv3)
 
-Code ported from [GymMane](https://github.com/EliteOneDev/GymMane) under the
+Code ported from [GymMane](https://github.com/InlitX/GymMane) under the
 GNU GPLv3, the same license as BudgetMane:
 
 - `lib/ui/theme/app_colors.dart`: the `GymColors` theme extension pattern
@@ -45,9 +75,11 @@ GNU GPLv3, the same license as BudgetMane:
 - `assets/shaders/medal.frag`: GymMane's `assets/shaders/medal.frag`,
   unchanged apart from a provenance comment.
 - `lib/ui/widgets/award_medal.dart`: `_MedalPainter` (uniform order, gamma
-  2.2 colors) and `_iconImage` from `lib/widgets/medal.dart`, painted in one
-  static pose (no ticker, spin or drag) with a single brass palette, a round
-  shape and no gem; `MedalSpin` and the back-face text were left out.
+  2.2 colors) as `AwardMedalShaderPainter`, `_iconImage`, and the
+  `Image.asset` art path of `Medal`, from `lib/widgets/medal.dart`; the
+  shader is painted in one static pose (no ticker, spin or drag) with a
+  single brass palette, a round shape and no gem; `MedalSpin` and the
+  back-face text were left out.
 - `lib/ui/overlays/award_celebration.dart` and
   `lib/ui/overlays/celebration_host.dart`: the `AwardCelebration` layout
   (scrim, medal scale, staggered `_fade`) and the confetti (`_Bit`,

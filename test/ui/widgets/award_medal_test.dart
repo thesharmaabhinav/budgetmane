@@ -7,35 +7,42 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../support/budget_card_fixtures.dart';
+import '../../support/missing_badge_art.dart';
 
 void main() {
   for (final size in [48.0, 120.0, 300.0]) {
-    testWidgets('the fallback disc shows the glyph in brass at $size', (
-      tester,
-    ) async {
-      await tester.pumpWidget(
-        budgetHarness(
-          Center(
-            child: AwardMedal(awardId: 'first-log', size: size),
+    testWidgets(
+      'without art, the fallback disc shows the glyph in brass at $size',
+      (tester) async {
+        await tester.pumpWidget(
+          budgetHarness(
+            withoutBadgeArt(
+              Center(
+                child: AwardMedal(awardId: 'first-log', size: size),
+              ),
+            ),
           ),
-        ),
-      );
-      expect(tester.getSize(find.byType(AwardMedal)), Size.square(size));
-      final icon = tester.widget<Icon>(find.byIcon(AwardIcons.of('first-log')));
-      final colors = AppTheme.light.extension<AppColors>()!;
-      expect(icon.color, colors.brass);
-      final box = tester.widget<DecoratedBox>(
-        find.descendant(
-          of: find.byType(AwardMedal),
-          matching: find.byType(DecoratedBox),
-        ),
-      );
-      final decoration = box.decoration as BoxDecoration;
-      expect(decoration.shape, BoxShape.circle);
-      expect(decoration.color, colors.surfaceRaised2);
-      expect(decoration.border!.top.color, colors.brass);
-      expect(decoration.border!.top.width, AwardMedal.fallbackRim);
-    });
+        );
+        await settleBadgeArt(tester);
+        expect(tester.getSize(find.byType(AwardMedal)), Size.square(size));
+        final icon = tester.widget<Icon>(
+          find.byIcon(AwardIcons.of('first-log')),
+        );
+        final colors = AppTheme.light.extension<AppColors>()!;
+        expect(icon.color, colors.brass);
+        final box = tester.widget<DecoratedBox>(
+          find.descendant(
+            of: find.byType(AwardMedal),
+            matching: find.byType(DecoratedBox),
+          ),
+        );
+        final decoration = box.decoration as BoxDecoration;
+        expect(decoration.shape, BoxShape.circle);
+        expect(decoration.color, colors.surfaceRaised2);
+        expect(decoration.border!.top.color, colors.brass);
+        expect(decoration.border!.top.width, AwardMedal.fallbackRim);
+      },
+    );
   }
 
   testWidgets('it reads as one image named after the award', (tester) async {
@@ -68,12 +75,17 @@ void main() {
     expect(tester.takeException(), isArgumentError);
   });
 
-  testWidgets('a locked fallback disc is muted, not brass', (tester) async {
+  testWidgets('without art, a locked fallback disc is muted, not brass', (
+    tester,
+  ) async {
     await tester.pumpWidget(
       budgetHarness(
-        const AwardMedal(awardId: 'survivor', size: 80, locked: true),
+        withoutBadgeArt(
+          const AwardMedal(awardId: 'survivor', size: 80, locked: true),
+        ),
       ),
     );
+    await settleBadgeArt(tester);
     final colors = AppTheme.light.extension<AppColors>()!;
     final icon = tester.widget<Icon>(find.byIcon(AwardIcons.of('survivor')));
     expect(icon.color, isNot(colors.brass));
@@ -109,36 +121,38 @@ void main() {
     expect(String.fromCharCodes(bytes.sublist(4, 8)), 'IPLR');
   });
 
-  testWidgets('a failing shader load keeps the fallback disc, caught', (
-    tester,
-  ) async {
-    final original = AwardMedal.debugLoadProgram;
-    addTearDown(() {
-      AwardMedal.debugLoadProgram = original;
+  testWidgets(
+    'without art, a failing shader load keeps the fallback disc, caught',
+    (tester) async {
+      final original = AwardMedal.debugLoadProgram;
+      addTearDown(() {
+        AwardMedal.debugLoadProgram = original;
+        AwardMedal.debugResetProgram();
+      });
+      var loads = 0;
+      AwardMedal.debugLoadProgram = (_) async {
+        loads++;
+        throw Exception('no shader');
+      };
       AwardMedal.debugResetProgram();
-    });
-    var loads = 0;
-    AwardMedal.debugLoadProgram = (_) async {
-      loads++;
-      throw Exception('no shader');
-    };
-    AwardMedal.debugResetProgram();
 
-    await tester.pumpWidget(
-      budgetHarness(const AwardMedal(awardId: 'first-log', size: 120)),
-    );
-    await tester.runAsync(() => Future<void>.delayed(Duration.zero));
-    await tester.pump();
+      await tester.pumpWidget(
+        budgetHarness(
+          withoutBadgeArt(const AwardMedal(awardId: 'first-log', size: 120)),
+        ),
+      );
+      await settleBadgeArt(tester);
 
-    expect(loads, 1);
-    expect(tester.takeException(), isNull);
-    expect(find.byIcon(AwardIcons.of('first-log')), findsOneWidget);
-    expect(
-      find.descendant(
-        of: find.byType(AwardMedal),
-        matching: find.byType(CustomPaint),
-      ),
-      findsNothing,
-    );
-  });
+      expect(loads, 1);
+      expect(tester.takeException(), isNull);
+      expect(find.byIcon(AwardIcons.of('first-log')), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byType(AwardMedal),
+          matching: find.byType(CustomPaint),
+        ),
+        findsNothing,
+      );
+    },
+  );
 }

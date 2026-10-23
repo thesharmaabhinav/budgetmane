@@ -1,5 +1,7 @@
 // The shader painter and icon rasterising are ported from GymMane's
-// lib/widgets/medal.dart (_MedalPainter, _iconImage), GPLv3. See CREDITS.md.
+// lib/widgets/medal.dart (_MedalPainter, _iconImage), GPLv3, as
+// AwardMedalShaderPainter. The Image.asset art path follows its Medal. See
+// CREDITS.md.
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
@@ -32,49 +34,16 @@ Future<ui.FragmentProgram>? _programOnce;
 final Map<int, Future<ui.Image>> _iconCache = {};
 Future<ui.Image>? _backOnce;
 
-/// [icon] rasterised white on transparent, cached by code point.
-Future<ui.Image> _iconImage(IconData icon) {
-  return _iconCache.putIfAbsent(icon.codePoint, () async {
-    const px = 384.0;
-    final recorder = ui.PictureRecorder();
-    final canvas = Canvas(recorder);
-    final painter = TextPainter(
-      text: TextSpan(
-        text: String.fromCharCode(icon.codePoint),
-        style: TextStyle(
-          fontSize: px * 0.84,
-          fontFamily: icon.fontFamily,
-          package: icon.fontPackage,
-          color: const Color(0xFFFFFFFF),
-          height: 1,
-        ),
-      ),
-      textDirection: TextDirection.ltr,
-    )..layout();
-    painter.paint(
-      canvas,
-      Offset((px - painter.width) / 2, (px - painter.height) / 2),
-    );
-    painter.dispose();
-    return recorder.endRecording().toImage(px.toInt(), px.toInt());
-  });
-}
-
-/// A 1×1 transparent image for the shader's (unseen) back face.
-Future<ui.Image> _backImage() => _backOnce ??= () {
-  final recorder = ui.PictureRecorder();
-  Canvas(recorder);
-  return recorder.endRecording().toImage(1, 1);
-}();
-
-/// An award's medal: GymMane's `medal.frag` disc in brass with the award's
-/// Phosphor glyph, in a static pose.
+/// An award's medal: its bundled art, `assets/badges/<id>.webp`, or
+/// `<id>_off.webp` when [locked].
 ///
-/// Until the shader loads, or when it fails to, it paints a `surfaceRaised2`
-/// circle with a 3px `brass` rim and the glyph in `brass` (`inkSecondary`
-/// when [locked]). TalkBack reads it as one image named after the award,
+/// When the art fails to load, it falls back to GymMane's `medal.frag` disc
+/// in brass with the award's Phosphor glyph, in a static pose. Until that
+/// shader loads, or when it fails to, it paints a `surfaceRaised2` circle
+/// with a 3px `brass` rim and the glyph in `brass` (`inkSecondary` when
+/// [locked]). TalkBack reads it as one image named after the award,
 /// "locked" when [locked].
-class AwardMedal extends StatefulWidget {
+class AwardMedal extends StatelessWidget {
   const AwardMedal({
     super.key,
     required this.awardId,
@@ -90,6 +59,10 @@ class AwardMedal extends StatefulWidget {
   /// The fallback disc's rim width.
   static const double fallbackRim = 3;
 
+  /// The bundled art for award [awardId], the `_off` variant when [locked].
+  static String assetFor(String awardId, {bool locked = false}) =>
+      'assets/badges/$awardId${locked ? '_off' : ''}.webp';
+
   /// Loads the medal shader; tests swap it to make the load fail.
   @visibleForTesting
   static Future<ui.FragmentProgram> Function(String asset) debugLoadProgram =
@@ -100,10 +73,55 @@ class AwardMedal extends StatefulWidget {
   static void debugResetProgram() => _programOnce = null;
 
   @override
-  State<AwardMedal> createState() => _AwardMedalState();
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final title = AwardCopy.title(l10n, awardId);
+    return Semantics(
+      image: true,
+      label: locked ? l10n.gameAwardLockedSemantics(title) : title,
+      child: ExcludeSemantics(
+        child: SizedBox.square(
+          dimension: size,
+          child: Image.asset(
+            assetFor(awardId, locked: locked),
+            width: size,
+            height: size,
+            fit: BoxFit.contain,
+            filterQuality: FilterQuality.medium,
+            gaplessPlayback: true,
+            cacheWidth: (size * MediaQuery.devicePixelRatioOf(context)).round(),
+            // Until the art decodes, the plain disc shows, as it did before.
+            frameBuilder: (context, child, frame, wasSynchronouslyLoaded) =>
+                frame == null && !wasSynchronouslyLoaded
+                ? _FallbackDisc(awardId: awardId, size: size, locked: locked)
+                : child,
+            errorBuilder: (context, error, stackTrace) =>
+                _LiveMedal(awardId: awardId, size: size, locked: locked),
+          ),
+        ),
+      ),
+    );
+  }
 }
 
-class _AwardMedalState extends State<AwardMedal> {
+/// The placeholder for missing art: the live shader disc, or the fallback
+/// disc until (or instead of) the shader.
+class _LiveMedal extends StatefulWidget {
+  const _LiveMedal({
+    required this.awardId,
+    required this.size,
+    required this.locked,
+  });
+
+  final String awardId;
+  final double size;
+  final bool locked;
+
+  @override
+  State<_LiveMedal> createState() => _LiveMedalState();
+}
+
+class _LiveMedalState extends State<_LiveMedal> {
   ui.FragmentShader? _shader;
   ui.Image? _icon;
   ui.Image? _back;
@@ -115,7 +133,7 @@ class _AwardMedalState extends State<AwardMedal> {
   }
 
   @override
-  void didUpdateWidget(AwardMedal oldWidget) {
+  void didUpdateWidget(_LiveMedal oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.awardId != widget.awardId) {
       _icon = null;
@@ -129,8 +147,10 @@ class _AwardMedalState extends State<AwardMedal> {
       final program = await (_programOnce ??= AwardMedal.debugLoadProgram(
         _shaderAsset,
       ));
-      final icon = await _iconImage(AwardIcons.of(awardId));
-      final back = await _backImage();
+      final icon = await AwardMedalShaderPainter.iconImage(
+        AwardIcons.of(awardId),
+      );
+      final back = await AwardMedalShaderPainter.backImage();
       if (!mounted || widget.awardId != awardId) return;
       setState(() {
         _shader ??= program.fragmentShader();
@@ -150,33 +170,24 @@ class _AwardMedalState extends State<AwardMedal> {
 
   @override
   Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
-    final title = AwardCopy.title(l10n, widget.awardId);
     final shader = _shader;
     final icon = _icon;
     final back = _back;
-    return Semantics(
-      image: true,
-      label: widget.locked ? l10n.gameAwardLockedSemantics(title) : title,
-      child: ExcludeSemantics(
-        child: SizedBox.square(
-          dimension: widget.size,
-          child: shader == null || icon == null || back == null
-              ? _FallbackDisc(
-                  awardId: widget.awardId,
-                  size: widget.size,
-                  locked: widget.locked,
-                )
-              : RepaintBoundary(
-                  child: CustomPaint(
-                    painter: _MedalPainter(
-                      shader: shader,
-                      icon: icon,
-                      back: back,
-                      locked: widget.locked,
-                    ),
-                  ),
-                ),
+    if (shader == null || icon == null || back == null) {
+      return _FallbackDisc(
+        awardId: widget.awardId,
+        size: widget.size,
+        locked: widget.locked,
+      );
+    }
+    return RepaintBoundary(
+      child: CustomPaint(
+        size: Size.square(widget.size),
+        painter: AwardMedalShaderPainter(
+          shader: shader,
+          icon: icon,
+          back: back,
+          locked: widget.locked,
         ),
       ),
     );
@@ -212,18 +223,64 @@ class _FallbackDisc extends StatelessWidget {
   }
 }
 
-class _MedalPainter extends CustomPainter {
-  _MedalPainter({
+/// Paints `medal.frag` as a round brass medal with no gem, facing front at
+/// the resting tilt, at time 0.
+///
+/// It is the one source for both the live placeholder and the offline badge
+/// renderer (`tool/badge_art/render_badges_test.dart`). The bundled art is a
+/// snapshot: re-render it after changing the painter, palette or glyphs.
+class AwardMedalShaderPainter extends CustomPainter {
+  AwardMedalShaderPainter({
     required this.shader,
     required this.icon,
     required this.back,
     required this.locked,
   });
 
+  /// A shader from the `assets/shaders/medal.frag` program.
   final ui.FragmentShader shader;
+
+  /// The glyph, from [iconImage].
   final ui.Image icon;
+
+  /// The back face, from [backImage].
   final ui.Image back;
   final bool locked;
+
+  /// [icon] rasterised white on transparent, cached by code point.
+  static Future<ui.Image> iconImage(IconData icon) {
+    return _iconCache.putIfAbsent(icon.codePoint, () async {
+      const px = 384.0;
+      final recorder = ui.PictureRecorder();
+      final canvas = Canvas(recorder);
+      final painter = TextPainter(
+        text: TextSpan(
+          text: String.fromCharCode(icon.codePoint),
+          style: TextStyle(
+            fontSize: px * 0.84,
+            fontFamily: icon.fontFamily,
+            package: icon.fontPackage,
+            color: const Color(0xFFFFFFFF),
+            height: 1,
+          ),
+        ),
+        textDirection: TextDirection.ltr,
+      )..layout();
+      painter.paint(
+        canvas,
+        Offset((px - painter.width) / 2, (px - painter.height) / 2),
+      );
+      painter.dispose();
+      return recorder.endRecording().toImage(px.toInt(), px.toInt());
+    });
+  }
+
+  /// A 1×1 transparent image for the shader's (unseen) back face.
+  static Future<ui.Image> backImage() => _backOnce ??= () {
+    final recorder = ui.PictureRecorder();
+    Canvas(recorder);
+    return recorder.endRecording().toImage(1, 1);
+  }();
 
   int _rgb(int hex, int at) {
     var i = at;
@@ -258,6 +315,6 @@ class _MedalPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_MedalPainter old) =>
+  bool shouldRepaint(AwardMedalShaderPainter old) =>
       old.shader != shader || old.icon != icon || old.locked != locked;
 }
