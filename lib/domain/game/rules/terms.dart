@@ -18,6 +18,9 @@
 // through carry, as any correction does. Edits to counted rows (their
 // `occurredAt`, category or amount) still apply to every window.
 //
+// Award term (Story 4.4): [survivalHpRatio], the ratio a period closed with
+// on the survival ledger, so award rules never read an amount.
+//
 // XP dating (Story 4.2): [isDayOver] and [loggedDayCount]. Day-under-budget
 // XP for a date counts only once the date is over; day-logged XP counts
 // today at once. None of these terms is defined elsewhere, and none is
@@ -27,6 +30,7 @@ import '../../budget/model/budget.dart';
 import '../../budget/model/budget_limit.dart';
 import '../../budget/model/budget_reset.dart';
 import '../../budget/rules/budget_period.dart';
+import '../../budget/rules/hp_ratio.dart';
 import '../../budget/rules/max_hp.dart';
 import '../../budget/rules/net_spend.dart';
 import '../../budget/rules/period_limit.dart';
@@ -135,6 +139,63 @@ Money survivalHp(
   required Iterable<Transaction> ledger,
   required int periodStartDay,
   required Clock clock,
+}) => _survival(
+  budget,
+  period,
+  limits: limits,
+  resets: resets,
+  ledger: ledger,
+  periodStartDay: periodStartDay,
+  clock: clock,
+).hp;
+
+/// The HP ratio that [period] of [budget] closed with (AD-7, AD-8):
+/// `hpRatio(survivalHp, survivalMax)`, over the same grace-cut survival
+/// ledger and survival max HP as [survivalHp], clamped to [-1, 1] as AD-7's
+/// `hpRatio` is.
+///
+/// It is negative iff [survivalHp] is below 0. With a survival max HP of 0 it
+/// is -1 when [survivalHp] is negative, else 0. It lets award rules read how
+/// a period closed without reading an amount.
+///
+/// Precondition: [period] must be one returned by `budgetPeriodAt` for the
+/// same [budget], [resets], [periodStartDay] and [clock].
+///
+/// Throws [StateError] when a needed limit version is missing.
+double survivalHpRatio(
+  Budget budget,
+  TimeRange period, {
+  required Iterable<BudgetLimit> limits,
+  required Iterable<BudgetReset> resets,
+  required Iterable<Transaction> ledger,
+  required int periodStartDay,
+  required Clock clock,
+}) {
+  final survival = _survival(
+    budget,
+    period,
+    limits: limits,
+    resets: resets,
+    ledger: ledger,
+    periodStartDay: periodStartDay,
+    clock: clock,
+  );
+  return hpRatio(survival.hp, survival.max);
+}
+
+/// The survival max HP of [period] ([_survivalMax]) and its HP
+/// (`max − netSpend`), both over the rows of [ledger] whose game time is
+/// before `graceEnd(period)`. Shared by [survivalHp] and [survivalHpRatio].
+///
+/// Throws [StateError] when a needed limit version is missing.
+({Money max, Money hp}) _survival(
+  Budget budget,
+  TimeRange period, {
+  required Iterable<BudgetLimit> limits,
+  required Iterable<BudgetReset> resets,
+  required Iterable<Transaction> ledger,
+  required int periodStartDay,
+  required Clock clock,
 }) {
   final cutoff = graceEnd(period, clock);
   final survivalLedger = [
@@ -151,7 +212,10 @@ Money survivalHp(
     periodStartDay: periodStartDay,
     clock: clock,
   );
-  return survivalMax - netSpend(budget, period, survivalLedger);
+  return (
+    max: survivalMax,
+    hp: survivalMax - netSpend(budget, period, survivalLedger),
+  );
 }
 
 /// Whether [period] of [budget] was survived at [nowUtcMs] (AD-8).

@@ -3,10 +3,13 @@ import 'package:budgetmane/data/platform/platform_channel_client.dart';
 import 'package:budgetmane/data/repositories/settings_repository.dart';
 import 'package:budgetmane/data/sms/sms_channel_client.dart';
 import 'package:budgetmane/domain/ledger/model/category_seed.dart';
+import 'package:budgetmane/domain/ledger/model/transaction_direction.dart';
+import 'package:budgetmane/domain/money/model/money.dart';
 import 'package:budgetmane/domain/parsing/model/banks.dart';
 import 'package:budgetmane/domain/settings/model/app_settings.dart';
 import 'package:budgetmane/main.dart';
 import 'package:budgetmane/state/settings/settings_provider.dart';
+import 'package:budgetmane/state/transactions/transactions_provider.dart';
 import 'package:budgetmane/ui/shell/registrations.dart';
 import 'package:budgetmane/ui/theme/category_icons.dart';
 import 'package:budgetmane/ui/theme/category_palette.dart';
@@ -120,6 +123,32 @@ void main() {
     final container = (await bootstrap(db)).container;
     addTearDown(container.dispose);
     expect(container.read(settingsProvider).theme, ThemeChoice.dark);
+  });
+
+  test('bootstrap unlocks first-log when a transaction is added', () async {
+    final container = (await bootstrap(db)).container;
+    addTearDown(container.dispose);
+    final food = (await db.select(db.categories).get()).first;
+    final now = DateTime.now().millisecondsSinceEpoch;
+    await container
+        .read(transactionRepositoryProvider)
+        .addManual(
+          direction: TransactionDirection.debit,
+          amount: Money(100, 'INR'),
+          merchant: 'Shop',
+          categoryId: food.id,
+          occurredAt: now,
+          createdAtUtcMs: now,
+        );
+
+    final deadline = DateTime.now().add(const Duration(seconds: 5));
+    var ids = <String>[];
+    while (DateTime.now().isBefore(deadline)) {
+      ids = [for (final r in await db.select(db.awardUnlocks).get()) r.awardId];
+      if (ids.isNotEmpty) break;
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+    }
+    expect(ids, ['first-log']);
   });
 
   test('bootstrap starts SMS listener recovery once', () async {
