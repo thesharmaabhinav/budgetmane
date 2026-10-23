@@ -1651,5 +1651,144 @@
         "example": "Survivor"
       }
     }
+  },
+  "gameTotalXp": "{total} XP total",
+  "@gameTotalXp": {
+    "description": "The total XP earned, in the You tab's Progress section.",
+    "placeholders": {
+      "total": {
+        "type": "int",
+        "format": "decimalPattern",
+        "example": "3,200"
+      }
+    }
+  },
+  "gameYouProgressSemantics": "{xp}, {total} XP total",
+  "@gameYouProgressSemantics": {
+    "description": "TalkBack label of the You tab's Progress section: the XP header sentence, then the total XP.",
+    "placeholders": {
+      "xp": {
+        "type": "String",
+        "example": "Level 8, 400 of 800 XP to level 9, 12-day logging streak"
+      },
+      "total": {
+        "type": "int",
+        "format": "decimalPattern",
+        "example": "3,200"
+      }
+    }
+  },
+  "gameAwardsTitle": "Awards",
+  "@gameAwardsTitle": {
+    "description": "Title of the Awards screen and heading of the awards preview on the You tab."
+  },
+  "gameAwardsCount": "{unlocked} of {total} unlocked",
+  "@gameAwardsCount": {
+    "description": "How many awards are unlocked, in the awards preview on the You tab.",
+    "placeholders": {
+      "unlocked": {
+        "type": "int",
+        "format": "decimalPattern",
+        "example": "3"
+      },
+      "total": {
+        "type": "int",
+        "format": "decimalPattern",
+        "example": "18"
+      }
+    }
+  },
+  "gameAwardsNewCount": "{count, plural, =1{1 new} other{{count} new}}",
+  "@gameAwardsNewCount": {
+    "description": "TalkBack clause: how many awards unlocked since the Awards screen last opened.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern",
+        "example": "2"
+      }
+    }
+  },
+  "gameAwardNew": "new",
+  "@gameAwardNew": {
+    "description": "TalkBack label of the copper dot that marks an award unlocked since the Awards screen last opened."
+  },
+  "gameAwardUnlockedOn": "Unlocked {date}",
+  "@gameAwardUnlockedOn": {
+    "description": "When an award unlocked, under its title on the Awards screen.",
+    "placeholders": {
+      "date": {
+        "type": "String",
+        "example": "Oct 23, 2026"
+      }
+    }
+  },
+  "gameAwardsPreviewSemantics": "Awards, {unlocked} of {total} unlocked",
+  "@gameAwardsPreviewSemantics": {
+    "description": "TalkBack label of the awards preview card on the You tab, which opens the Awards screen.",
+    "placeholders": {
+      "unlocked": {
+        "type": "int",
+        "format": "decimalPattern",
+        "example": "3"
+      },
+      "total": {
+        "type": "int",
+        "format": "decimalPattern",
+        "example": "18"
+      }
+    }
+  },
+  "gameAwardsPreviewNewSemantics": "{preview}, {newCount}",
+  "@gameAwardsPreviewNewSemantics": {
+    "description": "TalkBack label of the awards preview card when some awards are new: the preview label, then the new count.",
+    "placeholders": {
+      "preview": {
+        "type": "String",
+        "example": "Awards, 3 of 18 unlocked"
+      },
+      "newCount": {
+        "type": "String",
+        "example": "2 new"
+      }
+    }
+  },
+  "gameAwardTileNewSemantics": "{tile}, new",
+  "@gameAwardTileNewSemantics": {
+    "description": "TalkBack label of an award on the Awards screen that unlocked since the screen last opened.",
+    "placeholders": {
+      "tile": {
+        "type": "String",
+        "example": "Survivor, unlocked Oct 23, 2026"
+      }
+    }
+  },
+  "gameAwardTileUnlockedSemantics": "{title}, unlocked {date}",
+  "@gameAwardTileUnlockedSemantics": {
+    "description": "TalkBack label of an unlocked award on the Awards screen.",
+    "placeholders": {
+      "title": {
+        "type": "String",
+        "example": "Survivor"
+      },
+      "date": {
+        "type": "String",
+        "example": "Oct 23, 2026"
+      }
+    }
+  },
+  "gameAwardTileLockedSemantics": "{title}, locked, {condition}",
+  "@gameAwardTileLockedSemantics": {
+    "description": "TalkBack label of an award not yet unlocked on the Awards screen: its title, then how to unlock it.",
+    "placeholders": {
+      "title": {
+        "type": "String",
+        "example": "Survivor"
+      },
+      "condition": {
+        "type": "String",
+        "example": "Survived a full budget period"
+      }
+    }
   }
 }

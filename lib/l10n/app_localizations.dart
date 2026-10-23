@@ -1743,6 +1743,78 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{name}, locked'**
   String gameAwardLockedSemantics(String name);
+
+  /// The total XP earned, in the You tab's Progress section.
+  ///
+  /// In en, this message translates to:
+  /// **'{total} XP total'**
+  String gameTotalXp(int total);
+
+  /// TalkBack label of the You tab's Progress section: the XP header sentence, then the total XP.
+  ///
+  /// In en, this message translates to:
+  /// **'{xp}, {total} XP total'**
+  String gameYouProgressSemantics(String xp, int total);
+
+  /// Title of the Awards screen and heading of the awards preview on the You tab.
+  ///
+  /// In en, this message translates to:
+  /// **'Awards'**
+  String get gameAwardsTitle;
+
+  /// How many awards are unlocked, in the awards preview on the You tab.
+  ///
+  /// In en, this message translates to:
+  /// **'{unlocked} of {total} unlocked'**
+  String gameAwardsCount(int unlocked, int total);
+
+  /// TalkBack clause: how many awards unlocked since the Awards screen last opened.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 new} other{{count} new}}'**
+  String gameAwardsNewCount(int count);
+
+  /// TalkBack label of the copper dot that marks an award unlocked since the Awards screen last opened.
+  ///
+  /// In en, this message translates to:
+  /// **'new'**
+  String get gameAwardNew;
+
+  /// When an award unlocked, under its title on the Awards screen.
+  ///
+  /// In en, this message translates to:
+  /// **'Unlocked {date}'**
+  String gameAwardUnlockedOn(String date);
+
+  /// TalkBack label of the awards preview card on the You tab, which opens the Awards screen.
+  ///
+  /// In en, this message translates to:
+  /// **'Awards, {unlocked} of {total} unlocked'**
+  String gameAwardsPreviewSemantics(int unlocked, int total);
+
+  /// TalkBack label of the awards preview card when some awards are new: the preview label, then the new count.
+  ///
+  /// In en, this message translates to:
+  /// **'{preview}, {newCount}'**
+  String gameAwardsPreviewNewSemantics(String preview, String newCount);
+
+  /// TalkBack label of an award on the Awards screen that unlocked since the screen last opened.
+  ///
+  /// In en, this message translates to:
+  /// **'{tile}, new'**
+  String gameAwardTileNewSemantics(String tile);
+
+  /// TalkBack label of an unlocked award on the Awards screen.
+  ///
+  /// In en, this message translates to:
+  /// **'{title}, unlocked {date}'**
+  String gameAwardTileUnlockedSemantics(String title, String date);
+
+  /// TalkBack label of an award not yet unlocked on the Awards screen: its title, then how to unlock it.
+  ///
+  /// In en, this message translates to:
+  /// **'{title}, locked, {condition}'**
+  String gameAwardTileLockedSemantics(String title, String condition);
 }
 
 class _AppLocalizationsDelegate

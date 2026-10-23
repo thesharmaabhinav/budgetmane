@@ -1,5 +1,6 @@
 import 'package:phosphoricons_flutter/phosphoricons_flutter.dart';
 
+import '../screens/awards/register_awards.dart';
 import '../screens/budgets/register_budgets.dart';
 import '../screens/categories/register_categories.dart';
 import '../screens/home/home_screen.dart';
@@ -72,6 +73,7 @@ AppRegistrations buildRegistrations({bool smsCapture = false}) {
   registerBudgets(r);
   registerInbox(r);
   registerYou(r);
+  registerAwards(r);
   registerCategories(r);
   registerSenders(r);
   registerSettings(r);

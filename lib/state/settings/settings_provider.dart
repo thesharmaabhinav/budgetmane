@@ -77,6 +77,11 @@ class SettingsNotifier extends Notifier<AppSettings> {
   Future<void> markNotificationAccessAsked() =>
       _commit((s) => s.copyWith(notificationAccessAsked: true));
 
+  /// Records that the Awards screen opened at [atUtcMs] (UTC epoch ms), so
+  /// unlocks up to then are no longer "NEW". Only `AwardsScreen` calls it.
+  Future<void> markAwardsShelfOpened(int atUtcMs) =>
+      _commit((s) => s.copyWith(awardsShelfOpenedAt: atUtcMs));
+
   /// Loads first if needed (a failed load writes nothing and rethrows), then
   /// applies [change] to the current state, saves, and only then assigns it.
   Future<void> _commit(AppSettings Function(AppSettings) change) async {

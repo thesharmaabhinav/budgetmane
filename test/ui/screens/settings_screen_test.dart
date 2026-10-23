@@ -73,6 +73,12 @@ void main() {
     await pumpApp(tester);
     await tester.tap(find.text(l10n.appTabYou));
     await tester.pumpAndSettle();
+    // Progress and Awards sit above it; at large text it starts below the fold.
+    await Scrollable.ensureVisible(
+      tester.element(find.text(l10n.appYouSettings)),
+      alignment: 0.5,
+    );
+    await tester.pumpAndSettle();
     await tester.tap(find.text(l10n.appYouSettings));
     await tester.pumpAndSettle();
   }
@@ -101,6 +107,12 @@ void main() {
     expect(find.byType(YouScreen), findsOneWidget);
     expect(find.text(l10n.appYouSettings), findsOneWidget);
 
+    // Progress and Awards sit above it; at large text it starts below the fold.
+    await Scrollable.ensureVisible(
+      tester.element(find.text(l10n.appYouSettings)),
+      alignment: 0.5,
+    );
+    await tester.pumpAndSettle();
     await tester.tap(find.text(l10n.appYouSettings));
     await tester.pumpAndSettle();
     expect(find.byType(SettingsScreen), findsOneWidget);
@@ -298,6 +310,12 @@ void main() {
       await tester.pumpAndSettle();
       await checkGuidelines(tester);
 
+      // Progress and Awards sit above it; at large text it starts below the fold.
+      await Scrollable.ensureVisible(
+        tester.element(find.text(l10n.appYouSettings)),
+        alignment: 0.5,
+      );
+      await tester.pumpAndSettle();
       await tester.tap(find.text(l10n.appYouSettings));
       await tester.pumpAndSettle();
       await checkGuidelines(tester);

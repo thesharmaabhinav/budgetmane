@@ -142,6 +142,63 @@ void main() {
     });
   });
 
+  group('watchAll', () {
+    test('every row in catalog order, with seenAt', () async {
+      await repository.unlock(['level-5'], 1000);
+      await repository.unlock(['survivor', 'first-log'], 3000);
+      await repository.markSeen(['survivor'], 4000);
+      expect(await repository.watchAll().first, [
+        const AwardUnlock(awardId: 'first-log', unlockedAt: 3000),
+        const AwardUnlock(
+          awardId: 'survivor',
+          unlockedAt: 3000,
+          seenAt: 4000,
+        ),
+        const AwardUnlock(awardId: 'level-5', unlockedAt: 1000),
+      ]);
+    });
+
+    test('a row outside the catalog sorts last', () async {
+      await repository.unlock(['level-30'], 1000);
+      // A retired id, written straight to the throwaway test database.
+      await db.customStatement(
+        "INSERT INTO award_unlocks (award_id, unlocked_at) "
+        "VALUES ('retired-award', 500)",
+      );
+      final ids = [
+        for (final u in await repository.watchAll().first) u.awardId,
+      ];
+      expect(ids, ['level-30', 'retired-award']);
+    });
+
+    test('re-emits on each unlock', () async {
+      final emissions = <List<String>>[];
+      final sub = repository.watchAll().listen(
+        (rows) => emissions.add([for (final r in rows) r.awardId]),
+      );
+      addTearDown(sub.cancel);
+      await pumpEventQueue();
+      await repository.unlock(['survivor'], 1000);
+      await pumpEventQueue();
+      await repository.unlock(['first-log'], 2000);
+      await pumpEventQueue();
+      expect(emissions, [
+        isEmpty,
+        ['survivor'],
+        ['first-log', 'survivor'],
+      ]);
+    });
+
+    test('storage failures become DataError', () async {
+      // Fault injection on the throwaway in-memory test database only.
+      await db.customStatement('DROP TABLE award_unlocks');
+      await expectLater(
+        repository.watchAll().first,
+        throwsA(isA<DataError>()),
+      );
+    });
+  });
+
   test('AwardUnlock has value equality', () {
     const a = AwardUnlock(awardId: 'x', unlockedAt: 1, seenAt: 2);
     expect(a, const AwardUnlock(awardId: 'x', unlockedAt: 1, seenAt: 2));

@@ -540,6 +540,12 @@ void main() {
     Future<void> openSettings(WidgetTester tester) async {
       await tester.tap(inPill(find.text(l10n.appTabYou)));
       await tester.pumpAndSettle();
+      // Progress and Awards sit above it; at large text it starts below the fold.
+      await Scrollable.ensureVisible(
+        tester.element(find.text(l10n.appYouSettings)),
+        alignment: 0.5,
+      );
+      await tester.pumpAndSettle();
       await tester.tap(find.text(l10n.appYouSettings));
       await tester.pumpAndSettle();
       expect(find.byType(SettingsScreen), findsOneWidget);

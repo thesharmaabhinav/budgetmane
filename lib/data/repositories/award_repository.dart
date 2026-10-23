@@ -75,18 +75,38 @@ class AwardRepository {
                 AwardUnlock(awardId: r.awardId, unlockedAt: r.unlockedAt),
             ]..sort(_byUnlockThenCatalog),
           )
-          .transform(
-            StreamTransformer.fromHandlers(
-              handleError: (error, stackTrace, sink) => sink.addError(
-                error is Exception &&
-                        error is! DataError &&
-                        error is! DomainError
-                    ? DataError(error, stackTrace)
-                    : error,
-                stackTrace,
-              ),
+          .transform(_dataErrors());
+
+  /// Every unlock, ordered by the id's index in `GameCatalog.awardIds`
+  /// (ids outside the catalog last, by id). Re-emitted whenever
+  /// `award_unlocks` changes.
+  ///
+  /// A storage failure reaches subscribers as a [DataError].
+  Stream<List<AwardUnlock>> watchAll() => _db
+      .select(_db.awardUnlocks)
+      .watch()
+      .map(
+        (rows) => [
+          for (final r in rows)
+            AwardUnlock(
+              awardId: r.awardId,
+              unlockedAt: r.unlockedAt,
+              seenAt: r.seenAt,
             ),
-          );
+        ]..sort(_byCatalog),
+      )
+      .transform(_dataErrors());
+
+  /// Rethrows stream errors that are storage exceptions as [DataError].
+  static StreamTransformer<List<AwardUnlock>, List<AwardUnlock>>
+  _dataErrors() => StreamTransformer.fromHandlers(
+    handleError: (error, stackTrace, sink) => sink.addError(
+      error is Exception && error is! DataError && error is! DomainError
+          ? DataError(error, stackTrace)
+          : error,
+      stackTrace,
+    ),
+  );
 
   /// Sets `seenAt` to [seenAt] (UTC epoch ms) on each of [ids] whose
   /// `seenAt` is still null, in one transaction. An already-seen row keeps
@@ -109,6 +129,13 @@ class AwardRepository {
     final byTime = a.unlockedAt.compareTo(b.unlockedAt);
     if (byTime != 0) return byTime;
     return _catalogIndex(a.awardId).compareTo(_catalogIndex(b.awardId));
+  }
+
+  static int _byCatalog(AwardUnlock a, AwardUnlock b) {
+    final byIndex = _catalogIndex(a.awardId)
+        .compareTo(_catalogIndex(b.awardId));
+    if (byIndex != 0) return byIndex;
+    return a.awardId.compareTo(b.awardId);
   }
 
   /// The id's index in `GameCatalog.awardIds`; an unknown id sorts last.
