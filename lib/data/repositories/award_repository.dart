@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:drift/drift.dart';
 
 import '../../domain/errors/model/domain_error.dart';
@@ -9,8 +11,8 @@ import '../errors/data_error.dart';
 /// The only writer of the `award_unlocks` table (AD-3, AD-8).
 ///
 /// Unlocks are sticky: inserting an id that is already unlocked is a no-op
-/// that keeps its first `unlockedAt`, and nothing here deletes or updates a
-/// row.
+/// that keeps its first `unlockedAt`, and nothing here deletes a row. The
+/// only update is [markSeen], which stamps `seenAt` once.
 class AwardRepository {
   AwardRepository(this._db);
 
@@ -57,6 +59,62 @@ class AwardRepository {
         });
       }),
     );
+  }
+
+  /// The unlocks whose celebration has not been dismissed (`seenAt` null),
+  /// ordered by `unlockedAt`, then by the id's index in
+  /// `GameCatalog.awardIds`. Re-emitted whenever `award_unlocks` changes.
+  ///
+  /// A storage failure reaches subscribers as a [DataError].
+  Stream<List<AwardUnlock>> watchUnseen() =>
+      (_db.select(_db.awardUnlocks)..where((t) => t.seenAt.isNull()))
+          .watch()
+          .map(
+            (rows) => [
+              for (final r in rows)
+                AwardUnlock(awardId: r.awardId, unlockedAt: r.unlockedAt),
+            ]..sort(_byUnlockThenCatalog),
+          )
+          .transform(
+            StreamTransformer.fromHandlers(
+              handleError: (error, stackTrace, sink) => sink.addError(
+                error is Exception &&
+                        error is! DataError &&
+                        error is! DomainError
+                    ? DataError(error, stackTrace)
+                    : error,
+                stackTrace,
+              ),
+            ),
+          );
+
+  /// Sets `seenAt` to [seenAt] (UTC epoch ms) on each of [ids] whose
+  /// `seenAt` is still null, in one transaction. An already-seen row keeps
+  /// its first `seenAt`; an id with no row is ignored.
+  ///
+  /// Throws [DataError] when the write fails; nothing is written then.
+  Future<void> markSeen(Iterable<String> ids, int seenAt) async {
+    final wanted = ids.toSet();
+    if (wanted.isEmpty) return;
+    await _guard(
+      () => _db.transaction(() async {
+        await (_db.update(_db.awardUnlocks)
+              ..where((t) => t.awardId.isIn(wanted) & t.seenAt.isNull()))
+            .write(AwardUnlocksCompanion(seenAt: Value(seenAt)));
+      }),
+    );
+  }
+
+  static int _byUnlockThenCatalog(AwardUnlock a, AwardUnlock b) {
+    final byTime = a.unlockedAt.compareTo(b.unlockedAt);
+    if (byTime != 0) return byTime;
+    return _catalogIndex(a.awardId).compareTo(_catalogIndex(b.awardId));
+  }
+
+  /// The id's index in `GameCatalog.awardIds`; an unknown id sorts last.
+  static int _catalogIndex(String id) {
+    final i = GameCatalog.awardIds.indexOf(id);
+    return i < 0 ? GameCatalog.awardIds.length : i;
   }
 
   /// Runs [body], rethrowing storage exceptions as [DataError]. Dart

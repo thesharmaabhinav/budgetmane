@@ -10,6 +10,7 @@ class PrimaryButton extends StatelessWidget {
     super.key,
     required this.label,
     required this.onPressed,
+    this.autofocus = false,
   });
 
   static const double height = 52;
@@ -17,11 +18,15 @@ class PrimaryButton extends StatelessWidget {
   final String label;
   final VoidCallback? onPressed;
 
+  /// Whether the button takes focus when it first shows.
+  final bool autofocus;
+
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
     return FilledButton(
       onPressed: onPressed,
+      autofocus: autofocus,
       style: FilledButton.styleFrom(
         backgroundColor: colors.ember,
         foregroundColor: colors.onEmber,

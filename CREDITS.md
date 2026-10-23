@@ -42,6 +42,19 @@ GNU GPLv3, the same license as BudgetMane:
   `_prefRow` and `_choiceSheet`: a `label-caps` header over a rounded card,
   icon / label / value / caret rows at least 52 high, and a choice sheet with
   the current option checked), re-styled with BudgetMane's tokens.
+- `assets/shaders/medal.frag`: GymMane's `assets/shaders/medal.frag`,
+  unchanged apart from a provenance comment.
+- `lib/ui/widgets/award_medal.dart`: `_MedalPainter` (uniform order, gamma
+  2.2 colors) and `_iconImage` from `lib/widgets/medal.dart`, painted in one
+  static pose (no ticker, spin or drag) with a single brass palette, a round
+  shape and no gem; `MedalSpin` and the back-face text were left out.
+- `lib/ui/overlays/award_celebration.dart` and
+  `lib/ui/overlays/celebration_host.dart`: the `AwardCelebration` layout
+  (scrim, medal scale, staggered `_fade`) and the confetti (`_Bit`,
+  `_seedBits`, `_ConfettiPainter`) from `lib/widgets/award_celebration.dart`,
+  and the 4s / 6s celebration queue timing from `lib/app/app_shell.dart`;
+  the celebration is a root-navigator route, the confetti uses theme colors,
+  and the save card, signature, profile and gallery were left out.
 - `.github/workflows/build.yml` (`repro-build`): the `sed` patch that adds
   `--build-id=none` to the `-Wl,` link options in `jni`'s `CMakeLists.txt`,
   from GymMane's `.github/workflows/build-apk.yml`, so `libdartjni.so` builds
