@@ -54,6 +54,9 @@ flutter:
   generate: true
   default-flavor: fdroid
 
+  assets:
+    - assets/badges/
+
   shaders:
     - assets/shaders/medal.frag
 
