@@ -69,6 +69,79 @@ void main() {
     );
   });
 
+  group('watchUnseen and markSeen', () {
+    test('orders by unlockedAt, then by catalog index', () async {
+      await repository.unlock(['level-5', 'first-log'], 2000);
+      await repository.unlock(['survivor'], 1000);
+      await repository.unlock(['first-budget'], 2000);
+      expect(await repository.watchUnseen().first, [
+        const AwardUnlock(awardId: 'survivor', unlockedAt: 1000),
+        const AwardUnlock(awardId: 'first-log', unlockedAt: 2000),
+        const AwardUnlock(awardId: 'first-budget', unlockedAt: 2000),
+        const AwardUnlock(awardId: 'level-5', unlockedAt: 2000),
+      ]);
+    });
+
+    test('re-emits after unlock and after markSeen', () async {
+      final emissions = <List<String>>[];
+      final sub = repository.watchUnseen().listen(
+        (list) => emissions.add([for (final u in list) u.awardId]),
+      );
+      addTearDown(sub.cancel);
+      await pumpEventQueue();
+      await repository.unlock(['first-log', 'survivor'], 1000);
+      await pumpEventQueue();
+      await repository.markSeen(['first-log'], 5000);
+      await pumpEventQueue();
+      expect(emissions, [
+        <String>[],
+        ['first-log', 'survivor'],
+        ['survivor'],
+      ]);
+    });
+
+    test('markSeen keeps the first seenAt and ignores unknown ids', () async {
+      await repository.unlock(['first-log', 'survivor'], 1000);
+      await repository.markSeen(['first-log', 'not-an-award', 'level-5'], 5000);
+      await repository.markSeen(['first-log', 'survivor'], 9000);
+      expect(
+        await repository.all(),
+        unorderedEquals([
+          const AwardUnlock(
+            awardId: 'first-log',
+            unlockedAt: 1000,
+            seenAt: 5000,
+          ),
+          const AwardUnlock(
+            awardId: 'survivor',
+            unlockedAt: 1000,
+            seenAt: 9000,
+          ),
+        ]),
+      );
+      expect(await repository.watchUnseen().first, isEmpty);
+    });
+
+    test('markSeen with no ids writes nothing', () async {
+      await repository.unlock(['first-log'], 1000);
+      await repository.markSeen(const [], 5000);
+      expect(await repository.watchUnseen().first, hasLength(1));
+    });
+
+    test('storage failures become DataError', () async {
+      // Fault injection on the throwaway in-memory test database only.
+      await db.customStatement('DROP TABLE award_unlocks');
+      await expectLater(
+        repository.watchUnseen().first,
+        throwsA(isA<DataError>()),
+      );
+      await expectLater(
+        repository.markSeen(['first-log'], 1),
+        throwsA(isA<DataError>()),
+      );
+    });
+  });
+
   test('AwardUnlock has value equality', () {
     const a = AwardUnlock(awardId: 'x', unlockedAt: 1, seenAt: 2);
     expect(a, const AwardUnlock(awardId: 'x', unlockedAt: 1, seenAt: 2));

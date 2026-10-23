@@ -1593,6 +1593,156 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{xp}, {streak}'**
   String gameXpSemanticsWithStreak(String xp, String streak);
+
+  /// Name of the first-log award.
+  ///
+  /// In en, this message translates to:
+  /// **'First log'**
+  String get gameAwardFirstLogTitle;
+
+  /// Unlock condition of the first-log award, shown under its name.
+  ///
+  /// In en, this message translates to:
+  /// **'Logged your first transaction'**
+  String get gameAwardFirstLogCondition;
+
+  /// Name of the first-budget award.
+  ///
+  /// In en, this message translates to:
+  /// **'First budget'**
+  String get gameAwardFirstBudgetTitle;
+
+  /// Unlock condition of the first-budget award, shown under its name.
+  ///
+  /// In en, this message translates to:
+  /// **'Created your first budget'**
+  String get gameAwardFirstBudgetCondition;
+
+  /// Name of the first-sms award.
+  ///
+  /// In en, this message translates to:
+  /// **'First import'**
+  String get gameAwardFirstSmsTitle;
+
+  /// Unlock condition of the first-sms award, shown under its name.
+  ///
+  /// In en, this message translates to:
+  /// **'Imported a transaction from a bank SMS'**
+  String get gameAwardFirstSmsCondition;
+
+  /// Name of a log-streak award: the number of consecutive days with a logged transaction it needs.
+  ///
+  /// In en, this message translates to:
+  /// **'{count}-day streak'**
+  String gameAwardLogStreakTitle(int count);
+
+  /// Unlock condition of a log-streak award, shown under its name.
+  ///
+  /// In en, this message translates to:
+  /// **'Logged something {count} days in a row'**
+  String gameAwardLogStreakCondition(int count);
+
+  /// Name of the survivor award.
+  ///
+  /// In en, this message translates to:
+  /// **'Survivor'**
+  String get gameAwardSurvivorTitle;
+
+  /// Unlock condition of the survivor award, shown under its name.
+  ///
+  /// In en, this message translates to:
+  /// **'Survived a full budget period'**
+  String get gameAwardSurvivorCondition;
+
+  /// Name of a period-streak award: the number of consecutive survived periods it needs.
+  ///
+  /// In en, this message translates to:
+  /// **'{count}-period streak'**
+  String gameAwardPeriodStreakTitle(int count);
+
+  /// Unlock condition of a period-streak award, shown under its name.
+  ///
+  /// In en, this message translates to:
+  /// **'One budget survived {count} periods in a row'**
+  String gameAwardPeriodStreakCondition(int count);
+
+  /// Name of the untouched award.
+  ///
+  /// In en, this message translates to:
+  /// **'Untouched'**
+  String get gameAwardUntouchedTitle;
+
+  /// Unlock condition of the untouched award, shown under its name.
+  ///
+  /// In en, this message translates to:
+  /// **'Survived a period with at least half its HP left'**
+  String get gameAwardUntouchedCondition;
+
+  /// Name of the comeback award.
+  ///
+  /// In en, this message translates to:
+  /// **'Comeback'**
+  String get gameAwardComebackTitle;
+
+  /// Unlock condition of the comeback award, shown under its name.
+  ///
+  /// In en, this message translates to:
+  /// **'Survived a period right after one that ended in debt'**
+  String get gameAwardComebackCondition;
+
+  /// Name of the full-house award.
+  ///
+  /// In en, this message translates to:
+  /// **'Full house'**
+  String get gameAwardFullHouseTitle;
+
+  /// Unlock condition of the full-house award, shown under its name.
+  ///
+  /// In en, this message translates to:
+  /// **'3 or more budgets all survived the same period'**
+  String get gameAwardFullHouseCondition;
+
+  /// Name of a level award: the level it needs.
+  ///
+  /// In en, this message translates to:
+  /// **'Level {level}'**
+  String gameAwardLevelTitle(int level);
+
+  /// Unlock condition of a level award, shown under its name.
+  ///
+  /// In en, this message translates to:
+  /// **'Reached level {level}'**
+  String gameAwardLevelCondition(int level);
+
+  /// Heading over the award name on the award celebration.
+  ///
+  /// In en, this message translates to:
+  /// **'Award unlocked'**
+  String get gameAwardUnlocked;
+
+  /// TalkBack announcement when an award celebration shows.
+  ///
+  /// In en, this message translates to:
+  /// **'Award unlocked: {name}'**
+  String gameAwardUnlockedSemantics(String name);
+
+  /// Heading of the celebration that shows several new awards at once; also its TalkBack announcement.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 award unlocked} other{{count} awards unlocked}}'**
+  String gameAwardsUnlockedSummary(int count);
+
+  /// Button that closes the award celebration.
+  ///
+  /// In en, this message translates to:
+  /// **'Nice'**
+  String get gameAwardDismiss;
+
+  /// TalkBack label of a medal for an award not yet unlocked.
+  ///
+  /// In en, this message translates to:
+  /// **'{name}, locked'**
+  String gameAwardLockedSemantics(String name);
 }
 
 class _AppLocalizationsDelegate

@@ -17,6 +17,7 @@ import 'state/sms/sms_capture_available_provider.dart';
 import 'state/sms/sms_import_notifier.dart';
 import 'state/sms/sms_sender_mirror_provider.dart';
 import 'ui/animation/damage_queue.dart';
+import 'ui/overlays/celebration_host.dart';
 import 'ui/screens/onboarding/onboarding_screen.dart';
 import 'ui/screens/sms/sms_import_feedback.dart';
 import 'ui/shell/app_shell.dart';
@@ -124,7 +125,11 @@ class BudgetManeApp extends ConsumerWidget {
       },
       home: onboarded
           ? SmsImportFeedback(
-              child: DamageScope(child: AppShell(registrations: registrations)),
+              child: DamageScope(
+                child: CelebrationHost(
+                  child: AppShell(registrations: registrations),
+                ),
+              ),
             )
           : OnboardingScreen(steps: registrations.onboarding.steps),
     );

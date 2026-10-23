@@ -1490,5 +1490,166 @@
         "example": "12-day logging streak"
       }
     }
+  },
+  "gameAwardFirstLogTitle": "First log",
+  "@gameAwardFirstLogTitle": {
+    "description": "Name of the first-log award."
+  },
+  "gameAwardFirstLogCondition": "Logged your first transaction",
+  "@gameAwardFirstLogCondition": {
+    "description": "Unlock condition of the first-log award, shown under its name."
+  },
+  "gameAwardFirstBudgetTitle": "First budget",
+  "@gameAwardFirstBudgetTitle": {
+    "description": "Name of the first-budget award."
+  },
+  "gameAwardFirstBudgetCondition": "Created your first budget",
+  "@gameAwardFirstBudgetCondition": {
+    "description": "Unlock condition of the first-budget award, shown under its name."
+  },
+  "gameAwardFirstSmsTitle": "First import",
+  "@gameAwardFirstSmsTitle": {
+    "description": "Name of the first-sms award."
+  },
+  "gameAwardFirstSmsCondition": "Imported a transaction from a bank SMS",
+  "@gameAwardFirstSmsCondition": {
+    "description": "Unlock condition of the first-sms award, shown under its name."
+  },
+  "gameAwardLogStreakTitle": "{count}-day streak",
+  "@gameAwardLogStreakTitle": {
+    "description": "Name of a log-streak award: the number of consecutive days with a logged transaction it needs.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern",
+        "example": "7"
+      }
+    }
+  },
+  "gameAwardLogStreakCondition": "Logged something {count} days in a row",
+  "@gameAwardLogStreakCondition": {
+    "description": "Unlock condition of a log-streak award, shown under its name.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern",
+        "example": "7"
+      }
+    }
+  },
+  "gameAwardSurvivorTitle": "Survivor",
+  "@gameAwardSurvivorTitle": {
+    "description": "Name of the survivor award."
+  },
+  "gameAwardSurvivorCondition": "Survived a full budget period",
+  "@gameAwardSurvivorCondition": {
+    "description": "Unlock condition of the survivor award, shown under its name."
+  },
+  "gameAwardPeriodStreakTitle": "{count}-period streak",
+  "@gameAwardPeriodStreakTitle": {
+    "description": "Name of a period-streak award: the number of consecutive survived periods it needs.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern",
+        "example": "3"
+      }
+    }
+  },
+  "gameAwardPeriodStreakCondition": "One budget survived {count} periods in a row",
+  "@gameAwardPeriodStreakCondition": {
+    "description": "Unlock condition of a period-streak award, shown under its name.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern",
+        "example": "3"
+      }
+    }
+  },
+  "gameAwardUntouchedTitle": "Untouched",
+  "@gameAwardUntouchedTitle": {
+    "description": "Name of the untouched award."
+  },
+  "gameAwardUntouchedCondition": "Survived a period with at least half its HP left",
+  "@gameAwardUntouchedCondition": {
+    "description": "Unlock condition of the untouched award, shown under its name."
+  },
+  "gameAwardComebackTitle": "Comeback",
+  "@gameAwardComebackTitle": {
+    "description": "Name of the comeback award."
+  },
+  "gameAwardComebackCondition": "Survived a period right after one that ended in debt",
+  "@gameAwardComebackCondition": {
+    "description": "Unlock condition of the comeback award, shown under its name."
+  },
+  "gameAwardFullHouseTitle": "Full house",
+  "@gameAwardFullHouseTitle": {
+    "description": "Name of the full-house award."
+  },
+  "gameAwardFullHouseCondition": "3 or more budgets all survived the same period",
+  "@gameAwardFullHouseCondition": {
+    "description": "Unlock condition of the full-house award, shown under its name."
+  },
+  "gameAwardLevelTitle": "Level {level}",
+  "@gameAwardLevelTitle": {
+    "description": "Name of a level award: the level it needs.",
+    "placeholders": {
+      "level": {
+        "type": "int",
+        "format": "decimalPattern",
+        "example": "5"
+      }
+    }
+  },
+  "gameAwardLevelCondition": "Reached level {level}",
+  "@gameAwardLevelCondition": {
+    "description": "Unlock condition of a level award, shown under its name.",
+    "placeholders": {
+      "level": {
+        "type": "int",
+        "format": "decimalPattern",
+        "example": "5"
+      }
+    }
+  },
+  "gameAwardUnlocked": "Award unlocked",
+  "@gameAwardUnlocked": {
+    "description": "Heading over the award name on the award celebration."
+  },
+  "gameAwardUnlockedSemantics": "Award unlocked: {name}",
+  "@gameAwardUnlockedSemantics": {
+    "description": "TalkBack announcement when an award celebration shows.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "First log"
+      }
+    }
+  },
+  "gameAwardsUnlockedSummary": "{count, plural, =1{1 award unlocked} other{{count} awards unlocked}}",
+  "@gameAwardsUnlockedSummary": {
+    "description": "Heading of the celebration that shows several new awards at once; also its TalkBack announcement.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern",
+        "example": "4"
+      }
+    }
+  },
+  "gameAwardDismiss": "Nice",
+  "@gameAwardDismiss": {
+    "description": "Button that closes the award celebration."
+  },
+  "gameAwardLockedSemantics": "{name}, locked",
+  "@gameAwardLockedSemantics": {
+    "description": "TalkBack label of a medal for an award not yet unlocked.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Survivor"
+      }
+    }
   }
 }

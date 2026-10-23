@@ -54,6 +54,9 @@ flutter:
   generate: true
   default-flavor: fdroid
 
+  shaders:
+    - assets/shaders/medal.frag
+
   fonts:
     - family: Nunito
       fonts:

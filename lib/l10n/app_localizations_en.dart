@@ -1250,4 +1250,135 @@ class AppLocalizationsEn extends AppLocalizations {
   String gameXpSemanticsWithStreak(String xp, String streak) {
     return '$xp, $streak';
   }
+
+  @override
+  String get gameAwardFirstLogTitle => 'First log';
+
+  @override
+  String get gameAwardFirstLogCondition => 'Logged your first transaction';
+
+  @override
+  String get gameAwardFirstBudgetTitle => 'First budget';
+
+  @override
+  String get gameAwardFirstBudgetCondition => 'Created your first budget';
+
+  @override
+  String get gameAwardFirstSmsTitle => 'First import';
+
+  @override
+  String get gameAwardFirstSmsCondition =>
+      'Imported a transaction from a bank SMS';
+
+  @override
+  String gameAwardLogStreakTitle(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    return '$countString-day streak';
+  }
+
+  @override
+  String gameAwardLogStreakCondition(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    return 'Logged something $countString days in a row';
+  }
+
+  @override
+  String get gameAwardSurvivorTitle => 'Survivor';
+
+  @override
+  String get gameAwardSurvivorCondition => 'Survived a full budget period';
+
+  @override
+  String gameAwardPeriodStreakTitle(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    return '$countString-period streak';
+  }
+
+  @override
+  String gameAwardPeriodStreakCondition(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    return 'One budget survived $countString periods in a row';
+  }
+
+  @override
+  String get gameAwardUntouchedTitle => 'Untouched';
+
+  @override
+  String get gameAwardUntouchedCondition =>
+      'Survived a period with at least half its HP left';
+
+  @override
+  String get gameAwardComebackTitle => 'Comeback';
+
+  @override
+  String get gameAwardComebackCondition =>
+      'Survived a period right after one that ended in debt';
+
+  @override
+  String get gameAwardFullHouseTitle => 'Full house';
+
+  @override
+  String get gameAwardFullHouseCondition =>
+      '3 or more budgets all survived the same period';
+
+  @override
+  String gameAwardLevelTitle(int level) {
+    final intl.NumberFormat levelNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String levelString = levelNumberFormat.format(level);
+
+    return 'Level $levelString';
+  }
+
+  @override
+  String gameAwardLevelCondition(int level) {
+    final intl.NumberFormat levelNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String levelString = levelNumberFormat.format(level);
+
+    return 'Reached level $levelString';
+  }
+
+  @override
+  String get gameAwardUnlocked => 'Award unlocked';
+
+  @override
+  String gameAwardUnlockedSemantics(String name) {
+    return 'Award unlocked: $name';
+  }
+
+  @override
+  String gameAwardsUnlockedSummary(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$countString awards unlocked',
+      one: '1 award unlocked',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get gameAwardDismiss => 'Nice';
+
+  @override
+  String gameAwardLockedSemantics(String name) {
+    return '$name, locked';
+  }
 }
