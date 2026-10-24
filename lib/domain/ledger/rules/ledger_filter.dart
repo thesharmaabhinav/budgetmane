@@ -9,7 +9,9 @@ String foldCase(String s) =>
     s.toUpperCase().toLowerCase().replaceAll('ß', 'ss');
 
 /// Whether [t] passes [query]: its status filter, its category when one is
-/// given, and a folded merchant containing the folded, trimmed search text.
+/// given, its `occurredAt` inside the range when one is given (half-open),
+/// its direction and its `amount.currency` (never `converted`) when given,
+/// and a folded merchant containing the folded, trimmed search text.
 /// Blank text matches every merchant.
 bool matchesLedgerQuery(Transaction t, LedgerQuery query) {
   final statusOk = switch (query.status) {
@@ -21,6 +23,12 @@ bool matchesLedgerQuery(Transaction t, LedgerQuery query) {
   if (!statusOk) return false;
   final categoryId = query.categoryId;
   if (categoryId != null && t.categoryId != categoryId) return false;
+  final range = query.range;
+  if (range != null && !range.contains(t.occurredAt)) return false;
+  final direction = query.direction;
+  if (direction != null && t.direction != direction) return false;
+  final currency = query.currency;
+  if (currency != null && t.amount.currency != currency) return false;
   final text = query.text.trim();
   if (text.isEmpty) return true;
   return foldCase(t.merchant).contains(foldCase(text));

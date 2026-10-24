@@ -1,0 +1,1786 @@
+diff --git a/lib/domain/ledger/model/category_breakdown.dart b/lib/domain/ledger/model/category_breakdown.dart
+new file mode 100644
+index 0000000..5a7ed4f
+--- /dev/null
++++ b/lib/domain/ledger/model/category_breakdown.dart
+@@ -0,0 +1,56 @@
++import '../../money/model/money.dart';
++import 'category.dart';
++import 'transaction_direction.dart';
++
++/// One category's counted [total] over a range, in one currency and one
++/// direction.
++final class CategoryTotal {
++  const CategoryTotal(this.category, this.total);
++
++  final Category category;
++  final Money total;
++
++  @override
++  bool operator ==(Object other) =>
++      other is CategoryTotal &&
++      other.category == category &&
++      other.total == total;
++
++  @override
++  int get hashCode => Object.hash(category, total);
++
++  @override
++  String toString() => 'CategoryTotal($category, $total)';
++}
++
++/// The counted per-category [totals] of one [direction] in one [currency]
++/// over a range, largest first. Derived only, never stored (AD-2), and never
++/// summed across currencies or directions (AD-4). [totals] is unmodifiable.
++final class CategoryBreakdown {
++  CategoryBreakdown(this.direction, this.currency, List<CategoryTotal> totals)
++    : totals = List.unmodifiable(totals);
++
++  final TransactionDirection direction;
++  final String currency;
++  final List<CategoryTotal> totals;
++
++  @override
++  bool operator ==(Object other) {
++    if (other is! CategoryBreakdown ||
++        other.direction != direction ||
++        other.currency != currency ||
++        other.totals.length != totals.length) {
++      return false;
++    }
++    for (var i = 0; i < totals.length; i++) {
++      if (other.totals[i] != totals[i]) return false;
++    }
++    return true;
++  }
++
++  @override
++  int get hashCode => Object.hash(direction, currency, Object.hashAll(totals));
++
++  @override
++  String toString() => 'CategoryBreakdown($direction, $currency, $totals)';
++}
+diff --git a/lib/domain/ledger/model/ledger_query.dart b/lib/domain/ledger/model/ledger_query.dart
+index f5b3005..0661ced 100644
+--- a/lib/domain/ledger/model/ledger_query.dart
++++ b/lib/domain/ledger/model/ledger_query.dart
+@@ -1,3 +1,5 @@
++import '../../time/model/time_range.dart';
++
+ /// Which statuses the All transactions list shows.
+ enum LedgerStatusFilter {
+   /// Every status.
+@@ -15,30 +17,34 @@ enum LedgerStatusFilter {
+ 
+ /// What the All transactions list shows: a [status] filter, a merchant
+ /// search [text] (trimmed and case-folded when matched; blank matches
+-/// everything) and an optional [categoryId]. A value type, so it can key a
+-/// provider family.
++/// everything), an optional [categoryId] and an optional [range] (half-open,
++/// on `occurredAt`). A value type, so it can key a provider family.
+ final class LedgerQuery {
+   const LedgerQuery({
+     this.status = LedgerStatusFilter.all,
+     this.text = '',
+     this.categoryId,
++    this.range,
+   });
+ 
+   final LedgerStatusFilter status;
+   final String text;
+   final String? categoryId;
++  final TimeRange? range;
+ 
+   @override
+   bool operator ==(Object other) =>
+       other is LedgerQuery &&
+       other.status == status &&
+       other.text == text &&
+-      other.categoryId == categoryId;
++      other.categoryId == categoryId &&
++      other.range == range;
+ 
+   @override
+-  int get hashCode => Object.hash(status, text, categoryId);
++  int get hashCode => Object.hash(status, text, categoryId, range);
+ 
+   @override
+   String toString() =>
+-      'LedgerQuery(status: $status, text: "$text", categoryId: $categoryId)';
++      'LedgerQuery(status: $status, text: "$text", categoryId: $categoryId, '
++      'range: $range)';
+ }
+diff --git a/lib/domain/ledger/rules/category_totals.dart b/lib/domain/ledger/rules/category_totals.dart
+new file mode 100644
+index 0000000..148c27e
+--- /dev/null
++++ b/lib/domain/ledger/rules/category_totals.dart
+@@ -0,0 +1,75 @@
++import '../../money/model/money.dart';
++import '../../time/model/time_range.dart';
++import '../model/category.dart';
++import '../model/category_breakdown.dart';
++import '../model/transaction.dart';
++import '../model/transaction_direction.dart';
++import 'counted.dart';
++
++/// The counted totals of [ledger] over [range] per category, one
++/// [CategoryBreakdown] per direction and currency.
++///
++/// A row counts iff [isCounted] and [range] contains its `occurredAt`
++/// (half-open), and its `categoryId` is in [categories] (archived ones
++/// included; unknown ids are skipped). Each row adds its original `amount`,
++/// never `converted`, with `Money.+` only, so currencies and directions never
++/// mix (AD-4).
++///
++/// Breakdowns come debits first, then credits; within a direction
++/// [leadingCurrency] first, then the other currencies by ISO code. Within a
++/// breakdown totals are descending, then by category name, then by id. Zero
++/// totals and empty breakdowns are left out.
++///
++/// Throws `MoneyOverflowError` when a total does not fit in 64 bits.
++List<CategoryBreakdown> categoryTotals(
++  Iterable<Transaction> ledger,
++  TimeRange range, {
++  required Map<String, Category> categories,
++  required String leadingCurrency,
++}) {
++  // direction -> currency -> categoryId -> total
++  final sums = <TransactionDirection, Map<String, Map<String, Money>>>{};
++  for (final t in ledger) {
++    if (!isCounted(t) || !range.contains(t.occurredAt)) continue;
++    if (!categories.containsKey(t.categoryId)) continue;
++    final byCategory = sums
++        .putIfAbsent(t.direction, () => {})
++        .putIfAbsent(t.amount.currency, () => {});
++    final sum = byCategory[t.categoryId];
++    byCategory[t.categoryId] = sum == null ? t.amount : sum + t.amount;
++  }
++
++  final result = <CategoryBreakdown>[];
++  for (final direction in const [
++    TransactionDirection.debit,
++    TransactionDirection.credit,
++  ]) {
++    final byCurrency = sums[direction];
++    if (byCurrency == null) continue;
++    final codes = byCurrency.keys.toList()
++      ..sort((a, b) {
++        if (a == b) return 0;
++        if (a == leadingCurrency) return -1;
++        if (b == leadingCurrency) return 1;
++        return a.compareTo(b);
++      });
++    for (final code in codes) {
++      final totals = [
++        for (final e in byCurrency[code]!.entries)
++          if (e.value.amountMinor != 0)
++            CategoryTotal(categories[e.key]!, e.value),
++      ]..sort(_byTotalThenName);
++      if (totals.isEmpty) continue;
++      result.add(CategoryBreakdown(direction, code, totals));
++    }
++  }
++  return result;
++}
++
++int _byTotalThenName(CategoryTotal a, CategoryTotal b) {
++  final byTotal = b.total.amountMinor.compareTo(a.total.amountMinor);
++  if (byTotal != 0) return byTotal;
++  final byName = a.category.name.compareTo(b.category.name);
++  if (byName != 0) return byName;
++  return a.category.id.compareTo(b.category.id);
++}
+diff --git a/lib/domain/ledger/rules/ledger_filter.dart b/lib/domain/ledger/rules/ledger_filter.dart
+index e068743..ced9b38 100644
+--- a/lib/domain/ledger/rules/ledger_filter.dart
++++ b/lib/domain/ledger/rules/ledger_filter.dart
+@@ -9,7 +9,8 @@ String foldCase(String s) =>
+     s.toUpperCase().toLowerCase().replaceAll('ß', 'ss');
+ 
+ /// Whether [t] passes [query]: its status filter, its category when one is
+-/// given, and a folded merchant containing the folded, trimmed search text.
++/// given, its `occurredAt` inside the range when one is given (half-open),
++/// and a folded merchant containing the folded, trimmed search text.
+ /// Blank text matches every merchant.
+ bool matchesLedgerQuery(Transaction t, LedgerQuery query) {
+   final statusOk = switch (query.status) {
+@@ -21,6 +22,8 @@ bool matchesLedgerQuery(Transaction t, LedgerQuery query) {
+   if (!statusOk) return false;
+   final categoryId = query.categoryId;
+   if (categoryId != null && t.categoryId != categoryId) return false;
++  final range = query.range;
++  if (range != null && !range.contains(t.occurredAt)) return false;
+   final text = query.text.trim();
+   if (text.isEmpty) return true;
+   return foldCase(t.merchant).contains(foldCase(text));
+diff --git a/lib/l10n/app_en.arb b/lib/l10n/app_en.arb
+index 83c6519..8955f50 100644
+--- a/lib/l10n/app_en.arb
++++ b/lib/l10n/app_en.arb
+@@ -1854,5 +1854,77 @@
+   "insightsLoadFailed": "Couldn’t work out these totals.",
+   "@insightsLoadFailed": {
+     "description": "Shown on Insights instead of the totals when the ledger could not be read."
++  },
++  "insightsChartSpent": "Spent by category",
++  "@insightsChartSpent": {
++    "description": "Heading of a category breakdown chart of debits on Insights."
++  },
++  "insightsChartReceived": "Received by category",
++  "@insightsChartReceived": {
++    "description": "Heading of a category breakdown chart of credits on Insights."
++  },
++  "insightsChartCurrency": "{heading} · {currency}",
++  "@insightsChartCurrency": {
++    "description": "A chart heading on Insights with its ISO currency code appended, used only when one direction has amounts in more than one currency.",
++    "placeholders": {
++      "heading": {
++        "type": "String",
++        "example": "Spent by category"
++      },
++      "currency": {
++        "type": "String",
++        "example": "USD"
++      }
++    }
++  },
++  "insightsSummarySpent": "{category} is your biggest spend {range, select, week{this week} month{this month} year{this year} other{this period}}, {amount}",
++  "@insightsSummarySpent": {
++    "description": "One-line summary above a debit category chart on Insights: the category with the largest total in the selected range (week, month = the budget period, or year) and that total.",
++    "placeholders": {
++      "category": {
++        "type": "String",
++        "example": "Food"
++      },
++      "range": {
++        "type": "String",
++        "example": "month"
++      },
++      "amount": {
++        "type": "String",
++        "example": "₹4,850"
++      }
++    }
++  },
++  "insightsSummaryReceived": "{category} is your biggest income {range, select, week{this week} month{this month} year{this year} other{this period}}, {amount}",
++  "@insightsSummaryReceived": {
++    "description": "One-line summary above a credit category chart on Insights: the category with the largest total in the selected range (week, month = the budget period, or year) and that total.",
++    "placeholders": {
++      "category": {
++        "type": "String",
++        "example": "Salary"
++      },
++      "range": {
++        "type": "String",
++        "example": "month"
++      },
++      "amount": {
++        "type": "String",
++        "example": "₹50,000"
++      }
++    }
++  },
++  "insightsBarSemantics": "{category}, {amount}",
++  "@insightsBarSemantics": {
++    "description": "TalkBack label of one bar in an Insights category chart: the category name and its total. Tapping it opens that category's transactions.",
++    "placeholders": {
++      "category": {
++        "type": "String",
++        "example": "Food"
++      },
++      "amount": {
++        "type": "String",
++        "example": "₹4,850"
++      }
++    }
+   }
+ }
+diff --git a/lib/l10n/app_localizations.dart b/lib/l10n/app_localizations.dart
+index b981b02..96a0608 100644
+--- a/lib/l10n/app_localizations.dart
++++ b/lib/l10n/app_localizations.dart
+@@ -1881,6 +1881,42 @@ abstract class AppLocalizations {
+   /// In en, this message translates to:
+   /// **'Couldn’t work out these totals.'**
+   String get insightsLoadFailed;
++
++  /// Heading of a category breakdown chart of debits on Insights.
++  ///
++  /// In en, this message translates to:
++  /// **'Spent by category'**
++  String get insightsChartSpent;
++
++  /// Heading of a category breakdown chart of credits on Insights.
++  ///
++  /// In en, this message translates to:
++  /// **'Received by category'**
++  String get insightsChartReceived;
++
++  /// A chart heading on Insights with its ISO currency code appended, used only when one direction has amounts in more than one currency.
++  ///
++  /// In en, this message translates to:
++  /// **'{heading} · {currency}'**
++  String insightsChartCurrency(String heading, String currency);
++
++  /// One-line summary above a debit category chart on Insights: the category with the largest total in the selected range (week, month = the budget period, or year) and that total.
++  ///
++  /// In en, this message translates to:
++  /// **'{category} is your biggest spend {range, select, week{this week} month{this month} year{this year} other{this period}}, {amount}'**
++  String insightsSummarySpent(String category, String range, String amount);
++
++  /// One-line summary above a credit category chart on Insights: the category with the largest total in the selected range (week, month = the budget period, or year) and that total.
++  ///
++  /// In en, this message translates to:
++  /// **'{category} is your biggest income {range, select, week{this week} month{this month} year{this year} other{this period}}, {amount}'**
++  String insightsSummaryReceived(String category, String range, String amount);
++
++  /// TalkBack label of one bar in an Insights category chart: the category name and its total. Tapping it opens that category's transactions.
++  ///
++  /// In en, this message translates to:
++  /// **'{category}, {amount}'**
++  String insightsBarSemantics(String category, String amount);
+ }
+ 
+ class _AppLocalizationsDelegate
+diff --git a/lib/l10n/app_localizations_en.dart b/lib/l10n/app_localizations_en.dart
+index 6e03372..45ed035 100644
+--- a/lib/l10n/app_localizations_en.dart
++++ b/lib/l10n/app_localizations_en.dart
+@@ -1507,4 +1507,42 @@ class AppLocalizationsEn extends AppLocalizations {
+ 
+   @override
+   String get insightsLoadFailed => 'Couldn’t work out these totals.';
++
++  @override
++  String get insightsChartSpent => 'Spent by category';
++
++  @override
++  String get insightsChartReceived => 'Received by category';
++
++  @override
++  String insightsChartCurrency(String heading, String currency) {
++    return '$heading · $currency';
++  }
++
++  @override
++  String insightsSummarySpent(String category, String range, String amount) {
++    String _temp0 = intl.Intl.selectLogic(range, {
++      'week': 'this week',
++      'month': 'this month',
++      'year': 'this year',
++      'other': 'this period',
++    });
++    return '$category is your biggest spend $_temp0, $amount';
++  }
++
++  @override
++  String insightsSummaryReceived(String category, String range, String amount) {
++    String _temp0 = intl.Intl.selectLogic(range, {
++      'week': 'this week',
++      'month': 'this month',
++      'year': 'this year',
++      'other': 'this period',
++    });
++    return '$category is your biggest income $_temp0, $amount';
++  }
++
++  @override
++  String insightsBarSemantics(String category, String amount) {
++    return '$category, $amount';
++  }
+ }
+diff --git a/lib/state/insights/insights_provider.dart b/lib/state/insights/insights_provider.dart
+index 0b31289..13d6646 100644
+--- a/lib/state/insights/insights_provider.dart
++++ b/lib/state/insights/insights_provider.dart
+@@ -1,12 +1,17 @@
+ import 'package:flutter_riverpod/flutter_riverpod.dart';
+ 
++import '../../domain/ledger/model/category.dart';
++import '../../domain/ledger/model/category_breakdown.dart';
+ import '../../domain/ledger/model/period_totals.dart';
++import '../../domain/ledger/rules/category_totals.dart';
+ import '../../domain/ledger/rules/totals.dart';
+ import '../../domain/time/model/clock.dart';
+ import '../../domain/time/model/range_kind.dart';
++import '../../domain/time/model/time_range.dart';
+ import '../../domain/time/rules/local_time.dart';
+ import '../../domain/time/rules/ranges.dart';
+ import '../budget/budget_detail_provider.dart';
++import '../categories/categories_provider.dart';
+ import '../clock_provider.dart';
+ import '../clock_tick_provider.dart';
+ import '../settings/settings_provider.dart';
+@@ -27,18 +32,23 @@ class InsightsRangeNotifier extends Notifier<RangeKind> {
+   void select(RangeKind kind) => state = kind;
+ }
+ 
+-/// One range's counted totals with its local dates. Derived in memory from
+-/// the ledger and never stored (AD-2).
++/// One range's counted totals and category breakdowns with its local dates.
++/// Derived in memory from the ledger and never stored (AD-2).
+ final class InsightsTotals {
+-  const InsightsTotals({
++  InsightsTotals({
+     required this.kind,
++    required this.range,
+     required this.dates,
+     required this.crossesYear,
+     required this.totals,
+-  });
++    List<CategoryBreakdown> breakdowns = const [],
++  }) : breakdowns = List.unmodifiable(breakdowns);
+ 
+   final RangeKind kind;
+ 
++  /// The range itself, half-open, in UTC epoch ms.
++  final TimeRange range;
++
+   /// The range's first and last local dates.
+   final LocalDates dates;
+ 
+@@ -48,31 +58,53 @@ final class InsightsTotals {
+   /// Counted debits and credits per currency, the default currency first.
+   final PeriodTotals totals;
+ 
++  /// Counted totals per category, one breakdown per direction and currency:
++  /// debits first, the default currency first within a direction.
++  final List<CategoryBreakdown> breakdowns;
++
+   @override
+-  bool operator ==(Object other) =>
+-      other is InsightsTotals &&
+-      other.kind == kind &&
+-      other.dates == dates &&
+-      other.crossesYear == crossesYear &&
+-      other.totals == totals;
++  bool operator ==(Object other) {
++    if (other is! InsightsTotals ||
++        other.kind != kind ||
++        other.range != range ||
++        other.dates != dates ||
++        other.crossesYear != crossesYear ||
++        other.totals != totals ||
++        other.breakdowns.length != breakdowns.length) {
++      return false;
++    }
++    for (var i = 0; i < breakdowns.length; i++) {
++      if (other.breakdowns[i] != breakdowns[i]) return false;
++    }
++    return true;
++  }
+ 
+   @override
+-  int get hashCode => Object.hash(kind, dates, crossesYear, totals);
++  int get hashCode => Object.hash(
++    kind,
++    range,
++    dates,
++    crossesYear,
++    totals,
++    Object.hashAll(breakdowns),
++  );
+ 
+   @override
+   String toString() =>
+-      'InsightsTotals($kind, $dates, crossesYear: $crossesYear, $totals)';
++      'InsightsTotals($kind, $range, $dates, crossesYear: $crossesYear, '
++      '$totals, $breakdowns)';
+ }
+ 
+ /// The [InsightsTotals] of the [RangeKind] range containing "now"
+ /// ([clockTickProvider], so it rolls at local midnight).
+ ///
+ /// Month is `RangeKind.period`, driven by `periodStartDay`. Recomputed on
+-/// every ledger emission and whenever the tick, `periodStartDay` or
+-/// `defaultCurrency` (the leading currency) changes. Not auto-disposed, so a
+-/// range already visited keeps its value and switching back does not blank
+-/// the screen. A failed read or an overflowing total is not retried, so the
+-/// error reaches the UI at once.
++/// every ledger emission and whenever the tick, `periodStartDay`,
++/// `defaultCurrency` (the leading currency) or the categories change. While
++/// the categories load the breakdowns are empty; a categories error is this
++/// provider's error. Not auto-disposed, so a range already visited keeps its
++/// value and switching back does not blank the screen. A failed read or an
++/// overflowing total is not retried, so the error reaches the UI at once.
+ final insightsTotalsProvider = StreamProvider.family<InsightsTotals, RangeKind>(
+   retry: (_, _) => null,
+   (ref, kind) {
+@@ -84,6 +116,13 @@ final insightsTotalsProvider = StreamProvider.family<InsightsTotals, RangeKind>(
+     final leadingCurrency = ref.watch(
+       settingsProvider.select((s) => s.defaultCurrency),
+     );
++    final categoriesValue = ref.watch(categoriesProvider);
++    if (categoriesValue.hasError) {
++      return Stream.error(categoriesValue.error!, categoriesValue.stackTrace);
++    }
++    final categories = <String, Category>{
++      for (final c in categoriesValue.value ?? const <Category>[]) c.id: c,
++    };
+     return ref.watch(transactionRepositoryProvider).watchAll().map((ledger) {
+       final range = rangeFor(
+         kind,
+@@ -95,9 +134,16 @@ final insightsTotalsProvider = StreamProvider.family<InsightsTotals, RangeKind>(
+       final last = _localDate(range.endUtcMs - 1, clock);
+       return InsightsTotals(
+         kind: kind,
++        range: range,
+         dates: LocalDates(first, last),
+         crossesYear: first.year != last.year,
+         totals: totalsFor(ledger, range, leadingCurrency: leadingCurrency),
++        breakdowns: categoryTotals(
++          ledger,
++          range,
++          categories: categories,
++          leadingCurrency: leadingCurrency,
++        ),
+       );
+     });
+   },
+diff --git a/lib/ui/screens/all_transactions/all_transactions_screen.dart b/lib/ui/screens/all_transactions/all_transactions_screen.dart
+index ac290d0..a114dcc 100644
+--- a/lib/ui/screens/all_transactions/all_transactions_screen.dart
++++ b/lib/ui/screens/all_transactions/all_transactions_screen.dart
+@@ -5,6 +5,7 @@ import 'package:phosphoricons_flutter/phosphoricons_flutter.dart';
+ import '../../../domain/ledger/model/category.dart';
+ import '../../../domain/ledger/model/ledger_query.dart';
+ import '../../../domain/ledger/model/transaction_origin.dart';
++import '../../../domain/time/model/time_range.dart';
+ import '../../../l10n/app_localizations.dart';
+ import '../../../state/budget/needs_rate_provider.dart';
+ import '../../../state/categories/categories_provider.dart';
+@@ -26,16 +27,34 @@ import '../transaction_sheet/transaction_sheet_parts.dart';
+ /// Counted / Review / Ignored), then the matching rows.
+ ///
+ /// With [categoryId] only that category's rows show and the header names
+-/// the category. Rows act as on Home: a tap opens the edit sheet and a
+-/// manual row's swipe reveals Delete with Undo. There is no add button and
+-/// no swipe hint here.
++/// the category. With [range] only rows whose `occurredAt` falls in it show,
++/// and [rangeLabel], when given, sits under the header. [initialStatus]
++/// preselects a status chip; the user can still change it. Rows act as on
++/// Home: a tap opens the edit sheet and a manual row's swipe reveals Delete
++/// with Undo. There is no add button and no swipe hint here.
+ class AllTransactionsScreen extends ConsumerStatefulWidget {
+-  const AllTransactionsScreen({super.key, this.categoryId});
++  const AllTransactionsScreen({
++    super.key,
++    this.categoryId,
++    this.range,
++    this.rangeLabel,
++    this.initialStatus = LedgerStatusFilter.all,
++  });
+ 
+   /// Limits the list to this category's rows.
+   final String? categoryId;
+ 
++  /// Limits the list to rows in this half-open range.
++  final TimeRange? range;
++
++  /// The range's dates, shown in `meta` under the header.
++  final String? rangeLabel;
++
++  /// The status chip selected when the screen opens.
++  final LedgerStatusFilter initialStatus;
++
+   /// Keys, for tests.
++  static const Key rangeLabelKey = ValueKey('ledgerRangeLabel');
+   static const Key searchKey = ValueKey('ledgerSearch');
+   static const Key emptyKey = ValueKey('ledgerAllEmpty');
+   static const Key errorKey = ValueKey('ledgerAllLoadFailed');
+@@ -52,7 +71,7 @@ class AllTransactionsScreen extends ConsumerStatefulWidget {
+ 
+ class _AllTransactionsScreenState extends ConsumerState<AllTransactionsScreen> {
+   final TextEditingController _search = TextEditingController();
+-  LedgerStatusFilter _status = LedgerStatusFilter.all;
++  late LedgerStatusFilter _status = widget.initialStatus;
+ 
+   /// Ids whose delete is in flight; taps on them are ignored.
+   final Set<String> _deleting = {};
+@@ -111,7 +130,9 @@ class _AllTransactionsScreenState extends ConsumerState<AllTransactionsScreen> {
+       status: _status,
+       text: _search.text,
+       categoryId: categoryId,
++      range: widget.range,
+     );
++    final rangeLabel = widget.rangeLabel;
+     final result = ref.watch(filteredTransactionsProvider(query));
+     final items = result.value;
+     final padding = ShellInsets.scroll(context);
+@@ -168,6 +189,19 @@ class _AllTransactionsScreenState extends ConsumerState<AllTransactionsScreen> {
+             sliver: SliverList.list(
+               children: [
+                 BackHeader(title: title),
++                if (rangeLabel != null)
++                  Padding(
++                    padding: const EdgeInsetsDirectional.only(
++                      start: AppSpacing.touchMin + AppSpacing.s1,
++                    ),
++                    child: Text(
++                      rangeLabel,
++                      key: AllTransactionsScreen.rangeLabelKey,
++                      style: AppTypography.meta.copyWith(
++                        color: colors.inkSecondary,
++                      ),
++                    ),
++                  ),
+                 const SizedBox(height: AppSpacing.s4),
+                 TextField(
+                   key: AllTransactionsScreen.searchKey,
+diff --git a/lib/ui/screens/insights/category_chart.dart b/lib/ui/screens/insights/category_chart.dart
+new file mode 100644
+index 0000000..47fa1a0
+--- /dev/null
++++ b/lib/ui/screens/insights/category_chart.dart
+@@ -0,0 +1,221 @@
++import 'dart:math' as math;
++
++import 'package:flutter/material.dart';
++
++import '../../../domain/ledger/model/category.dart';
++import '../../../domain/ledger/model/category_breakdown.dart';
++import '../../../domain/ledger/model/transaction_direction.dart';
++import '../../../domain/time/model/range_kind.dart';
++import '../../../l10n/app_localizations.dart';
++import '../../theme/app_colors.dart';
++import '../../theme/app_tokens.dart';
++import '../../theme/app_typography.dart';
++import '../../theme/category_icons.dart';
++import '../../theme/category_palette.dart';
++import '../../widgets/transaction_row.dart';
++
++/// One direction's category breakdown in one currency: a heading ("Spent by
++/// category", with " · USD" when [showCurrency]), a one-line summary naming
++/// the biggest category, then one directly labeled horizontal bar per
++/// category, largest first. No legend, no axes, no animation.
++///
++/// Each bar row is one TalkBack button ("Food, ₹4,850"); a tap calls
++/// [onTapCategory]. Category color fills the bar and tints the icon only;
++/// text stays in ink colors.
++class CategoryChart extends StatelessWidget {
++  const CategoryChart({
++    super.key,
++    required this.breakdown,
++    required this.kind,
++    required this.showCurrency,
++    required this.onTapCategory,
++  });
++
++  final CategoryBreakdown breakdown;
++
++  /// The selected range, for the summary's range word.
++  final RangeKind kind;
++
++  /// Whether the heading names the currency: its direction has several.
++  final bool showCurrency;
++
++  final ValueChanged<Category> onTapCategory;
++
++  /// Keys, for tests.
++  static Key chartKey(TransactionDirection direction, String currency) =>
++      ValueKey('insightsChart${direction.name}$currency');
++  static Key summaryKey(TransactionDirection direction, String currency) =>
++      ValueKey('insightsSummary${direction.name}$currency');
++  static Key barKey(
++    TransactionDirection direction,
++    String currency,
++    String categoryId,
++  ) => ValueKey('insightsBar${direction.name}$currency$categoryId');
++  static Key barFillKey(
++    TransactionDirection direction,
++    String currency,
++    String categoryId,
++  ) => ValueKey('insightsBarFill${direction.name}$currency$categoryId');
++
++  @override
++  Widget build(BuildContext context) {
++    final l10n = AppLocalizations.of(context);
++    final colors = context.colors;
++    final direction = breakdown.direction;
++    final currency = breakdown.currency;
++    final debit = direction == TransactionDirection.debit;
++    final base = debit ? l10n.insightsChartSpent : l10n.insightsChartReceived;
++    final heading = showCurrency
++        ? l10n.insightsChartCurrency(base, currency)
++        : base;
++    final totals = breakdown.totals;
++    final top = totals.first;
++    final rangeWord = switch (kind) {
++      RangeKind.week => 'week',
++      RangeKind.period => 'month',
++      RangeKind.year => 'year',
++    };
++    final topAmount = formatMoney(top.total, l10n.localeName);
++    final summary = debit
++        ? l10n.insightsSummarySpent(top.category.name, rangeWord, topAmount)
++        : l10n.insightsSummaryReceived(top.category.name, rangeWord, topAmount);
++    final largest = totals
++        .map((t) => t.total.amountMinor.abs())
++        .reduce(math.max);
++
++    return Column(
++      key: chartKey(direction, currency),
++      crossAxisAlignment: CrossAxisAlignment.stretch,
++      children: [
++        Semantics(
++          header: true,
++          child: Text(
++            heading,
++            style: AppTypography.headline.copyWith(color: colors.inkPrimary),
++          ),
++        ),
++        const SizedBox(height: AppSpacing.s1),
++        Text(
++          summary,
++          key: summaryKey(direction, currency),
++          style: AppTypography.body.copyWith(color: colors.inkSecondary),
++        ),
++        const SizedBox(height: AppSpacing.s2),
++        for (final t in totals)
++          _BarRow(
++            key: barKey(direction, currency, t.category.id),
++            fillKey: barFillKey(direction, currency, t.category.id),
++            total: t,
++            fraction: largest == 0 ? 0 : t.total.amountMinor.abs() / largest,
++            onTap: () => onTapCategory(t.category),
++          ),
++      ],
++    );
++  }
++}
++
++/// One category: icon, name and amount on a line, its bar beneath. One
++/// TalkBack button, at least 48dp tall.
++class _BarRow extends StatelessWidget {
++  const _BarRow({
++    super.key,
++    required this.fillKey,
++    required this.total,
++    required this.fraction,
++    required this.onTap,
++  });
++
++  /// Minimum visible width of a bar.
++  static const double _minBar = 4;
++  static const double _barHeight = 8;
++
++  final Key fillKey;
++  final CategoryTotal total;
++  final double fraction;
++  final VoidCallback onTap;
++
++  @override
++  Widget build(BuildContext context) {
++    final l10n = AppLocalizations.of(context);
++    final colors = context.colors;
++    final category = total.category;
++    final tint = CategoryPalette.resolve(category.colorToken)
++        .resolve(Theme.of(context).brightness);
++    final amount = formatMoney(total.total, l10n.localeName);
++    return Semantics(
++      container: true,
++      button: true,
++      label: l10n.insightsBarSemantics(category.name, amount),
++      excludeSemantics: true,
++      onTap: onTap,
++      child: Material(
++        type: MaterialType.transparency,
++        child: InkWell(
++          onTap: onTap,
++          borderRadius: BorderRadius.circular(AppRadius.sm),
++          child: ConstrainedBox(
++            constraints: const BoxConstraints(minHeight: AppSpacing.touchMin),
++            child: Padding(
++              padding: const EdgeInsets.symmetric(vertical: AppSpacing.s2),
++              child: Column(
++                crossAxisAlignment: CrossAxisAlignment.stretch,
++                mainAxisSize: MainAxisSize.min,
++                children: [
++                  Row(
++                    children: [
++                      Icon(
++                        CategoryIcons.resolve(category.iconKey).regular,
++                        size: AppIconSize.small.value,
++                        color: tint,
++                      ),
++                      const SizedBox(width: AppSpacing.s3),
++                      Expanded(
++                        child: Text(
++                          category.name,
++                          style: AppTypography.body.copyWith(
++                            color: colors.inkPrimary,
++                          ),
++                        ),
++                      ),
++                      const SizedBox(width: AppSpacing.s2),
++                      Flexible(
++                        child: FittedBox(
++                          fit: BoxFit.scaleDown,
++                          alignment: AlignmentDirectional.centerEnd,
++                          child: Text(
++                            amount,
++                            style: AppTypography.moneyRow.copyWith(
++                              color: colors.inkPrimary,
++                            ),
++                          ),
++                        ),
++                      ),
++                    ],
++                  ),
++                  const SizedBox(height: AppSpacing.s1),
++                  LayoutBuilder(
++                    builder: (context, constraints) => Align(
++                      alignment: AlignmentDirectional.centerStart,
++                      child: Container(
++                        key: fillKey,
++                        width: math.max(
++                          _minBar,
++                          constraints.maxWidth * fraction,
++                        ),
++                        height: _barHeight,
++                        decoration: BoxDecoration(
++                          color: tint,
++                          borderRadius: BorderRadius.circular(AppRadius.xs),
++                        ),
++                      ),
++                    ),
++                  ),
++                ],
++              ),
++            ),
++          ),
++        ),
++      ),
++    );
++  }
++}
+diff --git a/lib/ui/screens/insights/insights_screen.dart b/lib/ui/screens/insights/insights_screen.dart
+index 1c67f7b..8ffcb81 100644
+--- a/lib/ui/screens/insights/insights_screen.dart
++++ b/lib/ui/screens/insights/insights_screen.dart
+@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
+ import 'package:flutter_riverpod/flutter_riverpod.dart';
+ import 'package:intl/intl.dart';
+ 
++import '../../../domain/ledger/model/ledger_query.dart';
+ import '../../../domain/money/model/money.dart';
+ import '../../../domain/parsing/model/sms_capture_state.dart';
+ import '../../../domain/time/model/range_kind.dart';
+@@ -19,11 +20,15 @@ import '../../widgets/sms_capture_card.dart';
+ import '../../widgets/transaction_row.dart';
+ import '../all_transactions/all_transactions_screen.dart';
+ import '../transaction_sheet/transaction_sheet.dart';
++import 'category_chart.dart';
+ 
+ /// The Insights tab: a Week / Month / Year switch (Month, the budget
+ /// period, by default), the range's real local dates, then the counted
+ /// debit totals ("Spent") and credit totals ("Received"), one `money-hero`
+-/// line per currency. A direction with no amounts is left out.
++/// line per currency. A direction with no amounts is left out. Under the
++/// totals, one [CategoryChart] per direction and currency; tapping a bar
++/// opens All transactions limited to that category and range, Counted
++/// selected.
+ ///
+ /// With nothing counted in the range it shows `insightsEmpty` with Add
+ /// transaction, plus "Turn on SMS capture" while capture is off.
+@@ -113,6 +118,28 @@ class InsightsScreen extends ConsumerWidget {
+               sign: l10n.ledgerAmountCredit,
+               color: colors.credit,
+             ),
++          for (final b in data.breakdowns) ...[
++            const SizedBox(height: AppSpacing.s6),
++            CategoryChart(
++              breakdown: b,
++              kind: kind,
++              showCurrency:
++                  data.breakdowns
++                      .where((o) => o.direction == b.direction)
++                      .length >
++                  1,
++              onTapCategory: (category) => Navigator.of(context).push(
++                MaterialPageRoute<void>(
++                  builder: (_) => AllTransactionsScreen(
++                    categoryId: category.id,
++                    range: data.range,
++                    rangeLabel: _subtitle(l10n, data),
++                    initialStatus: LedgerStatusFilter.counted,
++                  ),
++                ),
++              ),
++            ),
++          ],
+         ],
+       ],
+     );
+diff --git a/test/domain/ledger/category_totals_test.dart b/test/domain/ledger/category_totals_test.dart
+new file mode 100644
+index 0000000..9a705dc
+--- /dev/null
++++ b/test/domain/ledger/category_totals_test.dart
+@@ -0,0 +1,212 @@
++import 'package:budgetmane/domain/errors/model/money_overflow_error.dart';
++import 'package:budgetmane/domain/ledger/model/category.dart';
++import 'package:budgetmane/domain/ledger/model/category_breakdown.dart';
++import 'package:budgetmane/domain/ledger/model/transaction.dart';
++import 'package:budgetmane/domain/ledger/model/transaction_direction.dart';
++import 'package:budgetmane/domain/ledger/model/transaction_origin.dart';
++import 'package:budgetmane/domain/ledger/model/transaction_status.dart';
++import 'package:budgetmane/domain/ledger/rules/category_totals.dart';
++import 'package:budgetmane/domain/money/model/money.dart';
++import 'package:budgetmane/domain/time/model/range_kind.dart';
++import 'package:budgetmane/domain/time/rules/ranges.dart';
++import 'package:flutter_test/flutter_test.dart';
++
++import '../../support/fixed_clock.dart';
++
++void main() {
++  // 2026-10-18 14:35 IST; the period starting on the 1st.
++  final now = localMs(ist, 2026, 10, 18, 14, 35);
++  final clock = FixedClock(now, offsetAt: fixedZone(ist));
++  final range = rangeFor(
++    RangeKind.period,
++    now,
++    periodStartDay: 1,
++    clock: clock,
++  );
++
++  Category cat(String id, String name, {int? archivedAt}) => Category(
++    id: id,
++    name: name,
++    iconKey: 'food',
++    colorToken: 'cat-food',
++    slug: id,
++    archivedAt: archivedAt,
++  );
++
++  final food = cat('food', 'Food');
++  final travel = cat('travel', 'Travel');
++  final bills = cat('bills', 'Bills');
++  final salary = cat('salary', 'Salary');
++  final old = cat('old', 'Old', archivedAt: 1);
++  final categories = {
++    for (final c in [food, travel, bills, salary, old]) c.id: c,
++  };
++
++  var n = 0;
++  Transaction tx(
++    Money amount, {
++    String categoryId = 'food',
++    TransactionDirection direction = TransactionDirection.debit,
++    TransactionStatus status = TransactionStatus.manual,
++    int? at,
++    Money? converted,
++  }) => Transaction(
++    id: '${n++}',
++    direction: direction,
++    amount: amount,
++    converted: converted,
++    merchant: 'Shop',
++    categoryId: categoryId,
++    occurredAt: at ?? now,
++    createdAt: now,
++    origin: status == TransactionStatus.manual
++        ? TransactionOrigin.manual
++        : TransactionOrigin.sms,
++    status: status,
++  );
++
++  List<CategoryBreakdown> run(
++    List<Transaction> ledger, {
++    String leading = 'INR',
++  }) => categoryTotals(
++    ledger,
++    range,
++    categories: categories,
++    leadingCurrency: leading,
++  );
++
++  test('totals sort descending, then by name', () {
++    final result = run([
++      tx(Money(485000, 'INR')),
++      tx(Money(485000, 'INR'), categoryId: 'travel'),
++      tx(Money(500000, 'INR'), categoryId: 'bills'),
++      tx(Money(400000, 'INR'), categoryId: 'bills'),
++    ]);
++    expect(result, [
++      CategoryBreakdown(TransactionDirection.debit, 'INR', [
++        CategoryTotal(bills, Money(900000, 'INR')),
++        CategoryTotal(food, Money(485000, 'INR')),
++        CategoryTotal(travel, Money(485000, 'INR')),
++      ]),
++    ]);
++  });
++
++  test('equal totals and names fall back to the category id', () {
++    final a = cat('a', 'Same');
++    final b = cat('b', 'Same');
++    final result = categoryTotals(
++      [
++        tx(Money(100, 'INR'), categoryId: 'b'),
++        tx(Money(100, 'INR'), categoryId: 'a'),
++      ],
++      range,
++      categories: {'a': a, 'b': b},
++      leadingCurrency: 'INR',
++    );
++    expect(result.single.totals.map((t) => t.category.id), ['a', 'b']);
++  });
++
++  test('splits by direction and currency, debits first', () {
++    final result = run([
++      tx(
++        Money(200000, 'INR'),
++        direction: TransactionDirection.credit,
++        categoryId: 'salary',
++      ),
++      tx(Money(1299, 'USD')),
++      tx(Money(45000, 'INR')),
++    ]);
++    expect(
++      [for (final b in result) (b.direction, b.currency)],
++      [
++        (TransactionDirection.debit, 'INR'),
++        (TransactionDirection.debit, 'USD'),
++        (TransactionDirection.credit, 'INR'),
++      ],
++    );
++  });
++
++  test('the leading currency comes first, then ISO order', () {
++    final result = run([
++      tx(Money(100, 'INR')),
++      tx(Money(100, 'EUR')),
++      tx(Money(100, 'USD')),
++    ], leading: 'USD');
++    expect([for (final b in result) b.currency], ['USD', 'EUR', 'INR']);
++  });
++
++  test('uncounted rows and rows outside the half-open range are left out', () {
++    final result = run([
++      tx(Money(100, 'INR'), status: TransactionStatus.review),
++      tx(Money(200, 'INR'), status: TransactionStatus.ignored),
++      tx(Money(400, 'INR'), at: range.startUtcMs - 1),
++      tx(Money(800, 'INR'), at: range.endUtcMs),
++      tx(Money(1600, 'INR'), at: range.startUtcMs),
++      tx(Money(3200, 'INR'), status: TransactionStatus.auto),
++    ]);
++    expect(result.single.totals.single.total, Money(4800, 'INR'));
++  });
++
++  test('a converted row counts at its original amount and currency', () {
++    final result = run([
++      tx(Money(1299, 'USD'), converted: Money(108000, 'INR')),
++    ]);
++    expect(result.single.currency, 'USD');
++    expect(result.single.totals.single.total, Money(1299, 'USD'));
++  });
++
++  test('unknown categories are skipped, archived ones included', () {
++    final result = run([
++      tx(Money(100, 'INR'), categoryId: 'missing'),
++      tx(Money(200, 'INR'), categoryId: 'old'),
++    ]);
++    expect(result, [
++      CategoryBreakdown(TransactionDirection.debit, 'INR', [
++        CategoryTotal(old, Money(200, 'INR')),
++      ]),
++    ]);
++  });
++
++  test('only debits gives no credit breakdown', () {
++    final result = run([tx(Money(100, 'INR'))]);
++    expect(result.single.direction, TransactionDirection.debit);
++  });
++
++  test('nothing counted gives no breakdowns', () {
++    expect(
++      run([tx(Money(100, 'INR'), status: TransactionStatus.review)]),
++      isEmpty,
++    );
++    expect(run(const []), isEmpty);
++  });
++
++  test('a currency with only unknown categories has no breakdown', () {
++    final result = run([
++      tx(Money(100, 'INR'), categoryId: 'missing'),
++      tx(Money(100, 'USD')),
++    ]);
++    expect([for (final b in result) b.currency], ['USD']);
++  });
++
++  test('an overflowing total throws', () {
++    expect(
++      () => run([tx(Money(0x7FFFFFFFFFFFFFFF, 'INR')), tx(Money(1, 'INR'))]),
++      throwsA(isA<MoneyOverflowError>()),
++    );
++  });
++
++  test('the model has value equality and unmodifiable lists', () {
++    final a = CategoryBreakdown(TransactionDirection.debit, 'INR', [
++      CategoryTotal(food, Money(1, 'INR')),
++    ]);
++    final b = CategoryBreakdown(TransactionDirection.debit, 'INR', [
++      CategoryTotal(food, Money(1, 'INR')),
++    ]);
++    expect(a, b);
++    expect(a.hashCode, b.hashCode);
++    expect(
++      () => a.totals.add(CategoryTotal(food, Money(1, 'INR'))),
++      throwsUnsupportedError,
++    );
++  });
++}
+diff --git a/test/domain/ledger/ledger_filter_test.dart b/test/domain/ledger/ledger_filter_test.dart
+index 4268861..2f182f6 100644
+--- a/test/domain/ledger/ledger_filter_test.dart
++++ b/test/domain/ledger/ledger_filter_test.dart
+@@ -5,6 +5,7 @@ import 'package:budgetmane/domain/ledger/model/transaction_origin.dart';
+ import 'package:budgetmane/domain/ledger/model/transaction_status.dart';
+ import 'package:budgetmane/domain/ledger/rules/ledger_filter.dart';
+ import 'package:budgetmane/domain/money/model/money.dart';
++import 'package:budgetmane/domain/time/model/time_range.dart';
+ import 'package:flutter_test/flutter_test.dart';
+ 
+ Transaction _t(
+@@ -151,5 +152,64 @@ void main() {
+     expect(a, b);
+     expect(a.hashCode, b.hashCode);
+     expect(a, isNot(const LedgerQuery(text: 'y', categoryId: 'food')));
++    const r = LedgerQuery(range: TimeRange(0, 10));
++    expect(r, const LedgerQuery(range: TimeRange(0, 10)));
++    expect(r.hashCode, const LedgerQuery(range: TimeRange(0, 10)).hashCode);
++    expect(r, isNot(const LedgerQuery(range: TimeRange(0, 11))));
++    expect(r, isNot(const LedgerQuery()));
++    expect(r.toString(), contains('TimeRange(0, 10)'));
++  });
++
++  group('range filter', () {
++    Transaction at(String id, int ms) => Transaction(
++      id: id,
++      direction: TransactionDirection.debit,
++      amount: Money(100, 'INR'),
++      merchant: 'Swiggy',
++      categoryId: 'food',
++      occurredAt: ms,
++      createdAt: 0,
++      origin: TransactionOrigin.manual,
++      status: TransactionStatus.manual,
++    );
++    final list = [
++      at('before', 99),
++      at('start', 100),
++      at('inside', 150),
++      at('last', 199),
++      at('end', 200),
++    ];
++
++    test('the start is included and the end excluded', () {
++      expect(_ids(list, const LedgerQuery(range: TimeRange(100, 200))), [
++        'start',
++        'inside',
++        'last',
++      ]);
++    });
++
++    test('no range matches every time', () {
++      expect(_ids(list, const LedgerQuery()), [
++        'before',
++        'start',
++        'inside',
++        'last',
++        'end',
++      ]);
++    });
++
++    test('range combines with category and status', () {
++      expect(
++        _ids(
++          [...list, _t('other', categoryId: 'travel')],
++          const LedgerQuery(
++            range: TimeRange(0, 200),
++            categoryId: 'food',
++            status: LedgerStatusFilter.counted,
++          ),
++        ),
++        ['before', 'start', 'inside', 'last'],
++      );
++    });
+   });
+ }
+diff --git a/test/state/insights/insights_provider_test.dart b/test/state/insights/insights_provider_test.dart
+index 2e3f464..8c8aca7 100644
+--- a/test/state/insights/insights_provider_test.dart
++++ b/test/state/insights/insights_provider_test.dart
+@@ -1,5 +1,6 @@
+ import 'package:budgetmane/data/db/app_database.dart';
+ import 'package:budgetmane/domain/errors/model/money_overflow_error.dart';
++import 'package:budgetmane/domain/ledger/model/category_breakdown.dart';
+ import 'package:budgetmane/domain/ledger/model/period_totals.dart';
+ import 'package:budgetmane/domain/ledger/model/transaction.dart';
+ import 'package:budgetmane/domain/ledger/model/transaction_direction.dart';
+@@ -7,6 +8,7 @@ import 'package:budgetmane/domain/ledger/model/transaction_origin.dart';
+ import 'package:budgetmane/domain/ledger/model/transaction_status.dart';
+ import 'package:budgetmane/domain/money/model/money.dart';
+ import 'package:budgetmane/domain/time/model/range_kind.dart';
++import 'package:budgetmane/domain/time/model/time_range.dart';
+ import 'package:budgetmane/state/budget/budget_detail_provider.dart';
+ import 'package:budgetmane/state/categories/categories_provider.dart';
+ import 'package:budgetmane/state/clock_provider.dart';
+@@ -74,6 +76,7 @@ void main() {
+     required int at,
+     TransactionDirection direction = TransactionDirection.debit,
+     TransactionStatus status = TransactionStatus.manual,
++    String slug = 'food',
+   }) {
+     final id = 'tx${n++}';
+     return container
+@@ -84,7 +87,7 @@ void main() {
+             direction: direction,
+             amount: amount,
+             merchant: 'Shop $id',
+-            categoryId: ids['food']!,
++            categoryId: ids[slug]!,
+             occurredAt: at,
+             createdAt: at,
+             origin: status == TransactionStatus.manual
+@@ -282,6 +285,74 @@ void main() {
+     );
+   });
+ 
++  test('carries the range and the category breakdowns', () async {
++    await open(oct18);
++    await put(Money(485000, 'INR'), at: at(2026, 10, 16));
++    await put(Money(900000, 'INR'), at: at(2026, 10, 16), slug: 'bills');
++    await put(Money(1299, 'USD'), at: at(2026, 10, 17), slug: 'travel');
++    await put(
++      Money(5000000, 'INR'),
++      at: at(2026, 10, 18),
++      direction: TransactionDirection.credit,
++      slug: 'shopping',
++    );
++    await put(
++      Money(999, 'INR'),
++      at: at(2026, 10, 18),
++      status: TransactionStatus.review,
++      slug: 'travel',
++    );
++    final t = await read(RangeKind.period);
++    expect(
++      t.range,
++      TimeRange(localMs(ist, 2026, 10, 15), localMs(ist, 2026, 11, 15)),
++    );
++    final cats = {
++      for (final c in container.read(categoriesProvider).requireValue)
++        c.slug: c,
++    };
++    expect(t.breakdowns, [
++      CategoryBreakdown(TransactionDirection.debit, 'INR', [
++        CategoryTotal(cats['bills']!, Money(900000, 'INR')),
++        CategoryTotal(cats['food']!, Money(485000, 'INR')),
++      ]),
++      CategoryBreakdown(TransactionDirection.debit, 'USD', [
++        CategoryTotal(cats['travel']!, Money(1299, 'USD')),
++      ]),
++      CategoryBreakdown(TransactionDirection.credit, 'INR', [
++        CategoryTotal(cats['shopping']!, Money(5000000, 'INR')),
++      ]),
++    ]);
++  });
++
++  test('renaming a category re-derives the breakdowns', () async {
++    await open(oct18);
++    await put(Money(500, 'INR'), at: at(2026, 10, 18));
++    final sub = container.listen(
++      insightsTotalsProvider(RangeKind.period),
++      (_, _) {},
++    );
++    addTearDown(sub.close);
++    await pumpEventQueue();
++    expect(
++      sub.read().requireValue.breakdowns.single.totals.single.category.name,
++      'Food & dining',
++    );
++    await container
++        .read(categoriesProvider.notifier)
++        .rename(
++          ids['food']!,
++          name: 'Eating out',
++          iconKey: 'forkKnife',
++          colorToken: 'cat-food',
++        );
++    await pumpEventQueue();
++    expect(
++      sub.read().requireValue.breakdowns.single.totals.single.category.name,
++      'Eating out',
++    );
++  });
++
+   test('an overflowing total surfaces as an error, not retried', () async {
+     const max = 0x7FFFFFFFFFFFFFFF;
+     await open(oct18);
+diff --git a/test/ui/screens/all_transactions_screen_test.dart b/test/ui/screens/all_transactions_screen_test.dart
+index 26a03b7..936c8e0 100644
+--- a/test/ui/screens/all_transactions_screen_test.dart
++++ b/test/ui/screens/all_transactions_screen_test.dart
+@@ -5,6 +5,7 @@ import 'package:budgetmane/domain/ledger/model/transaction_direction.dart';
+ import 'package:budgetmane/domain/ledger/model/transaction_origin.dart';
+ import 'package:budgetmane/domain/ledger/model/transaction_status.dart';
+ import 'package:budgetmane/domain/money/model/money.dart';
++import 'package:budgetmane/domain/time/model/time_range.dart';
+ import 'package:budgetmane/l10n/app_localizations.dart';
+ import 'package:budgetmane/main.dart';
+ import 'package:budgetmane/state/categories/categories_provider.dart';
+@@ -135,6 +136,7 @@ void main() {
+     WidgetTester tester, {
+     String? categoryId,
+     ProviderContainer? scope,
++    Widget? screen,
+   }) async {
+     await tester.pumpWidget(
+       UncontrolledProviderScope(
+@@ -143,7 +145,7 @@ void main() {
+           localizationsDelegates: AppLocalizations.localizationsDelegates,
+           supportedLocales: AppLocalizations.supportedLocales,
+           theme: AppTheme.light,
+-          home: AllTransactionsScreen(categoryId: categoryId),
++          home: screen ?? AllTransactionsScreen(categoryId: categoryId),
+         ),
+       ),
+     );
+@@ -330,6 +332,72 @@ void main() {
+       expect(shownIds(tester), ['swiggy']);
+     });
+ 
++    bool chipSelected(WidgetTester tester, LedgerStatusFilter f) =>
++        tester
++            .getSemantics(find.byKey(AllTransactionsScreen.filterKey(f)))
++            .flagsCollection
++            .isSelected
++            .toBoolOrNull() ??
++        false;
++
++    testWidgets('a range limits the rows half-open, its label shows under '
++        'the header and initialStatus preselects a chip', (tester) async {
++      final handle = tester.ensureSemantics();
++      await put(tester, 'before', 'Before', day: 14);
++      await put(tester, 'start', 'Start', day: 15);
++      await put(tester, 'inside', 'Inside', day: 17);
++      await put(tester, 'end', 'End', day: 18);
++      await put(
++        tester,
++        'review',
++        'Review',
++        day: 16,
++        status: TransactionStatus.review,
++      );
++      await pumpScreen(
++        tester,
++        screen: AllTransactionsScreen(
++          categoryId: ids['food'],
++          // Oct 15 00:00 to Oct 18 00:00 local: the 18th is outside.
++          range: TimeRange(
++            localMs(ist, 2026, 10, 15),
++            localMs(ist, 2026, 10, 18),
++          ),
++          rangeLabel: 'Oct 15 – Oct 17',
++          initialStatus: LedgerStatusFilter.counted,
++        ),
++      );
++      expect(
++        tester
++            .widget<Text>(find.byKey(AllTransactionsScreen.rangeLabelKey))
++            .data,
++        'Oct 15 – Oct 17',
++      );
++      expect(
++        tester.getTopLeft(find.byKey(AllTransactionsScreen.rangeLabelKey)).dy,
++        greaterThan(tester.getTopLeft(find.byType(BackHeader)).dy),
++      );
++      expect(chipSelected(tester, LedgerStatusFilter.counted), isTrue);
++      expect(chipSelected(tester, LedgerStatusFilter.all), isFalse);
++      expect(shownIds(tester), ['inside', 'start']);
++
++      // The chip still changes; the range still holds.
++      await pickFilter(tester, LedgerStatusFilter.all);
++      expect(shownIds(tester), ['inside', 'review', 'start']);
++      handle.dispose();
++    });
++
++    testWidgets('the default constructor shows no range label and selects '
++        'All', (tester) async {
++      final handle = tester.ensureSemantics();
++      await put(tester, 'old', 'Old', day: 1);
++      await pumpScreen(tester);
++      expect(find.byKey(AllTransactionsScreen.rangeLabelKey), findsNothing);
++      expect(chipSelected(tester, LedgerStatusFilter.all), isTrue);
++      expect(shownIds(tester), ['old']);
++      handle.dispose();
++    });
++
+     testWidgets('a stream error shows ledgerAllLoadFailed', (tester) async {
+       final failing = ProviderContainer(
+         overrides: [
+diff --git a/test/ui/screens/insights_screen_test.dart b/test/ui/screens/insights_screen_test.dart
+index 26d9f2c..604ccda 100644
+--- a/test/ui/screens/insights_screen_test.dart
++++ b/test/ui/screens/insights_screen_test.dart
+@@ -1,4 +1,5 @@
+ import 'package:budgetmane/data/db/app_database.dart';
++import 'package:budgetmane/domain/ledger/model/ledger_query.dart';
+ import 'package:budgetmane/domain/ledger/model/transaction.dart';
+ import 'package:budgetmane/domain/ledger/model/transaction_direction.dart';
+ import 'package:budgetmane/domain/ledger/model/transaction_origin.dart';
+@@ -14,13 +15,19 @@ import 'package:budgetmane/state/insights/insights_provider.dart';
+ import 'package:budgetmane/state/settings/settings_provider.dart';
+ import 'package:budgetmane/state/sms/sms_capture_available_provider.dart';
+ import 'package:budgetmane/state/transactions/transactions_provider.dart';
++import 'package:budgetmane/ui/screens/all_transactions/all_transactions_screen.dart';
++import 'package:budgetmane/ui/screens/insights/category_chart.dart';
+ import 'package:budgetmane/ui/screens/insights/insights_screen.dart';
+ import 'package:budgetmane/ui/screens/transaction_sheet/transaction_sheet.dart';
+ import 'package:budgetmane/ui/shell/nav_pill.dart';
+ import 'package:budgetmane/ui/shell/registrations.dart';
+ import 'package:budgetmane/ui/theme/app_colors.dart';
+ import 'package:budgetmane/ui/theme/app_theme.dart';
++import 'package:budgetmane/ui/theme/app_tokens.dart';
+ import 'package:budgetmane/ui/theme/app_typography.dart';
++import 'package:budgetmane/ui/theme/category_palette.dart';
++import 'package:budgetmane/ui/widgets/headers/back_header.dart';
++import 'package:budgetmane/ui/widgets/transaction_row.dart';
+ import 'package:flutter/material.dart';
+ import 'package:flutter_riverpod/flutter_riverpod.dart';
+ import 'package:flutter_riverpod/misc.dart' show Override;
+@@ -85,8 +92,10 @@ void main() {
+     int year = 2026,
+     TransactionDirection direction = TransactionDirection.debit,
+     TransactionStatus status = TransactionStatus.manual,
++    String slug = 'food',
++    String? txId,
+   }) async {
+-    final id = 'tx${n++}';
++    final id = txId ?? 'tx${n++}';
+     final at = localMs(ist, year, month, day, 9);
+     await tester.runAsync(
+       () => container
+@@ -97,7 +106,7 @@ void main() {
+               direction: direction,
+               amount: amount,
+               merchant: 'Shop $id',
+-              categoryId: ids['food']!,
++              categoryId: ids[slug]!,
+               occurredAt: at,
+               createdAt: at,
+               origin: status == TransactionStatus.manual
+@@ -430,4 +439,311 @@ void main() {
+       handle.dispose();
+     });
+   }
++
++  group('category breakdown', () {
++    const debit = TransactionDirection.debit;
++    const credit = TransactionDirection.credit;
++
++    void useTallView(WidgetTester tester) {
++      tester.view.devicePixelRatio = 2;
++      tester.view.physicalSize = const Size(400 * 2, 2400 * 2);
++      addTearDown(tester.view.reset);
++    }
++
++    /// Food & dining ₹4,850, Travel ₹4,850 and Bills ₹9,000 (two rows), all
++    /// counted INR debits this Month.
++    Future<void> putThree(WidgetTester tester) async {
++      await put(tester, Money(485000, 'INR'), txId: 'food1');
++      await put(tester, Money(485000, 'INR'), slug: 'travel', day: 16);
++      await put(tester, Money(500000, 'INR'), slug: 'bills', day: 16);
++      await put(tester, Money(400000, 'INR'), slug: 'bills', day: 17);
++    }
++
++    Finder inChart(TransactionDirection d, String currency, String text) =>
++        find.descendant(
++          of: find.byKey(CategoryChart.chartKey(d, currency)),
++          matching: find.text(text),
++        );
++
++    Finder bar(TransactionDirection d, String currency, String slug) =>
++        find.byKey(CategoryChart.barKey(d, currency, ids[slug]!));
++
++    String summary(WidgetTester tester, TransactionDirection d, String c) =>
++        tester.widget<Text>(find.byKey(CategoryChart.summaryKey(d, c))).data!;
++
++    testWidgets('one directly labeled bar per category, largest first, with '
++        'a summary, category color on the bar and icon only', (tester) async {
++      final handle = tester.ensureSemantics();
++      useTallView(tester);
++      await tester.runAsync(boot);
++      await putThree(tester);
++      await openInsights(tester);
++
++      expect(find.byType(CategoryChart), findsOneWidget);
++      expect(inChart(debit, 'INR', 'Spent by category'), findsOneWidget);
++      expect(
++        tester.getSemantics(inChart(debit, 'INR', 'Spent by category')),
++        isSemantics(isHeader: true),
++      );
++      expect(
++        summary(tester, debit, 'INR'),
++        'Bills is your biggest spend this month, ₹9,000',
++      );
++      // The summary sits above the bars.
++      expect(
++        tester
++            .getTopLeft(find.byKey(CategoryChart.summaryKey(debit, 'INR')))
++            .dy,
++        lessThan(tester.getTopLeft(bar(debit, 'INR', 'bills')).dy),
++      );
++
++      // Bills, Food & dining, Travel: descending, ties by name.
++      final order = ['bills', 'food', 'travel'];
++      final tops = [
++        for (final s in order) tester.getTopLeft(bar(debit, 'INR', s)).dy,
++      ];
++      expect(tops, orderedEquals([...tops]..sort()));
++
++      final rows = {
++        'bills': ('Bills', '₹9,000', 'cat-bills'),
++        'food': ('Food & dining', '₹4,850', 'cat-food'),
++        'travel': ('Travel', '₹4,850', 'cat-travel'),
++      };
++      for (final MapEntry(key: slug, value: (name, amount, token))
++          in rows.entries) {
++        final row = bar(debit, 'INR', slug);
++        Finder inRow(Finder f) => find.descendant(of: row, matching: f);
++        final tint = CategoryPalette.resolve(token).resolve(Brightness.light);
++
++        final nameText = tester.widget<Text>(inRow(find.text(name)));
++        expect(nameText.style!.color, colors.inkPrimary);
++        final amountText = tester.widget<Text>(inRow(find.text(amount)));
++        expect(amountText.style!.color, colors.inkPrimary);
++        expect(amountText.style!.fontSize, AppTypography.moneyRow.fontSize);
++        expect(amountText.style!.fontWeight, AppTypography.moneyRow.fontWeight);
++        expect(tester.widget<Icon>(inRow(find.byType(Icon))).color, tint);
++
++        final fill = tester.widget<Container>(
++          find.byKey(CategoryChart.barFillKey(debit, 'INR', ids[slug]!)),
++        );
++        final decoration = fill.decoration! as BoxDecoration;
++        expect(decoration.color, tint);
++        expect(decoration.borderRadius, BorderRadius.circular(AppRadius.xs));
++
++        expect(tester.getSize(row).height, greaterThanOrEqualTo(48));
++        expect(
++          tester.getSemantics(row),
++          isSemantics(
++            label: '$name, $amount',
++            isButton: true,
++            hasTapAction: true,
++          ),
++        );
++      }
++
++      // Width is proportional to the largest total.
++      double width(String slug) => tester
++          .getSize(
++            find.byKey(CategoryChart.barFillKey(debit, 'INR', ids[slug]!)),
++          )
++          .width;
++      expect(width('food') / width('bills'), closeTo(4850 / 9000, 0.01));
++      expect(width('travel'), width('food'));
++
++      // One currency: no ISO code in the heading; no credits chart.
++      expect(find.textContaining('·'), findsNothing);
++      expect(find.text('Received by category'), findsNothing);
++      handle.dispose();
++    });
++
++    testWidgets('the summary names the range: this week, this year', (
++      tester,
++    ) async {
++      useTallView(tester);
++      await tester.runAsync(boot);
++      await putThree(tester);
++      await openInsights(tester);
++      await tapKey(tester, InsightsScreen.switchKey(RangeKind.week));
++      expect(
++        summary(tester, debit, 'INR'),
++        'Bills is your biggest spend this week, ₹9,000',
++      );
++      await tapKey(tester, InsightsScreen.switchKey(RangeKind.year));
++      expect(
++        summary(tester, debit, 'INR'),
++        'Bills is your biggest spend this year, ₹9,000',
++      );
++    });
++
++    testWidgets('INR and USD debits with INR credits give three charts, '
++        'each with its own summary', (tester) async {
++      useTallView(tester);
++      await tester.runAsync(boot);
++      await put(tester, Money(485000, 'INR'));
++      await put(tester, Money(1299, 'USD'), slug: 'travel');
++      await put(
++        tester,
++        Money(5000000, 'INR'),
++        slug: 'shopping',
++        direction: credit,
++      );
++      await openInsights(tester);
++
++      final keys = [
++        CategoryChart.chartKey(debit, 'INR'),
++        CategoryChart.chartKey(debit, 'USD'),
++        CategoryChart.chartKey(credit, 'INR'),
++      ];
++      expect(find.byType(CategoryChart), findsNWidgets(3));
++      final tops = [for (final k in keys) tester.getTopLeft(find.byKey(k)).dy];
++      expect(tops, orderedEquals([...tops]..sort()));
++      // Charts sit under the totals.
++      expect(
++        tester.getTopLeft(find.byKey(InsightsScreen.creditsKey)).dy,
++        lessThan(tops.first),
++      );
++
++      expect(inChart(debit, 'INR', 'Spent by category · INR'), findsOne);
++      expect(inChart(debit, 'USD', 'Spent by category · USD'), findsOne);
++      expect(inChart(credit, 'INR', 'Received by category'), findsOne);
++      expect(
++        summary(tester, debit, 'INR'),
++        'Food & dining is your biggest spend this month, ₹4,850',
++      );
++      expect(
++        summary(tester, debit, 'USD'),
++        'Travel is your biggest spend this month, \$12.99',
++      );
++      expect(
++        summary(tester, credit, 'INR'),
++        'Shopping is your biggest income this month, ₹50,000',
++      );
++    });
++
++    testWidgets('only credits: no Spent chart at all', (tester) async {
++      useTallView(tester);
++      await tester.runAsync(boot);
++      await put(tester, Money(5000000, 'INR'), direction: credit);
++      await openInsights(tester);
++      expect(find.byType(CategoryChart), findsOneWidget);
++      expect(find.byKey(CategoryChart.chartKey(debit, 'INR')), findsNothing);
++      expect(find.text('Spent by category'), findsNothing);
++      expect(find.textContaining('biggest spend'), findsNothing);
++      expect(find.byKey(CategoryChart.chartKey(credit, 'INR')), findsOne);
++    });
++
++    testWidgets('nothing counted: no chart, only the empty state', (
++      tester,
++    ) async {
++      useTallView(tester);
++      await tester.runAsync(boot);
++      await put(tester, Money(999, 'INR'), status: TransactionStatus.review);
++      await openInsights(tester);
++      expect(find.byKey(InsightsScreen.emptyKey), findsOneWidget);
++      expect(find.byType(CategoryChart), findsNothing);
++    });
++
++    testWidgets('tapping the Food bar opens its counted rows in the Month', (
++      tester,
++    ) async {
++      final handle = tester.ensureSemantics();
++      useTallView(tester);
++      await tester.runAsync(boot);
++      await putThree(tester);
++      await put(tester, Money(100, 'INR'), txId: 'food2', day: 20);
++      await put(
++        tester,
++        Money(999, 'INR'),
++        txId: 'foodReview',
++        status: TransactionStatus.review,
++      );
++      await put(tester, Money(777, 'INR'), txId: 'foodBefore', day: 14);
++      await openInsights(tester);
++      expect(
++        tester.getSemantics(bar(debit, 'INR', 'food')),
++        isSemantics(label: 'Food & dining, ₹4,851'),
++      );
++
++      await tapKey(tester, CategoryChart.barKey(debit, 'INR', ids['food']!));
++      expect(find.byType(AllTransactionsScreen), findsOneWidget);
++      expect(
++        find.descendant(
++          of: find.byType(BackHeader),
++          matching: find.text('Food & dining'),
++        ),
++        findsOneWidget,
++      );
++      expect(
++        tester
++            .widget<Text>(find.byKey(AllTransactionsScreen.rangeLabelKey))
++            .data,
++        'Oct 15 – Nov 14',
++      );
++      expect(
++        tester
++            .getSemantics(
++              find.byKey(
++                AllTransactionsScreen.filterKey(LedgerStatusFilter.counted),
++              ),
++            )
++            .flagsCollection
++            .isSelected
++            .toBoolOrNull(),
++        isTrue,
++      );
++      final shown = tester
++          .widgetList<TransactionTile>(find.byType(TransactionTile))
++          .map((t) => t.transaction)
++          .toList();
++      expect(shown.map((t) => t.id).toSet(), {'food1', 'food2'});
++      expect(
++        shown.map((t) => t.amount).reduce((a, b) => a + b),
++        Money(485100, 'INR'),
++      );
++      handle.dispose();
++    });
++
++    testWidgets('passes tap-target guidelines at a text scale of 2.0 on a '
++        '360dp phone with three charts, with no overflow', (tester) async {
++      final handle = tester.ensureSemantics();
++      tester.view.devicePixelRatio = 3;
++      tester.view.physicalSize = const Size(360 * 3, 740 * 3);
++      addTearDown(tester.view.reset);
++      tester.platformDispatcher.textScaleFactorTestValue = 2.0;
++      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
++      await tester.runAsync(boot);
++      await put(tester, Money(123456789, 'INR'));
++      await put(tester, Money(500000, 'INR'), slug: 'entertainment');
++      await put(tester, Money(1299, 'USD'), slug: 'travel');
++      await put(
++        tester,
++        Money(987654321, 'INR'),
++        slug: 'shopping',
++        direction: credit,
++      );
++      await openInsights(tester);
++      // The list builds lazily: scroll to each chart's last bar in turn.
++      for (final target in [
++        bar(debit, 'INR', 'entertainment'),
++        bar(debit, 'USD', 'travel'),
++        bar(credit, 'INR', 'shopping'),
++      ]) {
++        await tester.scrollUntilVisible(
++          target,
++          200,
++          scrollable: find
++              .descendant(
++                of: find.byType(InsightsScreen),
++                matching: find.byType(Scrollable),
++              )
++              .first,
++        );
++        await tester.pumpAndSettle();
++        expect(tester.takeException(), isNull);
++        await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
++        await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
++      }
++      handle.dispose();
++    });
++  });
+ }

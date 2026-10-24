@@ -1881,6 +1881,52 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Couldn’t work out these totals.'**
   String get insightsLoadFailed;
+
+  /// Heading of a category breakdown chart of debits on Insights.
+  ///
+  /// In en, this message translates to:
+  /// **'Spent by category'**
+  String get insightsChartSpent;
+
+  /// Heading of a category breakdown chart of credits on Insights.
+  ///
+  /// In en, this message translates to:
+  /// **'Received by category'**
+  String get insightsChartReceived;
+
+  /// A chart heading on Insights with its ISO currency code appended, used only when one direction has amounts in more than one currency.
+  ///
+  /// In en, this message translates to:
+  /// **'{heading} · {currency}'**
+  String insightsChartCurrency(String heading, String currency);
+
+  /// One-line summary above a debit category chart on Insights: the category with the largest total in the selected range (week, month = the budget period, or year) and that total.
+  ///
+  /// In en, this message translates to:
+  /// **'{category} is your biggest spend {range, select, week{this week} month{this month} year{this year} other{this period}}, {amount}'**
+  String insightsSummarySpent(String category, String range, String amount);
+
+  /// One-line summary above a credit category chart on Insights: the category with the largest total in the selected range (week, month = the budget period, or year) and that total.
+  ///
+  /// In en, this message translates to:
+  /// **'{category} is your biggest income {range, select, week{this week} month{this month} year{this year} other{this period}}, {amount}'**
+  String insightsSummaryReceived(String category, String range, String amount);
+
+  /// TalkBack label of one bar in an Insights category chart: the category name and its total. Tapping it opens that category's transactions.
+  ///
+  /// In en, this message translates to:
+  /// **'{category}, {amount}'**
+  String insightsBarSemantics(String category, String amount);
+
+  /// Line under the category title on All transactions opened from an Insights chart bar: the range's dates, the direction (Spent or Received) and the ISO currency code the list is limited to.
+  ///
+  /// In en, this message translates to:
+  /// **'{dates} · {direction} · {currency}'**
+  String insightsDrillDownLabel(
+    String dates,
+    String direction,
+    String currency,
+  );
 }
 
 class _AppLocalizationsDelegate

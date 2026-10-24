@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
+import '../../../domain/ledger/model/ledger_query.dart';
+import '../../../domain/ledger/model/transaction_direction.dart';
 import '../../../domain/money/model/money.dart';
 import '../../../domain/parsing/model/sms_capture_state.dart';
 import '../../../domain/time/model/range_kind.dart';
@@ -19,11 +21,16 @@ import '../../widgets/sms_capture_card.dart';
 import '../../widgets/transaction_row.dart';
 import '../all_transactions/all_transactions_screen.dart';
 import '../transaction_sheet/transaction_sheet.dart';
+import 'category_chart.dart';
 
 /// The Insights tab: a Week / Month / Year switch (Month, the budget
 /// period, by default), the range's real local dates, then the counted
 /// debit totals ("Spent") and credit totals ("Received"), one `money-hero`
-/// line per currency. A direction with no amounts is left out.
+/// line per currency. A direction with no amounts is left out. Under the
+/// totals, one [CategoryChart] per direction and currency; tapping a bar
+/// opens All transactions limited to that category, range, direction and
+/// currency (all named in its label), Counted selected, so the rows add up
+/// to the bar.
 ///
 /// With nothing counted in the range it shows `insightsEmpty` with Add
 /// transaction, plus "Turn on SMS capture" while capture is off.
@@ -113,6 +120,37 @@ class InsightsScreen extends ConsumerWidget {
               sign: l10n.ledgerAmountCredit,
               color: colors.credit,
             ),
+          for (final b in data.breakdowns) ...[
+            const SizedBox(height: AppSpacing.s6),
+            CategoryChart(
+              breakdown: b,
+              kind: kind,
+              showCurrency:
+                  data.breakdowns
+                      .where((o) => o.direction == b.direction)
+                      .length >
+                  1,
+              onTapCategory: (category) => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => AllTransactionsScreen(
+                    categoryId: category.id,
+                    range: data.range,
+                    direction: b.direction,
+                    currency: b.currency,
+                    rangeLabel: l10n.insightsDrillDownLabel(
+                      _subtitle(l10n, data),
+                      switch (b.direction) {
+                        TransactionDirection.debit => l10n.insightsSpent,
+                        TransactionDirection.credit => l10n.insightsReceived,
+                      },
+                      b.currency,
+                    ),
+                    initialStatus: LedgerStatusFilter.counted,
+                  ),
+                ),
+              ),
+            ),
+          ],
         ],
       ],
     );

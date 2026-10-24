@@ -1507,4 +1507,51 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get insightsLoadFailed => 'Couldn’t work out these totals.';
+
+  @override
+  String get insightsChartSpent => 'Spent by category';
+
+  @override
+  String get insightsChartReceived => 'Received by category';
+
+  @override
+  String insightsChartCurrency(String heading, String currency) {
+    return '$heading · $currency';
+  }
+
+  @override
+  String insightsSummarySpent(String category, String range, String amount) {
+    String _temp0 = intl.Intl.selectLogic(range, {
+      'week': 'this week',
+      'month': 'this month',
+      'year': 'this year',
+      'other': 'this period',
+    });
+    return '$category is your biggest spend $_temp0, $amount';
+  }
+
+  @override
+  String insightsSummaryReceived(String category, String range, String amount) {
+    String _temp0 = intl.Intl.selectLogic(range, {
+      'week': 'this week',
+      'month': 'this month',
+      'year': 'this year',
+      'other': 'this period',
+    });
+    return '$category is your biggest income $_temp0, $amount';
+  }
+
+  @override
+  String insightsBarSemantics(String category, String amount) {
+    return '$category, $amount';
+  }
+
+  @override
+  String insightsDrillDownLabel(
+    String dates,
+    String direction,
+    String currency,
+  ) {
+    return '$dates · $direction · $currency';
+  }
 }

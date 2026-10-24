@@ -1,12 +1,17 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../domain/ledger/model/category.dart';
+import '../../domain/ledger/model/category_breakdown.dart';
 import '../../domain/ledger/model/period_totals.dart';
+import '../../domain/ledger/rules/category_totals.dart';
 import '../../domain/ledger/rules/totals.dart';
 import '../../domain/time/model/clock.dart';
 import '../../domain/time/model/range_kind.dart';
+import '../../domain/time/model/time_range.dart';
 import '../../domain/time/rules/local_time.dart';
 import '../../domain/time/rules/ranges.dart';
 import '../budget/budget_detail_provider.dart';
+import '../categories/categories_provider.dart';
 import '../clock_provider.dart';
 import '../clock_tick_provider.dart';
 import '../settings/settings_provider.dart';
@@ -27,17 +32,22 @@ class InsightsRangeNotifier extends Notifier<RangeKind> {
   void select(RangeKind kind) => state = kind;
 }
 
-/// One range's counted totals with its local dates. Derived in memory from
-/// the ledger and never stored (AD-2).
+/// One range's counted totals and category breakdowns with its local dates.
+/// Derived in memory from the ledger and never stored (AD-2).
 final class InsightsTotals {
-  const InsightsTotals({
+  InsightsTotals({
     required this.kind,
+    required this.range,
     required this.dates,
     required this.crossesYear,
     required this.totals,
-  });
+    required List<CategoryBreakdown> breakdowns,
+  }) : breakdowns = List.unmodifiable(breakdowns);
 
   final RangeKind kind;
+
+  /// The range itself, half-open, in UTC epoch ms.
+  final TimeRange range;
 
   /// The range's first and last local dates.
   final LocalDates dates;
@@ -48,31 +58,53 @@ final class InsightsTotals {
   /// Counted debits and credits per currency, the default currency first.
   final PeriodTotals totals;
 
-  @override
-  bool operator ==(Object other) =>
-      other is InsightsTotals &&
-      other.kind == kind &&
-      other.dates == dates &&
-      other.crossesYear == crossesYear &&
-      other.totals == totals;
+  /// Counted totals per category, one breakdown per direction and currency:
+  /// debits first, the default currency first within a direction.
+  final List<CategoryBreakdown> breakdowns;
 
   @override
-  int get hashCode => Object.hash(kind, dates, crossesYear, totals);
+  bool operator ==(Object other) {
+    if (other is! InsightsTotals ||
+        other.kind != kind ||
+        other.range != range ||
+        other.dates != dates ||
+        other.crossesYear != crossesYear ||
+        other.totals != totals ||
+        other.breakdowns.length != breakdowns.length) {
+      return false;
+    }
+    for (var i = 0; i < breakdowns.length; i++) {
+      if (other.breakdowns[i] != breakdowns[i]) return false;
+    }
+    return true;
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    kind,
+    range,
+    dates,
+    crossesYear,
+    totals,
+    Object.hashAll(breakdowns),
+  );
 
   @override
   String toString() =>
-      'InsightsTotals($kind, $dates, crossesYear: $crossesYear, $totals)';
+      'InsightsTotals($kind, $range, $dates, crossesYear: $crossesYear, '
+      '$totals, $breakdowns)';
 }
 
 /// The [InsightsTotals] of the [RangeKind] range containing "now"
 /// ([clockTickProvider], so it rolls at local midnight).
 ///
 /// Month is `RangeKind.period`, driven by `periodStartDay`. Recomputed on
-/// every ledger emission and whenever the tick, `periodStartDay` or
-/// `defaultCurrency` (the leading currency) changes. Not auto-disposed, so a
-/// range already visited keeps its value and switching back does not blank
-/// the screen. A failed read or an overflowing total is not retried, so the
-/// error reaches the UI at once.
+/// every ledger emission and whenever the tick, `periodStartDay`,
+/// `defaultCurrency` (the leading currency) or the categories change. While
+/// the categories load the breakdowns are empty; a categories error is this
+/// provider's error. Not auto-disposed, so a range already visited keeps its
+/// value and switching back does not blank the screen. A failed read or an
+/// overflowing total is not retried, so the error reaches the UI at once.
 final insightsTotalsProvider = StreamProvider.family<InsightsTotals, RangeKind>(
   retry: (_, _) => null,
   (ref, kind) {
@@ -84,6 +116,13 @@ final insightsTotalsProvider = StreamProvider.family<InsightsTotals, RangeKind>(
     final leadingCurrency = ref.watch(
       settingsProvider.select((s) => s.defaultCurrency),
     );
+    final categoriesValue = ref.watch(categoriesProvider);
+    if (categoriesValue.hasError) {
+      return Stream.error(categoriesValue.error!, categoriesValue.stackTrace);
+    }
+    final categories = <String, Category>{
+      for (final c in categoriesValue.value ?? const <Category>[]) c.id: c,
+    };
     return ref.watch(transactionRepositoryProvider).watchAll().map((ledger) {
       final range = rangeFor(
         kind,
@@ -95,9 +134,16 @@ final insightsTotalsProvider = StreamProvider.family<InsightsTotals, RangeKind>(
       final last = _localDate(range.endUtcMs - 1, clock);
       return InsightsTotals(
         kind: kind,
+        range: range,
         dates: LocalDates(first, last),
         crossesYear: first.year != last.year,
         totals: totalsFor(ledger, range, leadingCurrency: leadingCurrency),
+        breakdowns: categoryTotals(
+          ledger,
+          range,
+          categories: categories,
+          leadingCurrency: leadingCurrency,
+        ),
       );
     });
   },
