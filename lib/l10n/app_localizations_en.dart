@@ -1469,4 +1469,42 @@ class AppLocalizationsEn extends AppLocalizations {
   String gameAwardTileLockedSemantics(String title, String condition) {
     return '$title, locked, $condition';
   }
+
+  @override
+  String get insightsTab => 'Insights';
+
+  @override
+  String get insightsTitle => 'Insights';
+
+  @override
+  String get insightsWeek => 'Week';
+
+  @override
+  String get insightsMonth => 'Month';
+
+  @override
+  String get insightsYear => 'Year';
+
+  @override
+  String insightsRange(String start, String end) {
+    return '$start – $end';
+  }
+
+  @override
+  String get insightsSpent => 'Spent';
+
+  @override
+  String get insightsReceived => 'Received';
+
+  @override
+  String insightsTotalsSemantics(String label, String amounts) {
+    return '$label: $amounts';
+  }
+
+  @override
+  String get insightsEmpty =>
+      'Nothing logged yet. Add one, or let your bank SMS land here.';
+
+  @override
+  String get insightsLoadFailed => 'Couldn’t work out these totals.';
 }

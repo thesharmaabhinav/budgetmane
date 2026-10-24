@@ -8,6 +8,7 @@ import '../screens/home/register_health_card.dart';
 import '../screens/home/register_transactions.dart';
 import '../screens/home/register_xp_header.dart';
 import '../screens/inbox/register_inbox.dart';
+import '../screens/insights/register_insights.dart';
 import '../screens/onboarding/register_onboarding.dart';
 import '../screens/onboarding/register_sms_onboarding.dart';
 import '../screens/senders/register_senders.dart';
@@ -55,6 +56,7 @@ abstract final class TabId {
   static const String home = 'home';
   static const String budgets = 'budgets';
   static const String inbox = 'inbox';
+  static const String insights = 'insights';
   static const String you = 'you';
 }
 
@@ -72,6 +74,7 @@ AppRegistrations buildRegistrations({bool smsCapture = false}) {
   registerHome(r);
   registerBudgets(r);
   registerInbox(r);
+  registerInsights(r);
   registerYou(r);
   registerAwards(r);
   registerCategories(r);

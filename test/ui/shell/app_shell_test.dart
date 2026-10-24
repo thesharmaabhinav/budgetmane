@@ -406,7 +406,7 @@ void main() {
     final tabs = buildRegistrations().tabs.entries;
     expect(
       [for (final t in tabs) t.id],
-      [TabId.home, TabId.budgets, TabId.inbox, TabId.you],
+      [TabId.home, TabId.budgets, TabId.inbox, TabId.insights, TabId.you],
     );
   });
 }

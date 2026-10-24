@@ -1790,5 +1790,69 @@
         "example": "Survived a full budget period"
       }
     }
+  },
+  "insightsTab": "Insights",
+  "@insightsTab": {
+    "description": "Label of the Insights tab in the nav pill."
+  },
+  "insightsTitle": "Insights",
+  "@insightsTitle": {
+    "description": "Title at the top of the Insights tab."
+  },
+  "insightsWeek": "Week",
+  "@insightsWeek": {
+    "description": "Range switch option on Insights: the current week, Monday to Sunday."
+  },
+  "insightsMonth": "Month",
+  "@insightsMonth": {
+    "description": "Range switch option on Insights: the current budget period, which starts on the user's period start day."
+  },
+  "insightsYear": "Year",
+  "@insightsYear": {
+    "description": "Range switch option on Insights: the current calendar year."
+  },
+  "insightsRange": "{start} – {end}",
+  "@insightsRange": {
+    "description": "Subtitle on Insights: the first and last local dates of the selected range.",
+    "placeholders": {
+      "start": {
+        "type": "String",
+        "example": "Oct 15"
+      },
+      "end": {
+        "type": "String",
+        "example": "Nov 14"
+      }
+    }
+  },
+  "insightsSpent": "Spent",
+  "@insightsSpent": {
+    "description": "Heading of the debit totals on Insights, one line per currency."
+  },
+  "insightsReceived": "Received",
+  "@insightsReceived": {
+    "description": "Heading of the credit totals on Insights, one line per currency."
+  },
+  "insightsTotalsSemantics": "{label}: {amounts}",
+  "@insightsTotalsSemantics": {
+    "description": "TalkBack label of a totals section on Insights, for example 'Spent: ₹450, $12.99'.",
+    "placeholders": {
+      "label": {
+        "type": "String",
+        "example": "Spent"
+      },
+      "amounts": {
+        "type": "String",
+        "example": "₹450, $12.99"
+      }
+    }
+  },
+  "insightsEmpty": "Nothing logged yet. Add one, or let your bank SMS land here.",
+  "@insightsEmpty": {
+    "description": "Shown on Insights when nothing is counted in the selected range."
+  },
+  "insightsLoadFailed": "Couldn’t work out these totals.",
+  "@insightsLoadFailed": {
+    "description": "Shown on Insights instead of the totals when the ledger could not be read."
   }
 }

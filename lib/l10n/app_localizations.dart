@@ -1815,6 +1815,72 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{title}, locked, {condition}'**
   String gameAwardTileLockedSemantics(String title, String condition);
+
+  /// Label of the Insights tab in the nav pill.
+  ///
+  /// In en, this message translates to:
+  /// **'Insights'**
+  String get insightsTab;
+
+  /// Title at the top of the Insights tab.
+  ///
+  /// In en, this message translates to:
+  /// **'Insights'**
+  String get insightsTitle;
+
+  /// Range switch option on Insights: the current week, Monday to Sunday.
+  ///
+  /// In en, this message translates to:
+  /// **'Week'**
+  String get insightsWeek;
+
+  /// Range switch option on Insights: the current budget period, which starts on the user's period start day.
+  ///
+  /// In en, this message translates to:
+  /// **'Month'**
+  String get insightsMonth;
+
+  /// Range switch option on Insights: the current calendar year.
+  ///
+  /// In en, this message translates to:
+  /// **'Year'**
+  String get insightsYear;
+
+  /// Subtitle on Insights: the first and last local dates of the selected range.
+  ///
+  /// In en, this message translates to:
+  /// **'{start} – {end}'**
+  String insightsRange(String start, String end);
+
+  /// Heading of the debit totals on Insights, one line per currency.
+  ///
+  /// In en, this message translates to:
+  /// **'Spent'**
+  String get insightsSpent;
+
+  /// Heading of the credit totals on Insights, one line per currency.
+  ///
+  /// In en, this message translates to:
+  /// **'Received'**
+  String get insightsReceived;
+
+  /// TalkBack label of a totals section on Insights, for example 'Spent: ₹450, $12.99'.
+  ///
+  /// In en, this message translates to:
+  /// **'{label}: {amounts}'**
+  String insightsTotalsSemantics(String label, String amounts);
+
+  /// Shown on Insights when nothing is counted in the selected range.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing logged yet. Add one, or let your bank SMS land here.'**
+  String get insightsEmpty;
+
+  /// Shown on Insights instead of the totals when the ledger could not be read.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn’t work out these totals.'**
+  String get insightsLoadFailed;
 }
 
 class _AppLocalizationsDelegate
