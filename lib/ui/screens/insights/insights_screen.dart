@@ -4,12 +4,15 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
+import '../../../domain/budget/model/home_health_data.dart';
+import '../../../domain/budget/model/hp_band.dart';
 import '../../../domain/ledger/model/ledger_query.dart';
 import '../../../domain/ledger/model/transaction_direction.dart';
 import '../../../domain/money/model/money.dart';
 import '../../../domain/parsing/model/sms_capture_state.dart';
 import '../../../domain/time/model/range_kind.dart';
 import '../../../l10n/app_localizations.dart';
+import '../../../state/budget/home_health_provider.dart';
 import '../../../state/insights/insights_provider.dart';
 import '../../../state/sms/sms_capture_available_provider.dart';
 import '../../shell/shell_insets.dart';
@@ -17,6 +20,7 @@ import '../../theme/app_colors.dart';
 import '../../theme/app_tokens.dart';
 import '../../theme/app_typography.dart';
 import '../../widgets/buttons/secondary_button.dart';
+import '../../widgets/overall_health_header.dart';
 import '../../widgets/sms_capture_card.dart';
 import '../../widgets/transaction_row.dart';
 import '../all_transactions/all_transactions_screen.dart';
@@ -47,6 +51,7 @@ class InsightsScreen extends ConsumerWidget {
   static const Key addKey = ValueKey('insightsAdd');
   static const Key turnOnKey = ValueKey('insightsTurnOnSms');
   static const Key errorKey = ValueKey('insightsError');
+  static const Key healthKey = ValueKey('insightsHealth');
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -55,6 +60,8 @@ class InsightsScreen extends ConsumerWidget {
     final kind = ref.watch(insightsRangeProvider);
     final insights = ref.watch(insightsTotalsProvider(kind));
     final data = insights.hasError ? null : insights.value;
+    // Overall health is "now", not range-scoped: Home's value as is.
+    final health = ref.watch(homeHealthProvider);
     final message = AppTypography.body.copyWith(color: colors.inkSecondary);
 
     String label(RangeKind k) => switch (k) {
@@ -74,6 +81,25 @@ class InsightsScreen extends ConsumerWidget {
             style: AppTypography.title.copyWith(color: colors.inkPrimary),
           ),
         ),
+        if (health case AsyncData(
+          value: HomeHealthData(
+            overall: double(),
+            :final int percent,
+            :final HpBand band,
+          ),
+        ))
+          Padding(
+            padding: const EdgeInsets.only(top: AppSpacing.s4),
+            child: Material(
+              key: healthKey,
+              color: colors.surfaceRaised,
+              borderRadius: BorderRadius.circular(AppRadius.xl),
+              child: Padding(
+                padding: const EdgeInsets.all(AppSpacing.s5),
+                child: OverallHealthHeader(percent: percent, band: band),
+              ),
+            ),
+          ),
         const SizedBox(height: AppSpacing.s4),
         Wrap(
           spacing: AppSpacing.s2,

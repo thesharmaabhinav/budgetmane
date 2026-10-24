@@ -844,7 +844,7 @@ abstract class AppLocalizations {
   /// **'{band, select, healthy{Healthy} low{Low} other{Debt}}'**
   String budgetBandLabel(String band);
 
-  /// TalkBack label of the overall health header on Home; band is the budgetBand word.
+  /// TalkBack label of the overall health header on Home and Insights; band is the budgetBand word.
   ///
   /// In en, this message translates to:
   /// **'Overall health, {percent} percent, {band}'**
