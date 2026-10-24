@@ -5,6 +5,7 @@ import 'package:budgetmane/domain/ledger/model/transaction_direction.dart';
 import 'package:budgetmane/domain/ledger/model/transaction_origin.dart';
 import 'package:budgetmane/domain/ledger/model/transaction_status.dart';
 import 'package:budgetmane/domain/money/model/money.dart';
+import 'package:budgetmane/domain/time/model/time_range.dart';
 import 'package:budgetmane/l10n/app_localizations.dart';
 import 'package:budgetmane/main.dart';
 import 'package:budgetmane/state/categories/categories_provider.dart';
@@ -87,6 +88,8 @@ void main() {
     int day = 18,
     String slug = 'food',
     TransactionStatus status = TransactionStatus.manual,
+    TransactionDirection direction = TransactionDirection.debit,
+    Money? amount,
   }) async {
     await tester.runAsync(
       () => container
@@ -94,8 +97,8 @@ void main() {
           .restore(
             Transaction(
               id: id,
-              direction: TransactionDirection.debit,
-              amount: Money(45000, 'INR'),
+              direction: direction,
+              amount: amount ?? Money(45000, 'INR'),
               merchant: merchant,
               categoryId: ids[slug]!,
               occurredAt: localMs(ist, 2026, 10, day, 9),
@@ -135,6 +138,7 @@ void main() {
     WidgetTester tester, {
     String? categoryId,
     ProviderContainer? scope,
+    Widget? screen,
   }) async {
     await tester.pumpWidget(
       UncontrolledProviderScope(
@@ -143,7 +147,7 @@ void main() {
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
           theme: AppTheme.light,
-          home: AllTransactionsScreen(categoryId: categoryId),
+          home: screen ?? AllTransactionsScreen(categoryId: categoryId),
         ),
       ),
     );
@@ -328,6 +332,155 @@ void main() {
       await pickFilter(tester, LedgerStatusFilter.counted);
       await search(tester, 'swig');
       expect(shownIds(tester), ['swiggy']);
+    });
+
+    bool chipSelected(WidgetTester tester, LedgerStatusFilter f) =>
+        tester
+            .getSemantics(find.byKey(AllTransactionsScreen.filterKey(f)))
+            .flagsCollection
+            .isSelected
+            .toBoolOrNull() ??
+        false;
+
+    testWidgets('a range limits the rows half-open, its label shows under '
+        'the header and initialStatus preselects a chip', (tester) async {
+      final handle = tester.ensureSemantics();
+      await put(tester, 'before', 'Before', day: 14);
+      await put(tester, 'start', 'Start', day: 15);
+      await put(tester, 'inside', 'Inside', day: 17);
+      await put(tester, 'end', 'End', day: 18);
+      await put(
+        tester,
+        'review',
+        'Review',
+        day: 16,
+        status: TransactionStatus.review,
+      );
+      await pumpScreen(
+        tester,
+        screen: AllTransactionsScreen(
+          categoryId: ids['food'],
+          // Oct 15 00:00 to Oct 18 00:00 local: the 18th is outside.
+          range: TimeRange(
+            localMs(ist, 2026, 10, 15),
+            localMs(ist, 2026, 10, 18),
+          ),
+          rangeLabel: 'Oct 15 – Oct 17',
+          initialStatus: LedgerStatusFilter.counted,
+        ),
+      );
+      expect(
+        tester
+            .widget<Text>(find.byKey(AllTransactionsScreen.rangeLabelKey))
+            .data,
+        'Oct 15 – Oct 17',
+      );
+      expect(
+        tester.getTopLeft(find.byKey(AllTransactionsScreen.rangeLabelKey)).dy,
+        greaterThan(tester.getTopLeft(find.byType(BackHeader)).dy),
+      );
+      expect(chipSelected(tester, LedgerStatusFilter.counted), isTrue);
+      expect(chipSelected(tester, LedgerStatusFilter.all), isFalse);
+      expect(shownIds(tester), ['inside', 'start']);
+
+      // The chip still changes; the range still holds.
+      await pickFilter(tester, LedgerStatusFilter.all);
+      expect(shownIds(tester), ['inside', 'review', 'start']);
+      handle.dispose();
+    });
+
+    testWidgets('direction and currency limit the rows on amount.currency, '
+        'with range, category and initialStatus', (tester) async {
+      final handle = tester.ensureSemantics();
+      await put(tester, 'debit', 'Debit', day: 16);
+      await put(
+        tester,
+        'refund',
+        'Refund',
+        day: 16,
+        direction: TransactionDirection.credit,
+      );
+      await put(tester, 'usd', 'Usd', day: 16, amount: Money(1000, 'USD'));
+      await put(
+        tester,
+        'review',
+        'Review',
+        day: 16,
+        status: TransactionStatus.review,
+      );
+      await put(tester, 'travel', 'Travel', day: 16, slug: 'travel');
+      await put(tester, 'late', 'Late', day: 20);
+      final range = TimeRange(
+        localMs(ist, 2026, 10, 15),
+        localMs(ist, 2026, 10, 18),
+      );
+      await pumpScreen(
+        tester,
+        screen: AllTransactionsScreen(
+          categoryId: ids['food'],
+          range: range,
+          direction: TransactionDirection.debit,
+          currency: 'INR',
+          rangeLabel: 'Oct 15 – Oct 17 · Spent · INR',
+          initialStatus: LedgerStatusFilter.counted,
+        ),
+      );
+      expect(
+        tester
+            .widget<Text>(find.byKey(AllTransactionsScreen.rangeLabelKey))
+            .data,
+        'Oct 15 – Oct 17 · Spent · INR',
+      );
+      expect(chipSelected(tester, LedgerStatusFilter.counted), isTrue);
+      expect(shownIds(tester), ['debit']);
+
+      // All widens the status only: direction, currency, category and range
+      // still hold.
+      await pickFilter(tester, LedgerStatusFilter.all);
+      expect(shownIds(tester), unorderedEquals(['debit', 'review']));
+      handle.dispose();
+    });
+
+    testWidgets('a credit / USD scope lists only those rows', (tester) async {
+      await put(tester, 'debit', 'Debit', day: 16);
+      await put(
+        tester,
+        'refund',
+        'Refund',
+        day: 16,
+        direction: TransactionDirection.credit,
+      );
+      await put(tester, 'usd', 'Usd', day: 16, amount: Money(1000, 'USD'));
+      await pumpScreen(
+        tester,
+        screen: AllTransactionsScreen(
+          categoryId: ids['food'],
+          direction: TransactionDirection.credit,
+          currency: 'INR',
+        ),
+      );
+      expect(shownIds(tester), ['refund']);
+      await pumpScreen(
+        tester,
+        screen: AllTransactionsScreen(
+          key: const ValueKey('usd'),
+          categoryId: ids['food'],
+          direction: TransactionDirection.debit,
+          currency: 'USD',
+        ),
+      );
+      expect(shownIds(tester), ['usd']);
+    });
+
+    testWidgets('the default constructor shows no range label and selects '
+        'All', (tester) async {
+      final handle = tester.ensureSemantics();
+      await put(tester, 'old', 'Old', day: 1);
+      await pumpScreen(tester);
+      expect(find.byKey(AllTransactionsScreen.rangeLabelKey), findsNothing);
+      expect(chipSelected(tester, LedgerStatusFilter.all), isTrue);
+      expect(shownIds(tester), ['old']);
+      handle.dispose();
     });
 
     testWidgets('a stream error shows ledgerAllLoadFailed', (tester) async {

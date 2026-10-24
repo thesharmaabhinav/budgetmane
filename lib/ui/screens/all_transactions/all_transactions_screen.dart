@@ -4,7 +4,9 @@ import 'package:phosphoricons_flutter/phosphoricons_flutter.dart';
 
 import '../../../domain/ledger/model/category.dart';
 import '../../../domain/ledger/model/ledger_query.dart';
+import '../../../domain/ledger/model/transaction_direction.dart';
 import '../../../domain/ledger/model/transaction_origin.dart';
+import '../../../domain/time/model/time_range.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../state/budget/needs_rate_provider.dart';
 import '../../../state/categories/categories_provider.dart';
@@ -26,16 +28,46 @@ import '../transaction_sheet/transaction_sheet_parts.dart';
 /// Counted / Review / Ignored), then the matching rows.
 ///
 /// With [categoryId] only that category's rows show and the header names
-/// the category. Rows act as on Home: a tap opens the edit sheet and a
-/// manual row's swipe reveals Delete with Undo. There is no add button and
-/// no swipe hint here.
+/// the category. With [range] only rows whose `occurredAt` falls in it show;
+/// with [direction] and [currency] only rows of that direction whose
+/// `amount.currency` matches. [rangeLabel], when given, sits under the
+/// header and names every such filter. [initialStatus]
+/// preselects a status chip; the user can still change it. Rows act as on
+/// Home: a tap opens the edit sheet and a manual row's swipe reveals Delete
+/// with Undo. There is no add button and no swipe hint here.
 class AllTransactionsScreen extends ConsumerStatefulWidget {
-  const AllTransactionsScreen({super.key, this.categoryId});
+  const AllTransactionsScreen({
+    super.key,
+    this.categoryId,
+    this.range,
+    this.direction,
+    this.currency,
+    this.rangeLabel,
+    this.initialStatus = LedgerStatusFilter.all,
+  });
 
   /// Limits the list to this category's rows.
   final String? categoryId;
 
+  /// Limits the list to rows in this half-open range.
+  final TimeRange? range;
+
+  /// Limits the list to rows of this direction.
+  final TransactionDirection? direction;
+
+  /// Limits the list to rows whose `amount` (never `converted`) is in this
+  /// currency.
+  final String? currency;
+
+  /// The scope of the list (dates, direction, currency), shown in `meta`
+  /// under the header.
+  final String? rangeLabel;
+
+  /// The status chip selected when the screen opens.
+  final LedgerStatusFilter initialStatus;
+
   /// Keys, for tests.
+  static const Key rangeLabelKey = ValueKey('ledgerRangeLabel');
   static const Key searchKey = ValueKey('ledgerSearch');
   static const Key emptyKey = ValueKey('ledgerAllEmpty');
   static const Key errorKey = ValueKey('ledgerAllLoadFailed');
@@ -52,7 +84,7 @@ class AllTransactionsScreen extends ConsumerStatefulWidget {
 
 class _AllTransactionsScreenState extends ConsumerState<AllTransactionsScreen> {
   final TextEditingController _search = TextEditingController();
-  LedgerStatusFilter _status = LedgerStatusFilter.all;
+  late LedgerStatusFilter _status = widget.initialStatus;
 
   /// Ids whose delete is in flight; taps on them are ignored.
   final Set<String> _deleting = {};
@@ -111,7 +143,11 @@ class _AllTransactionsScreenState extends ConsumerState<AllTransactionsScreen> {
       status: _status,
       text: _search.text,
       categoryId: categoryId,
+      range: widget.range,
+      direction: widget.direction,
+      currency: widget.currency,
     );
+    final rangeLabel = widget.rangeLabel;
     final result = ref.watch(filteredTransactionsProvider(query));
     final items = result.value;
     final padding = ShellInsets.scroll(context);
@@ -168,6 +204,19 @@ class _AllTransactionsScreenState extends ConsumerState<AllTransactionsScreen> {
             sliver: SliverList.list(
               children: [
                 BackHeader(title: title),
+                if (rangeLabel != null)
+                  Padding(
+                    padding: const EdgeInsetsDirectional.only(
+                      start: AppSpacing.touchMin + AppSpacing.s1,
+                    ),
+                    child: Text(
+                      rangeLabel,
+                      key: AllTransactionsScreen.rangeLabelKey,
+                      style: AppTypography.meta.copyWith(
+                        color: colors.inkSecondary,
+                      ),
+                    ),
+                  ),
                 const SizedBox(height: AppSpacing.s4),
                 TextField(
                   key: AllTransactionsScreen.searchKey,

@@ -1,4 +1,5 @@
 import 'package:budgetmane/data/db/app_database.dart';
+import 'package:budgetmane/domain/ledger/model/ledger_query.dart';
 import 'package:budgetmane/domain/ledger/model/transaction.dart';
 import 'package:budgetmane/domain/ledger/model/transaction_direction.dart';
 import 'package:budgetmane/domain/ledger/model/transaction_origin.dart';
@@ -14,13 +15,19 @@ import 'package:budgetmane/state/insights/insights_provider.dart';
 import 'package:budgetmane/state/settings/settings_provider.dart';
 import 'package:budgetmane/state/sms/sms_capture_available_provider.dart';
 import 'package:budgetmane/state/transactions/transactions_provider.dart';
+import 'package:budgetmane/ui/screens/all_transactions/all_transactions_screen.dart';
+import 'package:budgetmane/ui/screens/insights/category_chart.dart';
 import 'package:budgetmane/ui/screens/insights/insights_screen.dart';
 import 'package:budgetmane/ui/screens/transaction_sheet/transaction_sheet.dart';
 import 'package:budgetmane/ui/shell/nav_pill.dart';
 import 'package:budgetmane/ui/shell/registrations.dart';
 import 'package:budgetmane/ui/theme/app_colors.dart';
 import 'package:budgetmane/ui/theme/app_theme.dart';
+import 'package:budgetmane/ui/theme/app_tokens.dart';
 import 'package:budgetmane/ui/theme/app_typography.dart';
+import 'package:budgetmane/ui/theme/category_palette.dart';
+import 'package:budgetmane/ui/widgets/headers/back_header.dart';
+import 'package:budgetmane/ui/widgets/transaction_row.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
@@ -85,8 +92,10 @@ void main() {
     int year = 2026,
     TransactionDirection direction = TransactionDirection.debit,
     TransactionStatus status = TransactionStatus.manual,
+    String slug = 'food',
+    String? txId,
   }) async {
-    final id = 'tx${n++}';
+    final id = txId ?? 'tx${n++}';
     final at = localMs(ist, year, month, day, 9);
     await tester.runAsync(
       () => container
@@ -97,7 +106,7 @@ void main() {
               direction: direction,
               amount: amount,
               merchant: 'Shop $id',
-              categoryId: ids['food']!,
+              categoryId: ids[slug]!,
               occurredAt: at,
               createdAt: at,
               origin: status == TransactionStatus.manual
@@ -430,4 +439,402 @@ void main() {
       handle.dispose();
     });
   }
+
+  group('category breakdown', () {
+    const debit = TransactionDirection.debit;
+    const credit = TransactionDirection.credit;
+
+    void useTallView(WidgetTester tester) {
+      tester.view.devicePixelRatio = 2;
+      tester.view.physicalSize = const Size(400 * 2, 2400 * 2);
+      addTearDown(tester.view.reset);
+    }
+
+    /// Food & dining ₹4,850, Travel ₹4,850 and Bills ₹9,000 (two rows), all
+    /// counted INR debits this Month.
+    Future<void> putThree(WidgetTester tester) async {
+      await put(tester, Money(485000, 'INR'), txId: 'food1');
+      await put(tester, Money(485000, 'INR'), slug: 'travel', day: 16);
+      await put(tester, Money(500000, 'INR'), slug: 'bills', day: 16);
+      await put(tester, Money(400000, 'INR'), slug: 'bills', day: 17);
+    }
+
+    Finder inChart(TransactionDirection d, String currency, String text) =>
+        find.descendant(
+          of: find.byKey(CategoryChart.chartKey(d, currency)),
+          matching: find.text(text),
+        );
+
+    Finder bar(TransactionDirection d, String currency, String slug) =>
+        find.byKey(CategoryChart.barKey(d, currency, ids[slug]!));
+
+    String summary(WidgetTester tester, TransactionDirection d, String c) =>
+        tester.widget<Text>(find.byKey(CategoryChart.summaryKey(d, c))).data!;
+
+    testWidgets('one directly labeled bar per category, largest first, with '
+        'a summary, category color on the bar and icon only', (tester) async {
+      final handle = tester.ensureSemantics();
+      useTallView(tester);
+      await tester.runAsync(boot);
+      await putThree(tester);
+      await openInsights(tester);
+
+      expect(find.byType(CategoryChart), findsOneWidget);
+      expect(inChart(debit, 'INR', 'Spent by category'), findsOneWidget);
+      expect(
+        tester.getSemantics(inChart(debit, 'INR', 'Spent by category')),
+        isSemantics(isHeader: true),
+      );
+      expect(
+        summary(tester, debit, 'INR'),
+        'Bills is your biggest spend this month, ₹9,000',
+      );
+      // The summary sits above the bars.
+      expect(
+        tester
+            .getTopLeft(find.byKey(CategoryChart.summaryKey(debit, 'INR')))
+            .dy,
+        lessThan(tester.getTopLeft(bar(debit, 'INR', 'bills')).dy),
+      );
+
+      // Bills, Food & dining, Travel: descending, ties by name.
+      final order = ['bills', 'food', 'travel'];
+      final tops = [
+        for (final s in order) tester.getTopLeft(bar(debit, 'INR', s)).dy,
+      ];
+      expect(tops, orderedEquals([...tops]..sort()));
+
+      final rows = {
+        'bills': ('Bills', '₹9,000', 'cat-bills'),
+        'food': ('Food & dining', '₹4,850', 'cat-food'),
+        'travel': ('Travel', '₹4,850', 'cat-travel'),
+      };
+      for (final MapEntry(key: slug, value: (name, amount, token))
+          in rows.entries) {
+        final row = bar(debit, 'INR', slug);
+        Finder inRow(Finder f) => find.descendant(of: row, matching: f);
+        final tint = CategoryPalette.resolve(token).resolve(Brightness.light);
+
+        final nameText = tester.widget<Text>(inRow(find.text(name)));
+        expect(nameText.style!.color, colors.inkPrimary);
+        final amountText = tester.widget<Text>(inRow(find.text(amount)));
+        expect(amountText.style!.color, colors.inkPrimary);
+        expect(amountText.style!.fontSize, AppTypography.moneyRow.fontSize);
+        expect(amountText.style!.fontWeight, AppTypography.moneyRow.fontWeight);
+        expect(tester.widget<Icon>(inRow(find.byType(Icon))).color, tint);
+
+        final fill = tester.widget<Container>(
+          find.byKey(CategoryChart.barFillKey(debit, 'INR', ids[slug]!)),
+        );
+        final decoration = fill.decoration! as BoxDecoration;
+        expect(decoration.color, tint);
+        expect(decoration.borderRadius, BorderRadius.circular(AppRadius.xs));
+
+        expect(tester.getSize(row).height, greaterThanOrEqualTo(48));
+        expect(
+          tester.getSemantics(row),
+          isSemantics(
+            label: '$name, $amount',
+            isButton: true,
+            hasTapAction: true,
+          ),
+        );
+      }
+
+      // Width is proportional to the largest total.
+      double width(String slug) => tester
+          .getSize(
+            find.byKey(CategoryChart.barFillKey(debit, 'INR', ids[slug]!)),
+          )
+          .width;
+      expect(width('food') / width('bills'), closeTo(4850 / 9000, 0.01));
+      expect(width('travel'), width('food'));
+
+      // One currency: no ISO code in the heading; no credits chart.
+      expect(find.textContaining('·'), findsNothing);
+      expect(find.text('Received by category'), findsNothing);
+      handle.dispose();
+    });
+
+    testWidgets('the summary names the range: this week, this year', (
+      tester,
+    ) async {
+      useTallView(tester);
+      await tester.runAsync(boot);
+      await putThree(tester);
+      await openInsights(tester);
+      await tapKey(tester, InsightsScreen.switchKey(RangeKind.week));
+      expect(
+        summary(tester, debit, 'INR'),
+        'Bills is your biggest spend this week, ₹9,000',
+      );
+      await tapKey(tester, InsightsScreen.switchKey(RangeKind.year));
+      expect(
+        summary(tester, debit, 'INR'),
+        'Bills is your biggest spend this year, ₹9,000',
+      );
+    });
+
+    testWidgets('INR and USD debits with INR credits give three charts, '
+        'each with its own summary', (tester) async {
+      useTallView(tester);
+      await tester.runAsync(boot);
+      await put(tester, Money(485000, 'INR'));
+      await put(tester, Money(1299, 'USD'), slug: 'travel');
+      await put(
+        tester,
+        Money(5000000, 'INR'),
+        slug: 'shopping',
+        direction: credit,
+      );
+      await openInsights(tester);
+
+      final keys = [
+        CategoryChart.chartKey(debit, 'INR'),
+        CategoryChart.chartKey(debit, 'USD'),
+        CategoryChart.chartKey(credit, 'INR'),
+      ];
+      expect(find.byType(CategoryChart), findsNWidgets(3));
+      final tops = [for (final k in keys) tester.getTopLeft(find.byKey(k)).dy];
+      expect(tops, orderedEquals([...tops]..sort()));
+      // Charts sit under the totals.
+      expect(
+        tester.getTopLeft(find.byKey(InsightsScreen.creditsKey)).dy,
+        lessThan(tops.first),
+      );
+
+      expect(inChart(debit, 'INR', 'Spent by category · INR'), findsOne);
+      expect(inChart(debit, 'USD', 'Spent by category · USD'), findsOne);
+      expect(inChart(credit, 'INR', 'Received by category'), findsOne);
+      expect(
+        summary(tester, debit, 'INR'),
+        'Food & dining is your biggest spend this month, ₹4,850',
+      );
+      expect(
+        summary(tester, debit, 'USD'),
+        'Travel is your biggest spend this month, \$12.99',
+      );
+      expect(
+        summary(tester, credit, 'INR'),
+        'Shopping is your biggest income this month, ₹50,000',
+      );
+    });
+
+    testWidgets('only credits: no Spent chart at all', (tester) async {
+      useTallView(tester);
+      await tester.runAsync(boot);
+      await put(tester, Money(5000000, 'INR'), direction: credit);
+      await openInsights(tester);
+      expect(find.byType(CategoryChart), findsOneWidget);
+      expect(find.byKey(CategoryChart.chartKey(debit, 'INR')), findsNothing);
+      expect(find.text('Spent by category'), findsNothing);
+      expect(find.textContaining('biggest spend'), findsNothing);
+      expect(find.byKey(CategoryChart.chartKey(credit, 'INR')), findsOne);
+    });
+
+    testWidgets('nothing counted: no chart, only the empty state', (
+      tester,
+    ) async {
+      useTallView(tester);
+      await tester.runAsync(boot);
+      await put(tester, Money(999, 'INR'), status: TransactionStatus.review);
+      await openInsights(tester);
+      expect(find.byKey(InsightsScreen.emptyKey), findsOneWidget);
+      expect(find.byType(CategoryChart), findsNothing);
+    });
+
+    testWidgets('tapping the Food bar opens its counted rows in the Month', (
+      tester,
+    ) async {
+      final handle = tester.ensureSemantics();
+      useTallView(tester);
+      await tester.runAsync(boot);
+      await putThree(tester);
+      await put(tester, Money(100, 'INR'), txId: 'food2', day: 20);
+      await put(
+        tester,
+        Money(999, 'INR'),
+        txId: 'foodReview',
+        status: TransactionStatus.review,
+      );
+      await put(tester, Money(777, 'INR'), txId: 'foodBefore', day: 14);
+      await openInsights(tester);
+      expect(
+        tester.getSemantics(bar(debit, 'INR', 'food')),
+        isSemantics(label: 'Food & dining, ₹4,851'),
+      );
+
+      await tapKey(tester, CategoryChart.barKey(debit, 'INR', ids['food']!));
+      expect(find.byType(AllTransactionsScreen), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byType(BackHeader),
+          matching: find.text('Food & dining'),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        tester
+            .widget<Text>(find.byKey(AllTransactionsScreen.rangeLabelKey))
+            .data,
+        'Oct 15 – Nov 14 · Spent · INR',
+      );
+      expect(
+        tester
+            .getSemantics(
+              find.byKey(
+                AllTransactionsScreen.filterKey(LedgerStatusFilter.counted),
+              ),
+            )
+            .flagsCollection
+            .isSelected
+            .toBoolOrNull(),
+        isTrue,
+      );
+      final shown = tester
+          .widgetList<TransactionTile>(find.byType(TransactionTile))
+          .map((t) => t.transaction)
+          .toList();
+      expect(shown.map((t) => t.id).toSet(), {'food1', 'food2'});
+      expect(
+        shown.map((t) => t.amount).reduce((a, b) => a + b),
+        Money(485100, 'INR'),
+      );
+      handle.dispose();
+    });
+
+    testWidgets('a mixed Food category: each bar drills into exactly the rows '
+        'that add up to it, and its label names the scope', (tester) async {
+      final handle = tester.ensureSemantics();
+      useTallView(tester);
+      await tester.runAsync(boot);
+      // Food this Month: INR debits ₹4,850, an INR refund ₹500, a USD debit
+      // $10 and a review INR debit.
+      await put(tester, Money(400000, 'INR'), txId: 'inr1', day: 16);
+      await put(tester, Money(85000, 'INR'), txId: 'inr2', day: 17);
+      await put(tester, Money(50000, 'INR'), txId: 'refund', direction: credit);
+      await put(tester, Money(1000, 'USD'), txId: 'usd');
+      await put(
+        tester,
+        Money(999, 'INR'),
+        txId: 'review',
+        status: TransactionStatus.review,
+      );
+      await openInsights(tester);
+      expect(
+        tester.getSemantics(bar(debit, 'INR', 'food')),
+        isSemantics(label: 'Food & dining, ₹4,850'),
+      );
+      expect(
+        tester.getSemantics(bar(credit, 'INR', 'food')),
+        isSemantics(label: 'Food & dining, ₹500'),
+      );
+
+      Future<List<Transaction>> drill(
+        TransactionDirection d,
+        String currency,
+        String label,
+      ) async {
+        await tapKey(tester, CategoryChart.barKey(d, currency, ids['food']!));
+        expect(find.byType(AllTransactionsScreen), findsOneWidget);
+        expect(
+          tester
+              .widget<Text>(find.byKey(AllTransactionsScreen.rangeLabelKey))
+              .data,
+          label,
+        );
+        expect(
+          tester
+              .getSemantics(
+                find.byKey(
+                  AllTransactionsScreen.filterKey(LedgerStatusFilter.counted),
+                ),
+              )
+              .flagsCollection
+              .isSelected
+              .toBoolOrNull(),
+          isTrue,
+        );
+        final shown = tester
+            .widgetList<TransactionTile>(find.byType(TransactionTile))
+            .map((t) => t.transaction)
+            .toList();
+        Navigator.of(tester.element(find.byType(AllTransactionsScreen))).pop();
+        await tester.pumpAndSettle();
+        expect(find.byType(AllTransactionsScreen), findsNothing);
+        return shown;
+      }
+
+      final spentInr = await drill(
+        debit,
+        'INR',
+        'Oct 15 – Nov 14 · Spent · INR',
+      );
+      expect(spentInr.map((t) => t.id).toSet(), {'inr1', 'inr2'});
+      expect(
+        spentInr.map((t) => t.amount).reduce((a, b) => a + b),
+        Money(485000, 'INR'),
+      );
+
+      final received = await drill(
+        credit,
+        'INR',
+        'Oct 15 – Nov 14 · Received · INR',
+      );
+      expect(received.map((t) => t.id), ['refund']);
+      expect(received.single.amount, Money(50000, 'INR'));
+
+      final spentUsd = await drill(
+        debit,
+        'USD',
+        'Oct 15 – Nov 14 · Spent · USD',
+      );
+      expect(spentUsd.map((t) => t.id), ['usd']);
+      expect(spentUsd.single.amount, Money(1000, 'USD'));
+      handle.dispose();
+    });
+
+    testWidgets('passes tap-target guidelines at a text scale of 2.0 on a '
+        '360dp phone with three charts, with no overflow', (tester) async {
+      final handle = tester.ensureSemantics();
+      tester.view.devicePixelRatio = 3;
+      tester.view.physicalSize = const Size(360 * 3, 740 * 3);
+      addTearDown(tester.view.reset);
+      tester.platformDispatcher.textScaleFactorTestValue = 2.0;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await tester.runAsync(boot);
+      await put(tester, Money(123456789, 'INR'));
+      await put(tester, Money(500000, 'INR'), slug: 'entertainment');
+      await put(tester, Money(1299, 'USD'), slug: 'travel');
+      await put(
+        tester,
+        Money(987654321, 'INR'),
+        slug: 'shopping',
+        direction: credit,
+      );
+      await openInsights(tester);
+      // The list builds lazily: scroll to each chart's last bar in turn.
+      for (final target in [
+        bar(debit, 'INR', 'entertainment'),
+        bar(debit, 'USD', 'travel'),
+        bar(credit, 'INR', 'shopping'),
+      ]) {
+        await tester.scrollUntilVisible(
+          target,
+          200,
+          scrollable: find
+              .descendant(
+                of: find.byType(InsightsScreen),
+                matching: find.byType(Scrollable),
+              )
+              .first,
+        );
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+        await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+        await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+      }
+      handle.dispose();
+    });
+  });
 }

@@ -1,5 +1,8 @@
 import 'package:budgetmane/data/db/app_database.dart';
+import 'package:budgetmane/data/repositories/category_repository.dart';
+import 'package:budgetmane/domain/ledger/model/category.dart';
 import 'package:budgetmane/domain/errors/model/money_overflow_error.dart';
+import 'package:budgetmane/domain/ledger/model/category_breakdown.dart';
 import 'package:budgetmane/domain/ledger/model/period_totals.dart';
 import 'package:budgetmane/domain/ledger/model/transaction.dart';
 import 'package:budgetmane/domain/ledger/model/transaction_direction.dart';
@@ -7,6 +10,7 @@ import 'package:budgetmane/domain/ledger/model/transaction_origin.dart';
 import 'package:budgetmane/domain/ledger/model/transaction_status.dart';
 import 'package:budgetmane/domain/money/model/money.dart';
 import 'package:budgetmane/domain/time/model/range_kind.dart';
+import 'package:budgetmane/domain/time/model/time_range.dart';
 import 'package:budgetmane/state/budget/budget_detail_provider.dart';
 import 'package:budgetmane/state/categories/categories_provider.dart';
 import 'package:budgetmane/state/clock_provider.dart';
@@ -18,6 +22,7 @@ import 'package:budgetmane/state/time_change_provider.dart';
 import 'package:budgetmane/state/transactions/transactions_provider.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:uuid/uuid.dart';
 
 import '../../support/fixed_clock.dart';
 import '../../support/still_clock_tick.dart';
@@ -39,11 +44,16 @@ void main() {
     int now, {
     int periodStartDay = 15,
     MutableClock? movable,
+    bool failCategories = false,
   }) async {
     db = openTestDatabase();
     container = ProviderContainer(
       overrides: [
         databaseProvider.overrideWithValue(db),
+        if (failCategories)
+          categoryRepositoryProvider.overrideWith(
+            (ref) => _FailingCategoryRepository(ref.watch(databaseProvider)),
+          ),
         if (movable == null) ...[
           stillClockTickOverride(),
           clockProvider.overrideWithValue(
@@ -74,6 +84,7 @@ void main() {
     required int at,
     TransactionDirection direction = TransactionDirection.debit,
     TransactionStatus status = TransactionStatus.manual,
+    String slug = 'food',
   }) {
     final id = 'tx${n++}';
     return container
@@ -84,7 +95,7 @@ void main() {
             direction: direction,
             amount: amount,
             merchant: 'Shop $id',
-            categoryId: ids['food']!,
+            categoryId: ids[slug]!,
             occurredAt: at,
             createdAt: at,
             origin: status == TransactionStatus.manual
@@ -266,11 +277,19 @@ void main() {
       [for (final m in sub.read().requireValue.totals.debits) m.currency],
       ['INR', 'USD'],
     );
+    expect(
+      [for (final b in sub.read().requireValue.breakdowns) b.currency],
+      ['INR', 'USD'],
+    );
 
     await container.read(settingsProvider.notifier).setDefaultCurrency('USD');
     await pumpEventQueue();
     expect(
       [for (final m in sub.read().requireValue.totals.debits) m.currency],
+      ['USD', 'INR'],
+    );
+    expect(
+      [for (final b in sub.read().requireValue.breakdowns) b.currency],
       ['USD', 'INR'],
     );
 
@@ -280,6 +299,105 @@ void main() {
       sub.read().requireValue.dates,
       LocalDates(DateTime(2026, 10, 1), DateTime(2026, 10, 31)),
     );
+  });
+
+  test('carries the range and the category breakdowns', () async {
+    await open(oct18);
+    await put(Money(485000, 'INR'), at: at(2026, 10, 16));
+    await put(Money(900000, 'INR'), at: at(2026, 10, 16), slug: 'bills');
+    await put(Money(1299, 'USD'), at: at(2026, 10, 17), slug: 'travel');
+    await put(
+      Money(5000000, 'INR'),
+      at: at(2026, 10, 18),
+      direction: TransactionDirection.credit,
+      slug: 'shopping',
+    );
+    await put(
+      Money(999, 'INR'),
+      at: at(2026, 10, 18),
+      status: TransactionStatus.review,
+      slug: 'travel',
+    );
+    final t = await read(RangeKind.period);
+    expect(
+      t.range,
+      TimeRange(localMs(ist, 2026, 10, 15), localMs(ist, 2026, 11, 15)),
+    );
+    final cats = {
+      for (final c in container.read(categoriesProvider).requireValue)
+        c.slug: c,
+    };
+    expect(t.breakdowns, [
+      CategoryBreakdown(TransactionDirection.debit, 'INR', [
+        CategoryTotal(cats['bills']!, Money(900000, 'INR')),
+        CategoryTotal(cats['food']!, Money(485000, 'INR')),
+      ]),
+      CategoryBreakdown(TransactionDirection.debit, 'USD', [
+        CategoryTotal(cats['travel']!, Money(1299, 'USD')),
+      ]),
+      CategoryBreakdown(TransactionDirection.credit, 'INR', [
+        CategoryTotal(cats['shopping']!, Money(5000000, 'INR')),
+      ]),
+    ]);
+  });
+
+  test('renaming a category re-derives the breakdowns', () async {
+    await open(oct18);
+    await put(Money(500, 'INR'), at: at(2026, 10, 18));
+    final sub = container.listen(
+      insightsTotalsProvider(RangeKind.period),
+      (_, _) {},
+    );
+    addTearDown(sub.close);
+    await pumpEventQueue();
+    expect(
+      sub.read().requireValue.breakdowns.single.totals.single.category.name,
+      'Food & dining',
+    );
+    await container
+        .read(categoriesProvider.notifier)
+        .rename(
+          ids['food']!,
+          name: 'Eating out',
+          iconKey: 'forkKnife',
+          colorToken: 'cat-food',
+        );
+    await pumpEventQueue();
+    expect(
+      sub.read().requireValue.breakdowns.single.totals.single.category.name,
+      'Eating out',
+    );
+  });
+
+  test('a category archived after its rows were added still appears in the '
+      'breakdowns', () async {
+    await open(oct18);
+    await put(Money(500, 'INR'), at: at(2026, 10, 18), slug: 'travel');
+    final sub = container.listen(
+      insightsTotalsProvider(RangeKind.period),
+      (_, _) {},
+    );
+    addTearDown(sub.close);
+    await pumpEventQueue();
+    await container.read(categoriesProvider.notifier).archive(ids['travel']!);
+    await pumpEventQueue();
+    final total = sub.read().requireValue.breakdowns.single.totals.single;
+    expect(total.category.id, ids['travel']);
+    expect(total.category.isArchived, isTrue);
+    expect(total.total, Money(500, 'INR'));
+  });
+
+  test('a categories error is the provider error', () async {
+    await open(oct18, failCategories: true);
+    await put(Money(500, 'INR'), at: at(2026, 10, 18));
+    final sub = container.listen(
+      insightsTotalsProvider(RangeKind.period),
+      (_, _) {},
+    );
+    addTearDown(sub.close);
+    await pumpEventQueue();
+    expect(sub.read(), isA<AsyncError<InsightsTotals>>());
+    expect(sub.read().error, same(_categoriesFailure));
   });
 
   test('an overflowing total surfaces as an error, not retried', () async {
@@ -299,4 +417,14 @@ void main() {
     await pumpEventQueue();
     expect(sub.read().hasError, isTrue);
   });
+}
+
+final _categoriesFailure = StateError('categories unreadable');
+
+/// Seeds like the real repository but its watch fails.
+class _FailingCategoryRepository extends CategoryRepository {
+  _FailingCategoryRepository(AppDatabase db) : super(db, const Uuid());
+
+  @override
+  Stream<List<Category>> watchAll() => Stream.error(_categoriesFailure);
 }
