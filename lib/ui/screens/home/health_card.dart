@@ -3,7 +3,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../domain/budget/model/budget_card_data.dart';
 import '../../../domain/budget/model/home_health_data.dart';
-import '../../../domain/budget/model/hp_band.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../state/budget/budgets_provider.dart';
 import '../../../state/budget/home_health_provider.dart';
@@ -12,6 +11,7 @@ import '../../theme/app_tokens.dart';
 import '../../theme/app_typography.dart';
 import '../../widgets/buttons/secondary_button.dart';
 import '../../widgets/health_bar.dart';
+import '../../widgets/overall_health_header.dart';
 import '../budget_detail/budget_detail_screen.dart';
 import '../budget_sheet/budget_sheet.dart';
 
@@ -47,9 +47,7 @@ class HealthCard extends ConsumerWidget {
     if (health.hasError) {
       children = [Text(l10n.budgetLoadFailed, key: errorKey, style: message)];
     } else if (health.value case final HomeHealthData data) {
-      children = data.overall == null
-          ? _empty(context, ref)
-          : _budgets(context, data);
+      children = data.overall == null ? _empty(context, ref) : _budgets(data);
     } else {
       return const SizedBox.shrink();
     }
@@ -91,53 +89,13 @@ class HealthCard extends ConsumerWidget {
     ];
   }
 
-  List<Widget> _budgets(BuildContext context, HomeHealthData data) {
-    final l10n = AppLocalizations.of(context);
-    final colors = context.colors;
-    final band = data.band!;
-    final percent = data.percent!;
-    final bandColor = switch (band) {
-      HpBand.healthy => colors.hpHealthy,
-      HpBand.low => colors.hpLow,
-      HpBand.debt => colors.hpDebt,
-    };
+  List<Widget> _budgets(HomeHealthData data) {
     return [
-      Semantics(
-        container: true,
-        header: true,
-        excludeSemantics: true,
-        label: l10n.budgetOverallSemantics(percent, l10n.budgetBand(band.name)),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              l10n.budgetOverallTitle.toUpperCase(),
-              style: AppTypography.labelCaps.copyWith(
-                color: colors.inkSecondary,
-              ),
-            ),
-            const SizedBox(height: AppSpacing.s2),
-            Wrap(
-              spacing: AppSpacing.s3,
-              runSpacing: AppSpacing.s1,
-              crossAxisAlignment: WrapCrossAlignment.end,
-              children: [
-                Text(
-                  l10n.budgetOverallPercent(percent),
-                  key: percentKey,
-                  style: AppTypography.display.copyWith(color: bandColor),
-                ),
-                Text(
-                  l10n.budgetBandLabel(band.name),
-                  key: bandKey,
-                  style: AppTypography.headline.copyWith(
-                    color: colors.inkSecondary,
-                  ),
-                ),
-              ],
-            ),
-          ],
-        ),
+      OverallHealthHeader(
+        percent: data.percent!,
+        band: data.band!,
+        percentKey: percentKey,
+        bandKey: bandKey,
       ),
       for (final BudgetCardData bar in data.bars) ...[
         const SizedBox(height: AppSpacing.s4),

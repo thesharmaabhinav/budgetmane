@@ -1,4 +1,5 @@
 import 'package:budgetmane/data/db/app_database.dart';
+import 'package:budgetmane/domain/budget/model/budget.dart';
 import 'package:budgetmane/domain/ledger/model/ledger_query.dart';
 import 'package:budgetmane/domain/ledger/model/transaction.dart';
 import 'package:budgetmane/domain/ledger/model/transaction_direction.dart';
@@ -8,6 +9,8 @@ import 'package:budgetmane/domain/money/model/money.dart';
 import 'package:budgetmane/domain/time/model/range_kind.dart';
 import 'package:budgetmane/l10n/app_localizations.dart';
 import 'package:budgetmane/main.dart';
+import 'package:budgetmane/state/budget/budget_repository_provider.dart';
+import 'package:budgetmane/state/budget/home_health_provider.dart';
 import 'package:budgetmane/state/categories/categories_provider.dart';
 import 'package:budgetmane/state/clock_provider.dart';
 import 'package:budgetmane/state/database_provider.dart';
@@ -16,6 +19,7 @@ import 'package:budgetmane/state/settings/settings_provider.dart';
 import 'package:budgetmane/state/sms/sms_capture_available_provider.dart';
 import 'package:budgetmane/state/transactions/transactions_provider.dart';
 import 'package:budgetmane/ui/screens/all_transactions/all_transactions_screen.dart';
+import 'package:budgetmane/ui/screens/home/health_card.dart';
 import 'package:budgetmane/ui/screens/insights/category_chart.dart';
 import 'package:budgetmane/ui/screens/insights/insights_screen.dart';
 import 'package:budgetmane/ui/screens/transaction_sheet/transaction_sheet.dart';
@@ -49,6 +53,7 @@ void main() {
   late ProviderContainer container;
   late Map<String, String> ids;
   late FakeSmsChannel sms;
+  late MutableClock clock;
 
   setUpAll(() async => l10n = await english());
 
@@ -66,7 +71,7 @@ void main() {
         databaseProvider.overrideWithValue(db),
         stillClockTickOverride(),
         clockProvider.overrideWithValue(
-          FixedClock(now ?? oct18, offsetAt: fixedZone(ist)),
+          clock = MutableClock(now ?? oct18, offsetAt: fixedZone(ist)),
         ),
         ...fakeSmsChannelOverrides(FakePlatformChannel(), sms),
         ...extra,
@@ -834,6 +839,284 @@ void main() {
         await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
         await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
       }
+      handle.dispose();
+    });
+  });
+
+  group('overall health', () {
+    /// Starts a budget on [slug] on 15 Oct, so the Month's rows count.
+    Future<Budget> budget(
+      WidgetTester tester,
+      int limitRupees, {
+      String slug = 'food',
+    }) => tester
+        .runAsync(() async {
+          final previous = clock.now;
+          clock.now = localMs(ist, 2026, 10, 15, 8);
+          try {
+            return await container
+                .read(budgetRepositoryProvider)
+                .create(
+                  categoryId: ids[slug]!,
+                  limit: Money(limitRupees * 100, 'INR'),
+                  carryPenalty: false,
+                );
+          } finally {
+            clock.now = previous;
+          }
+        })
+        .then((b) => b!);
+
+    /// Lets drift's watch streams deliver, then settles.
+    Future<void> settle(WidgetTester tester) async {
+      await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+      await tester.pumpAndSettle();
+    }
+
+    Finder card() => find.byKey(InsightsScreen.healthKey);
+
+    Text inCard(WidgetTester tester, String text) => tester.widget<Text>(
+      find.descendant(of: card(), matching: find.text(text)),
+    );
+
+    /// Opens Home and returns its health card's percent and band texts.
+    Future<(Text, Text)> home(WidgetTester tester) async {
+      await tester.tap(
+        find.descendant(
+          of: find.byType(NavPill),
+          matching: find.text(l10n.appTabHome),
+        ),
+      );
+      await tester.pumpAndSettle();
+      return (
+        tester.widget<Text>(find.byKey(HealthCard.percentKey)),
+        tester.widget<Text>(find.byKey(HealthCard.bandKey)),
+      );
+    }
+
+    /// Insights' percent and band match Home's, text and color.
+    Future<void> expectMatchesHome(
+      WidgetTester tester,
+      String percent,
+      String band,
+    ) async {
+      final p = inCard(tester, percent);
+      final b = inCard(tester, band);
+      final (homeP, homeB) = await home(tester);
+      expect(homeP.data, p.data);
+      expect(homeP.style!.color, p.style!.color);
+      expect(homeB.data, b.data);
+      expect(homeB.style!.color, b.style!.color);
+    }
+
+    for (final (spent, percent, band, label, color) in [
+      (380, 62, 'healthy', 'Healthy', colors.hpHealthy),
+      (750, 25, 'low', 'Low', colors.hpLow),
+      (1500, 0, 'in debt', 'Debt', colors.hpDebt),
+    ]) {
+      testWidgets('₹$spent of ₹1,000: $percent% $label above the switch, '
+          'the same as Home', (tester) async {
+        final handle = tester.ensureSemantics();
+        await tester.runAsync(boot);
+        await budget(tester, 1000);
+        await put(tester, Money(spent * 100, 'INR'));
+        await openInsights(tester);
+
+        expect(card(), findsOneWidget);
+        final p = inCard(tester, '$percent%');
+        expect(p.style!.color, color);
+        expect(p.style!.fontSize, AppTypography.display.fontSize);
+        expect(inCard(tester, label).style!.color, colors.inkSecondary);
+        expect(
+          find.descendant(
+            of: card(),
+            matching: find.text(l10n.budgetOverallTitle.toUpperCase()),
+          ),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(
+            of: card(),
+            matching: find.bySemanticsLabel(
+              'Overall health, $percent percent, $band',
+            ),
+          ),
+          findsOneWidget,
+        );
+        expect(
+          tester.getBottomLeft(card()).dy,
+          lessThanOrEqualTo(
+            tester
+                .getTopLeft(
+                  find.byKey(InsightsScreen.switchKey(RangeKind.period)),
+                )
+                .dy,
+          ),
+        );
+        expect(find.byKey(InsightsScreen.debitsKey), findsOneWidget);
+        await expectMatchesHome(tester, '$percent%', label);
+        handle.dispose();
+      });
+    }
+
+    testWidgets('no budgets: no health card or label', (tester) async {
+      await tester.runAsync(boot);
+      await put(tester, Money(50000, 'INR'));
+      await openInsights(tester);
+      expect(card(), findsNothing);
+      expect(
+        find.descendant(
+          of: find.byType(InsightsScreen),
+          matching: find.text(l10n.budgetOverallTitle.toUpperCase()),
+        ),
+        findsNothing,
+      );
+      expect(find.byKey(InsightsScreen.debitsKey), findsOneWidget);
+    });
+
+    testWidgets('an ended budget: no health card', (tester) async {
+      await tester.runAsync(boot);
+      final b = await budget(tester, 1000);
+      await tester.runAsync(
+        () => container.read(budgetRepositoryProvider).end(b.id),
+      );
+      await openInsights(tester);
+      expect(card(), findsNothing);
+      expect(find.byKey(InsightsScreen.emptyKey), findsOneWidget);
+    });
+
+    testWidgets("a new counted debit updates the percent to Home's value", (
+      tester,
+    ) async {
+      await tester.runAsync(boot);
+      await budget(tester, 1000);
+      await put(tester, Money(38000, 'INR'));
+      await openInsights(tester);
+      expect(inCard(tester, '62%').style!.color, colors.hpHealthy);
+
+      await put(tester, Money(13000, 'INR'));
+      await settle(tester);
+      expect(
+        find.descendant(of: card(), matching: find.text('62%')),
+        findsNothing,
+      );
+      expect(inCard(tester, '49%').style!.color, colors.hpHealthy);
+      await expectMatchesHome(tester, '49%', 'Healthy');
+    });
+
+    testWidgets('with Insights open, a first budget shows the card, matching '
+        'Home, and ending it hides the card', (tester) async {
+      await tester.runAsync(boot);
+      await put(tester, Money(38000, 'INR'));
+      await openInsights(tester);
+      expect(card(), findsNothing);
+
+      final b = await budget(tester, 1000);
+      await settle(tester);
+      expect(card(), findsOneWidget);
+      final p = inCard(tester, '62%');
+      expect(p.style!.color, colors.hpHealthy);
+      // Home's card renders this same value; check it without leaving.
+      final home = container.read(homeHealthProvider).requireValue;
+      expect(l10n.budgetOverallPercent(home.percent!), p.data);
+      expect(
+        l10n.budgetBandLabel(home.band!.name),
+        inCard(tester, 'Healthy').data,
+      );
+
+      await tester.runAsync(
+        () => container.read(budgetRepositoryProvider).end(b.id),
+      );
+      await settle(tester);
+      expect(find.byType(InsightsScreen), findsOneWidget);
+      expect(card(), findsNothing);
+      expect(find.byKey(InsightsScreen.debitsKey), findsOneWidget);
+    });
+
+    testWidgets('Week and Year leave the card unchanged', (tester) async {
+      await tester.runAsync(boot);
+      await budget(tester, 1000);
+      await put(tester, Money(38000, 'INR'));
+      await openInsights(tester);
+      expect(inCard(tester, '62%').data, '62%');
+      for (final k in [RangeKind.week, RangeKind.year]) {
+        await tapKey(tester, InsightsScreen.switchKey(k));
+        expect(selected(tester, k), isTrue);
+        expect(inCard(tester, '62%').style!.color, colors.hpHealthy);
+        expect(inCard(tester, 'Healthy').data, 'Healthy');
+      }
+    });
+
+    testWidgets('a failed totals load still shows the card', (tester) async {
+      await tester.runAsync(
+        () => boot(
+          extra: [
+            insightsTotalsProvider.overrideWith(
+              (ref, kind) => Stream.error(Exception('read failed')),
+            ),
+          ],
+        ),
+      );
+      await budget(tester, 1000);
+      await openInsights(tester);
+      expect(card(), findsOneWidget);
+      expect(find.byKey(InsightsScreen.errorKey), findsOneWidget);
+      expect(inCard(tester, '100%').style!.color, colors.hpHealthy);
+    });
+
+    testWidgets('an empty range shows the card above the empty state', (
+      tester,
+    ) async {
+      await tester.runAsync(boot);
+      await budget(tester, 1000);
+      await openInsights(tester);
+      expect(card(), findsOneWidget);
+      expect(inCard(tester, '100%').style!.color, colors.hpHealthy);
+      expect(find.byKey(InsightsScreen.emptyKey), findsOneWidget);
+      expect(
+        tester.getBottomLeft(card()).dy,
+        lessThan(tester.getTopLeft(find.byKey(InsightsScreen.emptyKey)).dy),
+      );
+    });
+
+    testWidgets('a homeHealthProvider error hides the card; the rest '
+        'renders', (tester) async {
+      await tester.runAsync(
+        () => boot(
+          extra: [
+            homeHealthProvider.overrideWith(
+              (ref) => AsyncError(Exception('read failed'), StackTrace.empty),
+            ),
+          ],
+        ),
+      );
+      await put(tester, Money(50000, 'INR'));
+      await openInsights(tester);
+      expect(card(), findsNothing);
+      expect(
+        find.byKey(InsightsScreen.switchKey(RangeKind.period)),
+        findsOneWidget,
+      );
+      expect(find.byKey(InsightsScreen.debitsKey), findsOneWidget);
+      expect(find.byKey(InsightsScreen.errorKey), findsNothing);
+    });
+
+    testWidgets('passes tap-target guidelines at a text scale of 2.0 on a '
+        '360dp phone with no overflow', (tester) async {
+      final handle = tester.ensureSemantics();
+      tester.view.devicePixelRatio = 3;
+      tester.view.physicalSize = const Size(360 * 3, 740 * 3);
+      addTearDown(tester.view.reset);
+      tester.platformDispatcher.textScaleFactorTestValue = 2.0;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await tester.runAsync(boot);
+      await budget(tester, 1000);
+      await put(tester, Money(38000, 'INR'));
+      await openInsights(tester);
+      expect(tester.takeException(), isNull);
+      expect(card(), findsOneWidget);
+      await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+      await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
       handle.dispose();
     });
   });

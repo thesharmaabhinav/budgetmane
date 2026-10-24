@@ -744,7 +744,7 @@
   },
   "budgetOverallSemantics": "Overall health, {percent} percent, {band}",
   "@budgetOverallSemantics": {
-    "description": "TalkBack label of the overall health header on Home; band is the budgetBand word.",
+    "description": "TalkBack label of the overall health header on Home and Insights; band is the budgetBand word.",
     "placeholders": {
       "percent": {
         "type": "int",
