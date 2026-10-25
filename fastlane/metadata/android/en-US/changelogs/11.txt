@@ -1,0 +1,8 @@
+BudgetMane 0.1.0, the first release
+- Budgets as health bars that take damage when you spend
+- XP, levels and awards for logging and surviving periods
+- Bank SMS capture via notification access, plus Paste SMS
+- Inbox to approve captured debits and credits
+- Insights: totals, categories and overall health
+- Backup export to one file
+- 100% offline: no INTERNET permission

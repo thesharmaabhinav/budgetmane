@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 
 import 'data/db/app_database.dart';
 import 'data/errors/data_error.dart';
@@ -56,11 +57,16 @@ Future<void> main() async {
 /// It also resolves the flavor flag (`flavorHasNotifyProvider`; a channel
 /// error counts as `false`) and returns it as `smsCapture`, which gates the
 /// SMS onboarding step.
+///
+/// [overrides] are added after the database override; the app passes none.
+/// The store-screenshot run (`integration_test/store_screenshots_test.dart`)
+/// passes a fixed `clockProvider`.
 Future<({ProviderContainer container, bool smsCapture})> bootstrap(
-  AppDatabase db,
-) async {
+  AppDatabase db, {
+  List<Override> overrides = const [],
+}) async {
   final container = ProviderContainer(
-    overrides: [databaseProvider.overrideWithValue(db)],
+    overrides: [databaseProvider.overrideWithValue(db), ...overrides],
   );
   try {
     await container.read(categoryRepositoryProvider).seedIfEmpty();

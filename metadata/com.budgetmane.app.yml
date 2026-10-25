@@ -1,0 +1,116 @@
+Categories:
+  - Money
+License: GPL-3.0-only
+AuthorName: BudgetMane authors
+SourceCode: https://github.com/thesharmaabhinav/budgetmane
+IssueTracker: https://github.com/thesharmaabhinav/budgetmane/issues
+Changelog: https://github.com/thesharmaabhinav/budgetmane/releases
+
+AutoName: BudgetMane
+
+RepoType: git
+Repo: https://github.com/thesharmaabhinav/budgetmane.git
+
+Builds:
+  - versionName: 0.1.0
+    versionCode: 11
+    commit: v0.1.0
+    sudo:
+      - mkdir -p /home/runner/work/budgetmane/budgetmane
+      - chown "$SUDO_USER" /home/runner/work/budgetmane/budgetmane
+      - mount --bind "$PWD/build/com.budgetmane.app" /home/runner/work/budgetmane/budgetmane
+    output: build/app/outputs/flutter-apk/app-armeabi-v7a-fdroid-release.apk
+    binary: https://github.com/thesharmaabhinav/budgetmane/releases/download/v%v/app-armeabi-v7a-fdroid-release.apk
+    srclibs:
+      - flutter@3.47.7
+    prebuild:
+      - cd /home/runner/work/budgetmane/budgetmane
+      - export PUB_CACHE=$(pwd)/.pub-cache
+      - $$flutter$$/bin/flutter config --no-analytics
+      - $$flutter$$/bin/flutter pub get --enforce-lockfile
+      - sed -i -e 's/-Wl,/-Wl,--build-id=none,/' "$PUB_CACHE"/hosted/pub.dev/jni-*/src/CMakeLists.txt
+    build:
+      - cd /home/runner/work/budgetmane/budgetmane
+      - export PUB_CACHE=$(pwd)/.pub-cache
+      - $$flutter$$/bin/flutter build apk --release --flavor fdroid --split-per-abi
+        --split-debug-info=build/symbols
+    ndk: 28.2.13676358
+
+  - versionName: 0.1.0
+    versionCode: 12
+    commit: v0.1.0
+    sudo:
+      - mkdir -p /home/runner/work/budgetmane/budgetmane
+      - chown "$SUDO_USER" /home/runner/work/budgetmane/budgetmane
+      - mount --bind "$PWD/build/com.budgetmane.app" /home/runner/work/budgetmane/budgetmane
+    output: build/app/outputs/flutter-apk/app-arm64-v8a-fdroid-release.apk
+    binary: https://github.com/thesharmaabhinav/budgetmane/releases/download/v%v/app-arm64-v8a-fdroid-release.apk
+    srclibs:
+      - flutter@3.47.7
+    prebuild:
+      - cd /home/runner/work/budgetmane/budgetmane
+      - export PUB_CACHE=$(pwd)/.pub-cache
+      - $$flutter$$/bin/flutter config --no-analytics
+      - $$flutter$$/bin/flutter pub get --enforce-lockfile
+      - sed -i -e 's/-Wl,/-Wl,--build-id=none,/' "$PUB_CACHE"/hosted/pub.dev/jni-*/src/CMakeLists.txt
+    build:
+      - cd /home/runner/work/budgetmane/budgetmane
+      - export PUB_CACHE=$(pwd)/.pub-cache
+      - $$flutter$$/bin/flutter build apk --release --flavor fdroid --split-per-abi
+        --split-debug-info=build/symbols
+    ndk: 28.2.13676358
+
+  - versionName: 0.1.0
+    versionCode: 13
+    commit: v0.1.0
+    sudo:
+      - mkdir -p /home/runner/work/budgetmane/budgetmane
+      - chown "$SUDO_USER" /home/runner/work/budgetmane/budgetmane
+      - mount --bind "$PWD/build/com.budgetmane.app" /home/runner/work/budgetmane/budgetmane
+    output: build/app/outputs/flutter-apk/app-x86_64-fdroid-release.apk
+    binary: https://github.com/thesharmaabhinav/budgetmane/releases/download/v%v/app-x86_64-fdroid-release.apk
+    srclibs:
+      - flutter@3.47.7
+    prebuild:
+      - cd /home/runner/work/budgetmane/budgetmane
+      - export PUB_CACHE=$(pwd)/.pub-cache
+      - $$flutter$$/bin/flutter config --no-analytics
+      - $$flutter$$/bin/flutter pub get --enforce-lockfile
+      - sed -i -e 's/-Wl,/-Wl,--build-id=none,/' "$PUB_CACHE"/hosted/pub.dev/jni-*/src/CMakeLists.txt
+    build:
+      - cd /home/runner/work/budgetmane/budgetmane
+      - export PUB_CACHE=$(pwd)/.pub-cache
+      - $$flutter$$/bin/flutter build apk --release --flavor fdroid --split-per-abi
+        --split-debug-info=build/symbols
+    ndk: 28.2.13676358
+
+AllowedAPKSigningKeys: RELEASE_CERT_SHA256
+
+MaintainerNotes: |-
+  Reproducible build: F-Droid's build must match the GitHub Release APKs
+  (binary: and AllowedAPKSigningKeys), so it runs at the same paths as CI.
+  See docs/spikes/fdroid-repro.md in the source repo.
+
+  sudo: bind-mounts the build directory onto
+  /home/runner/work/budgetmane/budgetmane, the GitHub Actions workspace the
+  release APKs were built in; prebuild and build cd there, so paths embedded
+  in the native libraries match CI and output: still resolves.
+
+  .pub-cache: PUB_CACHE is the in-tree .pub-cache, as in CI, because pub
+  cache paths can end up in native libraries. It is filled by pub get in
+  prebuild and stays in the scanned tree (no scandelete).
+
+  jni sed: adds -Wl,--build-id=none to jni's CMakeLists.txt in that pub
+  cache, so libdartjni.so carries no GNU build-id and builds reproducibly.
+  SQLite is compiled from the vendored amalgamation with --build-id=none
+  (hooks.user_defines in pubspec.yaml); nothing prebuilt is downloaded.
+
+AutoUpdateMode: Version
+UpdateCheckMode: Tags ^v[0-9.]+$
+VercodeOperation:
+  - 10*%c+1
+  - 10*%c+2
+  - 10*%c+3
+UpdateCheckData: pubspec.yaml|version:\s.+\+(\d+)|.|version:\s(.+)\+
+CurrentVersion: 0.1.0
+CurrentVersionCode: 13

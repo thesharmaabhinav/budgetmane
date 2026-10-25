@@ -8,6 +8,7 @@ import 'package:budgetmane/domain/money/model/money.dart';
 import 'package:budgetmane/domain/parsing/model/banks.dart';
 import 'package:budgetmane/domain/settings/model/app_settings.dart';
 import 'package:budgetmane/main.dart';
+import 'package:budgetmane/state/clock_provider.dart';
 import 'package:budgetmane/state/settings/settings_provider.dart';
 import 'package:budgetmane/state/transactions/transactions_provider.dart';
 import 'package:budgetmane/ui/shell/registrations.dart';
@@ -18,6 +19,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'support/fixed_clock.dart';
 import 'support/test_database.dart';
 
 void main() {
@@ -56,6 +58,20 @@ void main() {
     // cancelled before the pending-timer check.
     await tester.pumpWidget(const SizedBox());
     container.dispose();
+  });
+
+  testWidgets('bootstrap applies the overrides it is given', (tester) async {
+    final clock = FixedClock(DateTime.utc(2026, 10, 24).millisecondsSinceEpoch);
+    late ProviderContainer container;
+    await tester.runAsync(() async {
+      container = (await bootstrap(
+        db,
+        overrides: [clockProvider.overrideWithValue(clock)],
+      )).container;
+    });
+    addTearDown(container.dispose);
+
+    expect(container.read(clockProvider), same(clock));
   });
 
   test('bootstrap falls back to the defaults when loading fails', () async {
