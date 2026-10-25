@@ -240,6 +240,25 @@ void main() {
     expect(await rows(), isEmpty);
   });
 
+  test('an error while paused drops the last snapshot: resume writes no '
+      'unlock (AD-11 restore)', () async {
+    final notifier = evaluator();
+    await notifier.pause();
+    // The pre-restore snapshot, then the restored one failing.
+    emit(AsyncData(snap(ledger: [tx('a')])));
+    await settle();
+    emit(AsyncError(StateError('restored read failed'), StackTrace.empty));
+    await settle();
+    notifier.resume();
+    await settle();
+    expect(await rows(), isEmpty);
+
+    // The next loaded snapshot is evaluated as usual.
+    emit(AsyncData(snap(ledger: [tx('b')])));
+    await settle();
+    expect([for (final r in await rows()) r.awardId], ['first-log']);
+  });
+
   test('an emission when all awards are unlocked stops early', () async {
     await repository.unlock(GameCatalog.awardIds, 1);
     emit(AsyncData(snap(ledger: [tx('a')])));

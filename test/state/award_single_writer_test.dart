@@ -1,5 +1,6 @@
 // Enforces Story 4.4's single caller and single writer: in lib/, only the
-// evaluator itself and `bootstrap` reference `awardEvaluatorProvider`, and
+// evaluator itself, `bootstrap` and the restore command (which pauses and
+// resumes it, AD-11) reference `awardEvaluatorProvider`, and
 // only `AwardRepository` references the `awardUnlocks` table outside
 // lib/data/db/.
 import 'dart:io';
@@ -66,19 +67,22 @@ void main() {
     );
   });
 
-  test('only the evaluator and bootstrap reference the evaluator', () {
+  test('only the evaluator, bootstrap and the restore command reference '
+      'the evaluator', () {
     final lib = Directory('lib');
+    const allowed = {
+      'state/award_evaluator.dart',
+      'main.dart',
+      // AD-11 steps 1 and 8: pause and resume around the database swap.
+      'state/commands/restore_command.dart',
+    };
     expect(
-      referencing(
-        lib,
-        'awardEvaluatorProvider',
-        allowed: {'state/award_evaluator.dart', 'main.dart'},
-      ),
+      referencing(lib, 'awardEvaluatorProvider', allowed: allowed),
       isEmpty,
     );
     expect(
       referencing(lib, 'awardEvaluatorProvider'),
-      unorderedEquals(['state/award_evaluator.dart', 'main.dart']),
+      unorderedEquals(allowed),
     );
   });
 

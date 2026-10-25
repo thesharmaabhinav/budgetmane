@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/backup/backup_delivery.dart';
 import '../../data/backup/backup_service.dart';
+import '../../data/db/app_database.dart';
 import '../../domain/backup/model/backup_manifest.dart';
 import '../../domain/backup/model/backup_target.dart';
 import '../../domain/backup/rules/backup_file_name.dart';
@@ -10,12 +11,16 @@ import '../about/app_version_provider.dart';
 import '../clock_provider.dart';
 import '../database_provider.dart';
 
-/// The [BackupService] over the open database, working in the app's temp
-/// directory.
+/// The [BackupService] over the current database, working in the app's
+/// temp directory and beside the database file.
+///
+/// It reads [databaseProvider] on each use instead of watching it, so a
+/// restore's invalidation never disposes it (AD-11).
 final backupServiceProvider = Provider<BackupService>(
   (ref) => BackupService(
-    ref.watch(databaseProvider),
+    () => ref.read(databaseProvider),
     tempDirectory: platformTempDirectory,
+    databaseFile: AppDatabase.databaseFile,
   ),
 );
 

@@ -477,6 +477,81 @@ void main() {
     expect(views, [BudgetView(budget: budget, periodStreak: 0)]);
     expect(deriveOverallHealth(snapshot), isNull);
   });
+
+  test('after the database is swapped in its slot and invalidated, no '
+      'loaded snapshot holds pre-swap rows (AD-11)', () async {
+    final before = openTestDatabase();
+    final after = openTestDatabase();
+    addTearDown(() async {
+      await before.close();
+      await after.close();
+    });
+    final slot = DatabaseSlot(before, open: () => after);
+    final swapped = ProviderContainer(
+      overrides: [
+        ...databaseSlotOverrides(slot),
+        clockProvider.overrideWithValue(clock),
+        timeChangeProvider.overrideWithValue(timeChanges.stream),
+      ],
+    );
+    addTearDown(swapped.dispose);
+    for (final db in [before, after]) {
+      final c = ProviderContainer(
+        overrides: [
+          databaseProvider.overrideWithValue(db),
+          clockProvider.overrideWithValue(clock),
+        ],
+      );
+      await c.read(categoryRepositoryProvider).seedIfEmpty();
+      c.dispose();
+    }
+    Future<void> add(AppDatabase db, String id) async {
+      final food = (await (db.select(
+        db.categories,
+      )..where((c) => c.slug.equals('food'))).getSingle()).id;
+      await db
+          .into(db.transactions)
+          .insert(
+            TransactionsCompanion.insert(
+              id: id,
+              direction: 'debit',
+              amountMinor: 100,
+              currency: 'INR',
+              merchant: id,
+              categoryId: food,
+              occurredAt: now - 1000,
+              createdAt: now - 1000,
+              origin: 'manual',
+              status: 'manual',
+            ),
+          );
+    }
+
+    await add(before, 'pre-swap');
+    await add(after, 'post-swap');
+
+    final loaded = <Set<String>>[];
+    swapped.listen<AsyncValue<GameSnapshot>>(gameSnapshotProvider, (_, next) {
+      if (next case AsyncData(:final value)) {
+        loaded.add({for (final t in value.transactions) t.id});
+      }
+    }, fireImmediately: true);
+    for (var i = 0; i < 10; i++) {
+      await pumpEventQueue();
+    }
+    expect(loaded.last, {'pre-swap'});
+
+    loaded.clear();
+    await before.close();
+    slot.current = slot.open();
+    swapped.invalidate(databaseProvider);
+    expect(swapped.read(gameSnapshotProvider).isLoading, isTrue);
+    for (var i = 0; i < 10; i++) {
+      await pumpEventQueue();
+    }
+    expect(loaded, isNotEmpty);
+    expect(loaded, everyElement({'post-swap'}));
+  });
 }
 
 /// A [BudgetRepository] whose budgets stream fails.

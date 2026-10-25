@@ -1634,4 +1634,53 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get backupExportFailed => 'Couldn\'t export the backup. Try again.';
+
+  @override
+  String get backupRestore => 'Restore a backup';
+
+  @override
+  String get backupRestoreConfirmTitle => 'Restore this backup';
+
+  @override
+  String get backupRestoreConfirmBody =>
+      'Restoring replaces everything on this phone.';
+
+  @override
+  String get backupRestoreConfirmSms =>
+      'SMS imported after this backup was made won\'t come back. You can paste them again.';
+
+  @override
+  String get backupRestoreConfirm => 'Restore';
+
+  @override
+  String get backupRestoreCancel => 'Cancel';
+
+  @override
+  String get backupRestoring => 'Restoring…';
+
+  @override
+  String get backupRestored => 'Backup restored';
+
+  @override
+  String get backupRestoreNewer =>
+      'This backup is from a newer BudgetMane. Update the app first.';
+
+  @override
+  String get backupRestoreInvalid => 'This file isn\'t a BudgetMane backup.';
+
+  @override
+  String get backupRestoreFailed =>
+      'Couldn\'t restore the backup. Nothing was changed.';
+
+  @override
+  String get backupRestoreRestart =>
+      'Couldn\'t finish restoring. Close and reopen BudgetMane to get your data back.';
+
+  @override
+  String get backupRestoreFinishFailed =>
+      'Backup restored, but something went wrong. Restart BudgetMane if anything looks off.';
+
+  @override
+  String get backupRestoreInterrupted =>
+      'The last restore didn\'t finish. Your data is as it was before it started.';
 }

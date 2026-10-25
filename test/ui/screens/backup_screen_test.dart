@@ -12,14 +12,18 @@ import 'package:budgetmane/main.dart';
 import 'package:budgetmane/state/about/app_version_provider.dart';
 import 'package:budgetmane/state/backup/backup_export_provider.dart';
 import 'package:budgetmane/state/clock_provider.dart';
+import 'package:budgetmane/state/commands/restore_command.dart';
 import 'package:budgetmane/state/database_provider.dart';
 import 'package:budgetmane/ui/screens/about/register_about.dart';
 import 'package:budgetmane/ui/screens/backup/backup_screen.dart';
 import 'package:budgetmane/ui/screens/backup/export_choice_sheet.dart';
 import 'package:budgetmane/ui/screens/backup/register_backup.dart';
+import 'package:budgetmane/ui/screens/backup/restore_confirm_dialog.dart';
+import 'package:budgetmane/ui/screens/backup/restoring_screen.dart';
 import 'package:budgetmane/ui/screens/settings/register_settings.dart';
 import 'package:budgetmane/ui/shell/registrations.dart';
 import 'package:budgetmane/ui/shell/shell_entries.dart';
+import 'package:budgetmane/ui/shell/shell_navigation.dart';
 import 'package:budgetmane/ui/theme/app_theme.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -35,8 +39,12 @@ import '../shell/shell_harness.dart' show english;
 /// A [BackupService] that writes nothing and hands a fake path to the
 /// delivery, so widget tests stay out of real file I/O.
 class _FakeService extends BackupService {
-  _FakeService(super.db)
-    : super(tempDirectory: () => throw UnimplementedError());
+  _FakeService(AppDatabase db)
+    : super(
+        () => db,
+        tempDirectory: () => throw UnimplementedError(),
+        databaseFile: () => throw UnimplementedError(),
+      );
 
   /// When set, the export fails before delivery with this error.
   Object? failure;
@@ -49,6 +57,38 @@ class _FakeService extends BackupService {
   }) async {
     if (failure case final failure?) throw DataError(failure);
     return await deliver('/tmp/backup-export/$fileName') ? fileName : null;
+  }
+}
+
+/// A restore flow that answers [pickResult] and, after [gate], [outcome].
+class _FakeRestore extends BackupRestoreNotifier {
+  RestorePick pickResult = const RestorePickReady();
+  RestoreOutcome outcome = RestoreOutcome.restored;
+  Completer<void>? gate;
+  int discards = 0;
+  int restores = 0;
+
+  @override
+  Future<RestorePick> pick() async {
+    if (pickResult is RestorePickReady) state = RestorePhase.ready;
+    return pickResult;
+  }
+
+  @override
+  Future<void> discard() async {
+    discards++;
+    state = RestorePhase.idle;
+  }
+
+  @override
+  Future<RestoreOutcome> restore() async {
+    restores++;
+    state = RestorePhase.restoring;
+    await gate?.future;
+    state = outcome == RestoreOutcome.needsRestart
+        ? RestorePhase.needsRestart
+        : RestorePhase.idle;
+    return outcome;
   }
 }
 
@@ -340,6 +380,272 @@ void main() {
         await tester.tap(find.byKey(ExportChoiceSheet.saveKey));
         await tester.pumpAndSettle();
         expect(find.text(l10n.backupExported(fileName)), findsOneWidget);
+        expect(tester.takeException(), isNull);
+        handle.dispose();
+      });
+    });
+  });
+
+  group('restore', () {
+    late AppDatabase db;
+    late _FakeRestore restore;
+    late List<String> selected;
+    final navigator = GlobalKey<NavigatorState>();
+    const homeKey = ValueKey('home');
+
+    setUp(() {
+      db = openTestDatabase();
+      restore = _FakeRestore();
+      selected = [];
+    });
+
+    tearDown(() => db.close());
+
+    /// A Home page with the Backup screen pushed over it, under a
+    /// [ShellNavigation] that records tab switches.
+    Future<void> pumpRestore(WidgetTester tester) async {
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            databaseProvider.overrideWithValue(db),
+            backupServiceProvider.overrideWithValue(_FakeService(db)),
+            backupRestoreProvider.overrideWith(() => restore),
+          ],
+          child: ShellNavigation(
+            onSelectTab: selected.add,
+            child: MaterialApp(
+              navigatorKey: navigator,
+              localizationsDelegates: AppLocalizations.localizationsDelegates,
+              supportedLocales: AppLocalizations.supportedLocales,
+              theme: AppTheme.light,
+              home: const Scaffold(key: homeKey, body: SizedBox.expand()),
+            ),
+          ),
+        ),
+      );
+      unawaited(
+        navigator.currentState!.push(
+          MaterialPageRoute<void>(builder: (_) => const BackupScreen()),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    /// Taps Restore and lets the confirmation open.
+    Future<void> tapRestore(WidgetTester tester) async {
+      await tester.tap(find.byKey(BackupScreen.restoreRowKey));
+      await tester.pumpAndSettle();
+    }
+
+    /// Pumps frames without settling (the spinner never settles).
+    Future<void> frames(WidgetTester tester) async {
+      for (var i = 0; i < 10; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+    }
+
+    testWidgets('the Restore row sits under Export, labelled', (tester) async {
+      final handle = tester.ensureSemantics();
+      await pumpRestore(tester);
+      expect(l10n.backupRestore, 'Restore a backup');
+      expect(
+        tester.getTopLeft(find.byKey(BackupScreen.restoreRowKey)).dy,
+        greaterThanOrEqualTo(
+          tester.getBottomLeft(find.byKey(BackupScreen.exportRowKey)).dy,
+        ),
+      );
+      expect(
+        tester.getSemantics(find.byKey(BackupScreen.restoreRowKey)),
+        matchesSemantics(
+          label: l10n.backupRestore,
+          isButton: true,
+          hasTapAction: true,
+        ),
+      );
+      handle.dispose();
+    });
+
+    testWidgets('a newer backup shows the update message; nothing else '
+        'happens', (tester) async {
+      restore.pickResult = const RestorePickRefused(RestoreRefusal.newer);
+      await pumpRestore(tester);
+      await tapRestore(tester);
+      expect(
+        l10n.backupRestoreNewer,
+        'This backup is from a newer BudgetMane. Update the app first.',
+      );
+      expect(find.text(l10n.backupRestoreNewer), findsOneWidget);
+      expect(find.byKey(RestoreConfirmDialog.dialogKey), findsNothing);
+      expect(restore.restores, 0);
+    });
+
+    testWidgets('a file that is not a backup shows the invalid message', (
+      tester,
+    ) async {
+      restore.pickResult = const RestorePickRefused(RestoreRefusal.invalid);
+      await pumpRestore(tester);
+      await tapRestore(tester);
+      expect(find.text(l10n.backupRestoreInvalid), findsOneWidget);
+      expect(find.byKey(RestoreConfirmDialog.dialogKey), findsNothing);
+    });
+
+    testWidgets('a cancelled pick shows nothing', (tester) async {
+      restore.pickResult = const RestorePickCancelled();
+      await pumpRestore(tester);
+      await tapRestore(tester);
+      expect(find.byType(SnackBar), findsNothing);
+      expect(find.byKey(RestoreConfirmDialog.dialogKey), findsNothing);
+    });
+
+    testWidgets('the confirmation copy; Cancel changes nothing', (
+      tester,
+    ) async {
+      await pumpRestore(tester);
+      await tapRestore(tester);
+      expect(find.byKey(RestoreConfirmDialog.dialogKey), findsOneWidget);
+      expect(find.text(l10n.backupRestoreConfirmTitle), findsOneWidget);
+      expect(
+        l10n.backupRestoreConfirmBody,
+        'Restoring replaces everything on this phone.',
+      );
+      expect(find.text(l10n.backupRestoreConfirmBody), findsOneWidget);
+      expect(find.text(l10n.backupRestoreConfirmSms), findsOneWidget);
+      expect(find.text(l10n.backupRestoreConfirm), findsOneWidget);
+      expect(find.text(l10n.backupRestoreCancel), findsOneWidget);
+
+      // A tap outside does not dismiss it.
+      await tester.tapAt(const Offset(5, 5));
+      await tester.pumpAndSettle();
+      expect(find.byKey(RestoreConfirmDialog.dialogKey), findsOneWidget);
+
+      await tester.tap(find.byKey(RestoreConfirmDialog.cancelKey));
+      await tester.pumpAndSettle();
+      expect(find.byKey(RestoreConfirmDialog.dialogKey), findsNothing);
+      expect(restore.discards, 1);
+      expect(restore.restores, 0);
+      expect(find.byType(SnackBar), findsNothing);
+      expect(find.byType(BackupScreen), findsOneWidget);
+    });
+
+    testWidgets('back on the confirmation cancels', (tester) async {
+      await pumpRestore(tester);
+      await tapRestore(tester);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.byKey(RestoreConfirmDialog.dialogKey), findsNothing);
+      expect(restore.discards, 1);
+      expect(restore.restores, 0);
+      expect(find.byType(BackupScreen), findsOneWidget);
+    });
+
+    testWidgets('confirm shows Restoring…, consumes back, then selects Home '
+        'with "Backup restored"', (tester) async {
+      final handle = tester.ensureSemantics();
+      final gate = restore.gate = Completer<void>();
+      await pumpRestore(tester);
+      await tapRestore(tester);
+      await tester.tap(find.byKey(RestoreConfirmDialog.confirmKey));
+      await frames(tester);
+
+      expect(find.byType(RestoringScreen), findsOneWidget);
+      expect(find.text(l10n.backupRestoring), findsOneWidget);
+      expect(
+        tester.getSemantics(find.byKey(RestoringScreen.restoringKey)),
+        matchesSemantics(label: l10n.backupRestoring, isLiveRegion: true),
+      );
+      await tester.binding.handlePopRoute();
+      await frames(tester);
+      expect(find.byType(RestoringScreen), findsOneWidget);
+
+      gate.complete();
+      await tester.pumpAndSettle();
+      expect(find.byType(RestoringScreen), findsNothing);
+      expect(find.byType(BackupScreen), findsNothing);
+      expect(find.byKey(homeKey), findsOneWidget);
+      expect(selected, [TabId.home]);
+      expect(find.text(l10n.backupRestored), findsOneWidget);
+      handle.dispose();
+    });
+
+    testWidgets('restored with errors lands on Home with the warning', (
+      tester,
+    ) async {
+      restore.outcome = RestoreOutcome.restoredWithErrors;
+      await pumpRestore(tester);
+      await tapRestore(tester);
+      await tester.tap(find.byKey(RestoreConfirmDialog.confirmKey));
+      await tester.pumpAndSettle();
+      expect(selected, [TabId.home]);
+      expect(find.text(l10n.backupRestoreFinishFailed), findsOneWidget);
+    });
+
+    testWidgets('a rollback returns to Backup with the failure message', (
+      tester,
+    ) async {
+      restore.outcome = RestoreOutcome.rolledBack;
+      await pumpRestore(tester);
+      await tapRestore(tester);
+      await tester.tap(find.byKey(RestoreConfirmDialog.confirmKey));
+      await tester.pumpAndSettle();
+      expect(find.byType(RestoringScreen), findsNothing);
+      expect(find.byType(BackupScreen), findsOneWidget);
+      expect(selected, isEmpty);
+      expect(find.text(l10n.backupRestoreFailed), findsOneWidget);
+    });
+
+    testWidgets('needsRestart keeps the restart screen, back consumed', (
+      tester,
+    ) async {
+      restore.outcome = RestoreOutcome.needsRestart;
+      await pumpRestore(tester);
+      await tapRestore(tester);
+      await tester.tap(find.byKey(RestoreConfirmDialog.confirmKey));
+      await tester.pumpAndSettle();
+      expect(find.byType(RestoringScreen), findsOneWidget);
+      expect(find.text(l10n.backupRestoreRestart), findsOneWidget);
+      expect(find.text(l10n.backupRestoring), findsNothing);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.byType(RestoringScreen), findsOneWidget);
+      expect(find.byType(SnackBar), findsNothing);
+    });
+
+    group('at a text scale of 2.0', () {
+      setUp(() {
+        TestWidgetsFlutterBinding
+                .instance
+                .platformDispatcher
+                .textScaleFactorTestValue =
+            2.0;
+      });
+      tearDown(() {
+        TestWidgetsFlutterBinding.instance.platformDispatcher
+            .clearTextScaleFactorTestValue();
+      });
+
+      testWidgets('the confirmation and the restoring screen do not '
+          'overflow', (tester) async {
+        final handle = tester.ensureSemantics();
+        tester.view.devicePixelRatio = 3;
+        tester.view.physicalSize = const Size(360 * 3, 740 * 3);
+        addTearDown(tester.view.reset);
+        restore.outcome = RestoreOutcome.needsRestart;
+        final gate = restore.gate = Completer<void>();
+        await pumpRestore(tester);
+        await tester.ensureVisible(find.byKey(BackupScreen.restoreRowKey));
+        await tester.pumpAndSettle();
+        await tapRestore(tester);
+        expect(tester.takeException(), isNull);
+        await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+        await tester.ensureVisible(find.byKey(RestoreConfirmDialog.confirmKey));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(RestoreConfirmDialog.confirmKey));
+        await frames(tester);
+        expect(find.text(l10n.backupRestoring), findsOneWidget);
+        expect(tester.takeException(), isNull);
+        gate.complete();
+        await tester.pumpAndSettle();
+        expect(find.text(l10n.backupRestoreRestart), findsOneWidget);
         expect(tester.takeException(), isNull);
         handle.dispose();
       });

@@ -4,11 +4,13 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 
+import 'data/backup/backup_service.dart';
 import 'data/db/app_database.dart';
 import 'data/errors/data_error.dart';
 import 'domain/settings/model/app_settings.dart';
 import 'l10n/app_localizations.dart';
 import 'state/award_evaluator.dart';
+import 'state/backup/restore_interrupted_provider.dart';
 import 'state/categories/categories_provider.dart';
 import 'state/database_provider.dart';
 import 'state/onboarding/onboarding_draft_provider.dart';
@@ -19,6 +21,7 @@ import 'state/sms/sms_import_notifier.dart';
 import 'state/sms/sms_sender_mirror_provider.dart';
 import 'ui/animation/damage_queue.dart';
 import 'ui/overlays/celebration_host.dart';
+import 'ui/screens/backup/restore_interrupted_notice.dart';
 import 'ui/screens/onboarding/onboarding_screen.dart';
 import 'ui/screens/sms/sms_import_feedback.dart';
 import 'ui/shell/app_shell.dart';
@@ -31,7 +34,20 @@ Future<void> main() async {
   SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
   SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
 
-  final (:container, :smsCapture) = await bootstrap(AppDatabase.open());
+  // AD-11 startup recovery, before the database opens.
+  var restoreInterrupted = false;
+  try {
+    restoreInterrupted = await BackupService.recoverOnLaunch(
+      await AppDatabase.databaseFile(),
+    );
+  } on Object catch (error) {
+    if (kDebugMode) debugPrint('Restore recovery failed: $error');
+  }
+
+  final (:container, :smsCapture) = await bootstrap(
+    AppDatabase.open(),
+    restoreInterrupted: restoreInterrupted,
+  );
 
   runApp(
     UncontrolledProviderScope(
@@ -58,16 +74,31 @@ Future<void> main() async {
 /// error counts as `false`) and returns it as `smsCapture`, which gates the
 /// SMS onboarding step.
 ///
+/// The database sits in a [DatabaseSlot] (see [databaseSlotOverrides]), so
+/// a backup restore can close [db] and swap in an instance from [reopen]
+/// (which defaults to [AppDatabase.open]).
+///
+/// [restoreInterrupted] is `BackupService.recoverOnLaunch`'s result: when
+/// true, the first screen tells the user the last restore didn't finish.
+///
 /// [overrides] are added after the database override; the app passes none.
 /// The store-screenshot run (`integration_test/store_screenshots_test.dart`)
 /// passes a fixed `clockProvider`.
 Future<({ProviderContainer container, bool smsCapture})> bootstrap(
   AppDatabase db, {
   List<Override> overrides = const [],
+  AppDatabase Function() reopen = AppDatabase.open,
+  bool restoreInterrupted = false,
 }) async {
   final container = ProviderContainer(
-    overrides: [databaseProvider.overrideWithValue(db), ...overrides],
+    overrides: [
+      ...databaseSlotOverrides(DatabaseSlot(db, open: reopen)),
+      ...overrides,
+    ],
   );
+  if (restoreInterrupted) {
+    container.read(restoreInterruptedProvider.notifier).markInterrupted();
+  }
   try {
     await container.read(categoryRepositoryProvider).seedIfEmpty();
   } on DataError catch (error) {
@@ -129,15 +160,17 @@ class BudgetManeApp extends ConsumerWidget {
         ThemeChoice.light => ThemeMode.light,
         ThemeChoice.dark || ThemeChoice.amoled => ThemeMode.dark,
       },
-      home: onboarded
-          ? SmsImportFeedback(
-              child: DamageScope(
-                child: CelebrationHost(
-                  child: AppShell(registrations: registrations),
+      home: RestoreInterruptedNotice(
+        child: onboarded
+            ? SmsImportFeedback(
+                child: DamageScope(
+                  child: CelebrationHost(
+                    child: AppShell(registrations: registrations),
+                  ),
                 ),
-              ),
-            )
-          : OnboardingScreen(steps: registrations.onboarding.steps),
+              )
+            : OnboardingScreen(steps: registrations.onboarding.steps),
+      ),
     );
   }
 }

@@ -2071,6 +2071,90 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Couldn\'t export the backup. Try again.'**
   String get backupExportFailed;
+
+  /// Backup screen row that picks a backup zip to restore.
+  ///
+  /// In en, this message translates to:
+  /// **'Restore a backup'**
+  String get backupRestore;
+
+  /// Title of the blocking dialog shown before a restore replaces all data.
+  ///
+  /// In en, this message translates to:
+  /// **'Restore this backup'**
+  String get backupRestoreConfirmTitle;
+
+  /// First paragraph of the restore confirmation: restore is replace-all, never a merge.
+  ///
+  /// In en, this message translates to:
+  /// **'Restoring replaces everything on this phone.'**
+  String get backupRestoreConfirmBody;
+
+  /// Second paragraph of the restore confirmation, about SMS imported after the backup.
+  ///
+  /// In en, this message translates to:
+  /// **'SMS imported after this backup was made won\'t come back. You can paste them again.'**
+  String get backupRestoreConfirmSms;
+
+  /// Restore confirmation button that starts the restore.
+  ///
+  /// In en, this message translates to:
+  /// **'Restore'**
+  String get backupRestoreConfirm;
+
+  /// Restore confirmation button that closes the dialog without changing anything.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel'**
+  String get backupRestoreCancel;
+
+  /// Full-screen message while a backup is being restored.
+  ///
+  /// In en, this message translates to:
+  /// **'Restoring…'**
+  String get backupRestoring;
+
+  /// Snackbar on Home after a backup was restored.
+  ///
+  /// In en, this message translates to:
+  /// **'Backup restored'**
+  String get backupRestored;
+
+  /// Snackbar when the picked backup comes from a newer schema; nothing changed.
+  ///
+  /// In en, this message translates to:
+  /// **'This backup is from a newer BudgetMane. Update the app first.'**
+  String get backupRestoreNewer;
+
+  /// Snackbar when the picked file is not a readable BudgetMane backup; nothing changed.
+  ///
+  /// In en, this message translates to:
+  /// **'This file isn\'t a BudgetMane backup.'**
+  String get backupRestoreInvalid;
+
+  /// Snackbar when the restore failed and was rolled back.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t restore the backup. Nothing was changed.'**
+  String get backupRestoreFailed;
+
+  /// Full-screen message when the pre-restore data could not be put back until the app restarts.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t finish restoring. Close and reopen BudgetMane to get your data back.'**
+  String get backupRestoreRestart;
+
+  /// Snackbar on Home when the backup was restored but a final step failed.
+  ///
+  /// In en, this message translates to:
+  /// **'Backup restored, but something went wrong. Restart BudgetMane if anything looks off.'**
+  String get backupRestoreFinishFailed;
+
+  /// Snackbar on the first screen after startup recovery put back the data of an interrupted restore.
+  ///
+  /// In en, this message translates to:
+  /// **'The last restore didn\'t finish. Your data is as it was before it started.'**
+  String get backupRestoreInterrupted;
 }
 
 class _AppLocalizationsDelegate

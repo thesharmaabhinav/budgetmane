@@ -2056,5 +2056,61 @@
   "backupExportFailed": "Couldn't export the backup. Try again.",
   "@backupExportFailed": {
     "description": "Snackbar when writing or delivering the backup failed."
+  },
+  "backupRestore": "Restore a backup",
+  "@backupRestore": {
+    "description": "Backup screen row that picks a backup zip to restore."
+  },
+  "backupRestoreConfirmTitle": "Restore this backup",
+  "@backupRestoreConfirmTitle": {
+    "description": "Title of the blocking dialog shown before a restore replaces all data."
+  },
+  "backupRestoreConfirmBody": "Restoring replaces everything on this phone.",
+  "@backupRestoreConfirmBody": {
+    "description": "First paragraph of the restore confirmation: restore is replace-all, never a merge."
+  },
+  "backupRestoreConfirmSms": "SMS imported after this backup was made won't come back. You can paste them again.",
+  "@backupRestoreConfirmSms": {
+    "description": "Second paragraph of the restore confirmation, about SMS imported after the backup."
+  },
+  "backupRestoreConfirm": "Restore",
+  "@backupRestoreConfirm": {
+    "description": "Restore confirmation button that starts the restore."
+  },
+  "backupRestoreCancel": "Cancel",
+  "@backupRestoreCancel": {
+    "description": "Restore confirmation button that closes the dialog without changing anything."
+  },
+  "backupRestoring": "Restoring…",
+  "@backupRestoring": {
+    "description": "Full-screen message while a backup is being restored."
+  },
+  "backupRestored": "Backup restored",
+  "@backupRestored": {
+    "description": "Snackbar on Home after a backup was restored."
+  },
+  "backupRestoreNewer": "This backup is from a newer BudgetMane. Update the app first.",
+  "@backupRestoreNewer": {
+    "description": "Snackbar when the picked backup comes from a newer schema; nothing changed."
+  },
+  "backupRestoreInvalid": "This file isn't a BudgetMane backup.",
+  "@backupRestoreInvalid": {
+    "description": "Snackbar when the picked file is not a readable BudgetMane backup; nothing changed."
+  },
+  "backupRestoreFailed": "Couldn't restore the backup. Nothing was changed.",
+  "@backupRestoreFailed": {
+    "description": "Snackbar when the restore failed and was rolled back."
+  },
+  "backupRestoreRestart": "Couldn't finish restoring. Close and reopen BudgetMane to get your data back.",
+  "@backupRestoreRestart": {
+    "description": "Full-screen message when the pre-restore data could not be put back until the app restarts."
+  },
+  "backupRestoreFinishFailed": "Backup restored, but something went wrong. Restart BudgetMane if anything looks off.",
+  "@backupRestoreFinishFailed": {
+    "description": "Snackbar on Home when the backup was restored but a final step failed."
+  },
+  "backupRestoreInterrupted": "The last restore didn't finish. Your data is as it was before it started.",
+  "@backupRestoreInterrupted": {
+    "description": "Snackbar on the first screen after startup recovery put back the data of an interrupted restore."
   }
 }

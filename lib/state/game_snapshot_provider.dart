@@ -51,9 +51,11 @@ final _resetsProvider = StreamProvider<List<BudgetReset>>(
 /// It re-emits on every change to the transactions, budgets, budget_limits
 /// and budget_resets tables (drift watch streams), on every [settingsProvider]
 /// change, and on every [clockTickProvider] tick (local midnight, app resume,
-/// device time changes). It is loading until every stream has emitted, and an
-/// error as soon as any of them fails; nothing is retried. Nothing derived is
-/// stored (AD-2).
+/// device time changes). It is loading until every stream has emitted, and
+/// again while any of them reloads (for example after a restore invalidates
+/// the database provider), so a loaded snapshot never holds rows from a
+/// replaced database. It is an error as soon as any of them fails; nothing
+/// is retried. Nothing derived is stored (AD-2).
 final gameSnapshotProvider = Provider<AsyncValue<GameSnapshot>>((ref) {
   final transactions = ref.watch(_countedTransactionsProvider);
   final budgets = ref.watch(_budgetsProvider);
@@ -72,6 +74,16 @@ final gameSnapshotProvider = Provider<AsyncValue<GameSnapshot>>((ref) {
     if (source.hasError) {
       return AsyncError(source.error!, source.stackTrace ?? StackTrace.empty);
     }
+  }
+  // A stream rebuilt after its database was swapped (AD-11 restore) is
+  // loading while it still holds the old rows: never publish those.
+  for (final source in <AsyncValue<Object?>>[
+    transactions,
+    budgets,
+    limits,
+    resets,
+  ]) {
+    if (source.isLoading) return const AsyncLoading();
   }
   final t = transactions.value;
   final b = budgets.value;
