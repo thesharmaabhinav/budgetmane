@@ -1,26 +1,35 @@
 // The layout follows GymMane's lib/screens/settings_screen.dart, GPLv3.
 // See CREDITS.md.
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:phosphoricons_flutter/phosphoricons_flutter.dart';
 
 import '../../../l10n/app_localizations.dart';
 import '../../../state/backup/backup_export_provider.dart';
+import '../../../state/commands/restore_command.dart';
+import '../../shell/registrations.dart';
 import '../../shell/shell_insets.dart';
+import '../../shell/shell_navigation.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_tokens.dart';
 import '../../theme/app_typography.dart';
 import '../../widgets/headers/back_header.dart';
 import '../../widgets/rows/pref_row.dart';
 import 'export_choice_sheet.dart';
+import 'restore_confirm_dialog.dart';
+import 'restoring_screen.dart';
 
-/// Backup, pushed from the You tab: the unencrypted notice above Export.
+/// Backup, pushed from the You tab: the unencrypted notice above Export and
+/// Restore.
 class BackupScreen extends ConsumerWidget {
   const BackupScreen({super.key});
 
   /// Keys, for tests.
   static const Key noticeKey = ValueKey('backupNotice');
   static const Key exportRowKey = ValueKey('backupExportRow');
+  static const Key restoreRowKey = ValueKey('backupRestoreRow');
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -58,6 +67,83 @@ class BackupScreen extends ConsumerWidget {
       );
     }
 
+    /// Picks and validates a backup, confirms the replace-all, then shows
+    /// the Restoring screen while it runs. Success lands on Home.
+    Future<void> restore() async {
+      if (ref.read(backupRestoreProvider) != RestorePhase.idle ||
+          ref.read(backupExportProvider)) {
+        return;
+      }
+      final notifier = ref.read(backupRestoreProvider.notifier);
+      final messenger = ScaffoldMessenger.of(context);
+      final tabNavigator = Navigator.of(context);
+      final rootNavigator = Navigator.of(context, rootNavigator: true);
+      final shell = ShellNavigation.maybeOf(context);
+      final margin = EdgeInsets.fromLTRB(
+        AppSpacing.marginMobile,
+        0,
+        AppSpacing.marginMobile,
+        ShellInsets.scrollBottom(context),
+      );
+      void show(String message) => messenger.showSnackBar(
+        SnackBar(
+          content: Text(message),
+          behavior: SnackBarBehavior.floating,
+          margin: margin,
+        ),
+      );
+
+      switch (await notifier.pick()) {
+        case RestorePickCancelled():
+          return;
+        case RestorePickRefused(:final reason):
+          show(switch (reason) {
+            RestoreRefusal.newer => l10n.backupRestoreNewer,
+            RestoreRefusal.invalid => l10n.backupRestoreInvalid,
+          });
+          return;
+        case RestorePickReady():
+          break;
+      }
+      if (!context.mounted || !await showRestoreConfirmDialog(context)) {
+        await notifier.discard();
+        return;
+      }
+
+      final route = RestoringScreen.route();
+      unawaited(rootNavigator.push(route));
+      final outcome = await notifier.restore();
+
+      void closeRoute() {
+        if (!route.isActive) return;
+        if (route.isCurrent) {
+          rootNavigator.pop();
+        } else {
+          rootNavigator.removeRoute(route);
+        }
+      }
+
+      switch (outcome) {
+        case RestoreOutcome.restored || RestoreOutcome.restoredWithErrors:
+          closeRoute();
+          if (tabNavigator.mounted) {
+            tabNavigator.popUntil((route) => route.isFirst);
+          }
+          shell?.selectTab(TabId.home);
+          show(
+            outcome == RestoreOutcome.restored
+                ? l10n.backupRestored
+                : l10n.backupRestoreFinishFailed,
+          );
+        case RestoreOutcome.rolledBack:
+          closeRoute();
+          show(l10n.backupRestoreFailed);
+        case RestoreOutcome.needsRestart:
+          // The Restoring screen shows the restart message and stays.
+          break;
+      }
+    }
+
     return Scaffold(
       backgroundColor: colors.pageBg,
       body: ListView(
@@ -74,6 +160,12 @@ class BackupScreen extends ConsumerWidget {
                 icon: PhosphorIconsRegular.export,
                 label: l10n.backupExport,
                 onTap: export,
+              ),
+              PrefRow(
+                key: restoreRowKey,
+                icon: PhosphorIconsRegular.clockCounterClockwise,
+                label: l10n.backupRestore,
+                onTap: restore,
               ),
             ],
           ),

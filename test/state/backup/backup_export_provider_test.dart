@@ -80,7 +80,11 @@ void main() {
           FixedClock(now, offsetAt: fixedZone(ist)),
         ),
         backupServiceProvider.overrideWith(
-          (ref) => BackupService(db, tempDirectory: () async => temp),
+          (ref) => BackupService(
+            () => db,
+            tempDirectory: () async => temp,
+            databaseFile: () async => File('${temp.path}/budgetmane.sqlite'),
+          ),
         ),
         backupDeliveryProvider.overrideWithValue(delivery),
       ],

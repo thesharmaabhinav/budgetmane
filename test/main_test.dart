@@ -8,7 +8,10 @@ import 'package:budgetmane/domain/money/model/money.dart';
 import 'package:budgetmane/domain/parsing/model/banks.dart';
 import 'package:budgetmane/domain/settings/model/app_settings.dart';
 import 'package:budgetmane/main.dart';
+import 'package:budgetmane/l10n/app_localizations.dart';
+import 'package:budgetmane/state/backup/restore_interrupted_provider.dart';
 import 'package:budgetmane/state/clock_provider.dart';
+import 'package:budgetmane/state/database_provider.dart';
 import 'package:budgetmane/state/settings/settings_provider.dart';
 import 'package:budgetmane/state/transactions/transactions_provider.dart';
 import 'package:budgetmane/ui/shell/registrations.dart';
@@ -60,6 +63,33 @@ void main() {
     container.dispose();
   });
 
+  testWidgets('bootstrap with restoreInterrupted: the first screen shows '
+      'the restore notice once', (tester) async {
+    late ProviderContainer container;
+    await tester.runAsync(() async {
+      container = (await bootstrap(db, restoreInterrupted: true)).container;
+    });
+    addTearDown(container.dispose);
+    expect(container.read(restoreInterruptedProvider), isTrue);
+
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: BudgetManeApp(registrations: buildRegistrations()),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    final l10n = AppLocalizations.of(
+      tester.element(find.byType(Scaffold).first),
+    );
+    expect(find.text(l10n.backupRestoreInterrupted), findsOneWidget);
+    expect(container.read(restoreInterruptedProvider), isFalse);
+
+    await tester.pumpWidget(const SizedBox());
+    container.dispose();
+  });
+
   testWidgets('bootstrap applies the overrides it is given', (tester) async {
     final clock = FixedClock(DateTime.utc(2026, 10, 24).millisecondsSinceEpoch);
     late ProviderContainer container;
@@ -72,6 +102,29 @@ void main() {
     addTearDown(container.dispose);
 
     expect(container.read(clockProvider), same(clock));
+  });
+
+  test('bootstrap without restoreInterrupted owes no notice', () async {
+    final container = (await bootstrap(db)).container;
+    addTearDown(container.dispose);
+    expect(container.read(restoreInterruptedProvider), isFalse);
+  });
+
+  test('bootstrap puts the database in a slot that databaseProvider '
+      'resolves through', () async {
+    final other = openTestDatabase();
+    addTearDown(other.close);
+    final container = (await bootstrap(db, reopen: () => other)).container;
+    addTearDown(container.dispose);
+
+    final slot = container.read(databaseSlotProvider);
+    expect(slot.current, same(db));
+    expect(container.read(databaseProvider), same(db));
+    expect(slot.open(), same(other));
+
+    slot.current = other;
+    container.invalidate(databaseProvider);
+    expect(container.read(databaseProvider), same(other));
   });
 
   test('bootstrap falls back to the defaults when loading fails', () async {

@@ -107,7 +107,11 @@ void main() {
           ),
         );
     temp = await Directory.systemTemp.createTemp('backup_service_test');
-    service = BackupService(db, tempDirectory: () async => temp);
+    service = BackupService(
+      () => db,
+      tempDirectory: () async => temp,
+      databaseFile: () async => File('${temp.path}/budgetmane.sqlite'),
+    );
   });
 
   tearDown(() async {
@@ -226,8 +230,9 @@ void main() {
 
   test('a temp directory failure throws a DataError', () async {
     final failing = BackupService(
-      db,
+      () => db,
       tempDirectory: () async => throw const FileSystemException('no temp'),
+      databaseFile: () async => File('${temp.path}/budgetmane.sqlite'),
     );
     await expectLater(
       failing.export(

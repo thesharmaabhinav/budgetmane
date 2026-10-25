@@ -16,8 +16,9 @@ import 'game_snapshot_provider.dart';
 /// The award evaluator (FR29–FR30, AD-8): the single award listener on
 /// [gameSnapshotProvider] and the only caller of `AwardRepository.unlock`.
 ///
-/// Each loaded snapshot schedules an evaluation; loading and error states are
-/// ignored. An evaluation reads the unlocked ids (and stops when every
+/// Each loaded snapshot schedules an evaluation; loading states are ignored,
+/// and an error schedules nothing and drops the last loaded snapshot, so no
+/// evaluation runs until the next one loads. An evaluation reads the unlocked ids (and stops when every
 /// catalog award is unlocked), computes `eligibleAwards` on the latest
 /// snapshot, and unlocks the newly satisfied ids at [clockProvider]'s real
 /// "now". Unlocks are sticky: nothing is revoked when a condition stops
@@ -49,6 +50,10 @@ class AwardEvaluator extends Notifier<void> {
       if (next case AsyncData(:final value)) {
         _latest = value;
         _schedule();
+      } else if (next is AsyncError) {
+        // Never evaluate an older snapshot after a failed one, for example
+        // the pre-restore one against the restored unlocks (AD-11).
+        _latest = null;
       }
     }, fireImmediately: true);
   }

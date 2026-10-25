@@ -1,5 +1,8 @@
+import 'dart:io';
+
 import 'package:drift/drift.dart';
 import 'package:drift_flutter/drift_flutter.dart';
+import 'package:path_provider/path_provider.dart';
 
 import 'app_database.steps.dart';
 import 'tables/award_unlocks.dart';
@@ -32,8 +35,25 @@ part 'app_database.g.dart';
 class AppDatabase extends _$AppDatabase {
   AppDatabase(super.e);
 
-  /// Opens the on-device database file.
-  factory AppDatabase.open() => AppDatabase(driftDatabase(name: 'budgetmane'));
+  /// Opens the on-device database file, at [databaseFile].
+  factory AppDatabase.open() => AppDatabase(
+    driftDatabase(
+      name: _name,
+      native: DriftNativeOptions(
+        databasePath: () async => (await databaseFile()).path,
+      ),
+    ),
+  );
+
+  static const String _name = 'budgetmane';
+
+  /// The file [AppDatabase.open] uses, the one place its path is decided:
+  /// `budgetmane.sqlite` in the application documents directory (where
+  /// drift_flutter kept it before). Backup restore (AD-11) works beside it.
+  static Future<File> databaseFile() async {
+    final dir = await getApplicationDocumentsDirectory();
+    return File('${dir.path}${Platform.pathSeparator}$_name.sqlite');
+  }
 
   @override
   int get schemaVersion => 2;
