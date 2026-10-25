@@ -1554,4 +1554,84 @@ class AppLocalizationsEn extends AppLocalizations {
   ) {
     return '$dates · $direction · $currency';
   }
+
+  @override
+  String get aboutTitle => 'About';
+
+  @override
+  String get aboutYouLink => 'About';
+
+  @override
+  String get aboutVersion => 'Version';
+
+  @override
+  String aboutVersionValue(String version, int build) {
+    return '$version (build $build)';
+  }
+
+  @override
+  String get aboutVersionUnknown => '—';
+
+  @override
+  String get aboutLicense => 'License';
+
+  @override
+  String get aboutLicenseValue => 'GPLv3';
+
+  @override
+  String get aboutLicenseTitle => 'GNU GPLv3';
+
+  @override
+  String get aboutThirdPartyLicenses => 'Third-party licenses';
+
+  @override
+  String get aboutCreditsGroup => 'Credits';
+
+  @override
+  String get aboutCreditGymManeArt =>
+      'Badge art from and based on GymMane art by InlitX, CC BY-SA 4.0';
+
+  @override
+  String get aboutCreditGymManeCode => 'Code ported from GymMane, GPLv3';
+
+  @override
+  String get aboutCreditKharcha =>
+      'Categories, SMS parser and senders from Kharcha, MIT';
+
+  @override
+  String get aboutCreditNunito =>
+      'Nunito font by the Nunito Project Authors, SIL OFL 1.1';
+
+  @override
+  String get aboutCreditPhosphor => 'Phosphor Icons, MIT';
+
+  @override
+  String get backupTitle => 'Backup';
+
+  @override
+  String get backupYouLink => 'Backup';
+
+  @override
+  String get backupNotice =>
+      'Backups aren\'t encrypted. Anyone with the file can read your spending.';
+
+  @override
+  String get backupExport => 'Export a backup';
+
+  @override
+  String get backupExportChoiceTitle => 'Export to';
+
+  @override
+  String get backupShare => 'Share';
+
+  @override
+  String get backupSave => 'Save to device';
+
+  @override
+  String backupExported(String fileName) {
+    return 'Exported $fileName';
+  }
+
+  @override
+  String get backupExportFailed => 'Couldn\'t export the backup. Try again.';
 }

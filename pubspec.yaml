@@ -56,6 +56,11 @@ flutter:
 
   assets:
     - assets/badges/
+    # Third-party license texts, shown on the licenses page.
+    - assets/licenses/
+    - assets/fonts/Nunito-OFL.txt
+    # The GPLv3 text, shown offline on About.
+    - LICENSE
 
   shaders:
     - assets/shaders/medal.frag

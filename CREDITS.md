@@ -66,8 +66,10 @@ GNU GPLv3, the same license as BudgetMane:
   the play FAB, drop shadows and edge blur were left out.
 - `lib/ui/widgets/rows/pref_row.dart`,
   `lib/ui/widgets/headers/back_header.dart`,
-  `lib/ui/screens/settings/settings_screen.dart` and
-  `lib/ui/screens/settings/settings_sheet_parts.dart`: the
+  `lib/ui/screens/settings/settings_screen.dart`,
+  `lib/ui/screens/settings/settings_sheet_parts.dart`,
+  `lib/ui/screens/about/about_screen.dart` and
+  `lib/ui/screens/backup/backup_screen.dart`: the
   settings layout from `lib/screens/settings_screen.dart` (`_group`,
   `_prefRow` and `_choiceSheet`: a `label-caps` header over a rounded card,
   icon / label / value / caret rows at least 52 high, and a choice sheet with
@@ -110,11 +112,21 @@ SQLite is in the [public domain](https://sqlite.org/copyright.html).
 
 ## Kharcha code
 
-Code ported from [Kharcha](https://github.com/EliteOneDev/kharcha), including
-its seeded categories, its SMS parser (`lib/domain/parsing/rules/parse_sms.dart` and
-`lib/domain/parsing/model/parsed_sms.dart`, from `mobile/src/lib/parser.ts`) and
-the parser test cases ported into `test/fixtures/sms/generic.yaml` (from
-`mobile/test/parser.test.mjs`), is used under the MIT License:
+Code ported from [Kharcha](https://github.com/EliteOneDev/kharcha) is used
+under the MIT License:
+
+- `lib/domain/ledger/model/category_seed.dart`: the eight seeded categories.
+- `lib/ui/theme/category_palette.dart`: the eight seed category hues.
+- `lib/domain/parsing/model/banks.dart`: Kharcha's default SMS senders (from
+  `mobile/src/lib/model.ts`), merged into the bank registry's sender keys.
+- `lib/domain/parsing/rules/parse_sms.dart` and
+  `lib/domain/parsing/model/parsed_sms.dart`: the SMS parser, from
+  `mobile/src/lib/parser.ts`.
+- `test/fixtures/sms/generic.yaml`: the parser test cases, from
+  `mobile/test/parser.test.mjs`.
+
+Its permission notice, below, also ships as
+`assets/licenses/kharcha-MIT.txt` for the app's third-party licenses page.
 
 > Copyright (c) 2026 Kharcha contributors
 >
@@ -150,8 +162,18 @@ replaced. Each fixture file lists the permalink of every message it uses.
 
 ## Fonts
 
-Nunito, by the Nunito Project Authors, under the SIL Open Font License 1.1
-(`assets/fonts/Nunito-OFL.txt`).
+Nunito, by the Nunito Project Authors, under the SIL Open Font License 1.1.
+The license text ships as `assets/fonts/Nunito-OFL.txt`. The bundled font
+files, unchanged:
+
+- `assets/fonts/Nunito-Regular.ttf`
+- `assets/fonts/Nunito-Italic.ttf`
+- `assets/fonts/Nunito-Medium.ttf`
+- `assets/fonts/Nunito-SemiBold.ttf`
+- `assets/fonts/Nunito-SemiBoldItalic.ttf`
+- `assets/fonts/Nunito-Bold.ttf`
+- `assets/fonts/Nunito-ExtraBold.ttf`
+- `assets/fonts/Nunito-Black.ttf`
 
 ## Icons
 
