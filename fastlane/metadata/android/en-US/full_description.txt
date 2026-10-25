@@ -1,0 +1,35 @@
+BudgetMane turns your monthly budgets into a game you can win. Every budget is a health bar: spending in its category deals damage, and staying under the limit keeps it alive until the period ends.
+
+<b>Budgets as health bars</b>
+<ul>
+<li>Give a category a limit and watch its HP drop as you spend.</li>
+<li>Home shows each budget's health and your overall health at a glance.</li>
+<li>Optionally carry an overspend into the next period as a penalty.</li>
+<li>Budget detail shows the current period, past periods and your streak of survived periods.</li>
+</ul>
+
+<b>XP, levels and awards</b>
+<ul>
+<li>Earn XP for each day you log, for days under budget and for every period your budgets survive.</li>
+<li>Level up as XP adds up, and unlock awards for streaks, survived periods and comebacks.</li>
+<li>Everything is recomputed from your transactions, so fixing a mistake fixes your score too.</li>
+</ul>
+
+<b>Bank SMS without reading your SMS</b>
+<ul>
+<li>With notification access, BudgetMane picks up bank SMS notifications and puts the debits and credits it finds in an Inbox for you to approve.</li>
+<li>Paste SMS works everywhere: copy a bank message and paste it in.</li>
+<li>BudgetMane never asks for any SMS permission.</li>
+</ul>
+
+<b>Insights</b>
+<ul>
+<li>What you spent and received by week, month or year, a breakdown by category, and your overall health.</li>
+</ul>
+
+<b>Private by design</b>
+<ul>
+<li>100% offline: the app has no INTERNET permission, no account, no ads and no trackers.</li>
+<li>Export everything to one backup file you can share or save where you like. The backup is not encrypted.</li>
+<li>Free and open source under the GNU GPLv3.</li>
+</ul>

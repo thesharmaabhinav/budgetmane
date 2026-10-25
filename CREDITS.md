@@ -40,6 +40,18 @@ with the award's Phosphor glyph, by `tool/badge_art/render_badges_test.dart`
 - `assets/badges/level-20.webp` and `assets/badges/level-20_off.webp`
 - `assets/badges/level-30.webp` and `assets/badges/level-30_off.webp`
 
+The app icon is rendered the same way: BudgetMane's port of GymMane's
+`medal.frag` (GPLv3), in brass, unlocked, with the Phosphor `heart` glyph
+(MIT), by `tool/app_icon/render_app_icon_test.dart` (see
+`tool/app_icon/README.md`), by the BudgetMane authors, CC BY-SA 4.0:
+
+- `fastlane/metadata/android/en-US/images/icon.png`
+- `android/app/src/main/res/mipmap-{mdpi,hdpi,xhdpi,xxhdpi,xxxhdpi}/ic_launcher.png`
+
+The store screenshots in
+`fastlane/metadata/android/en-US/images/phoneScreenshots/` show the award
+art above, which stays under CC BY-SA 4.0.
+
 ## GymMane code (GPLv3)
 
 Code ported from [GymMane](https://github.com/InlitX/GymMane) under the
