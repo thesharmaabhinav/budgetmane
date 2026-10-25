@@ -2078,6 +2078,18 @@ abstract class AppLocalizations {
   /// **'Restore a backup'**
   String get backupRestore;
 
+  /// Title of onboarding's first step, which offers restoring a backup before setup.
+  ///
+  /// In en, this message translates to:
+  /// **'Welcome to BudgetMane'**
+  String get backupOnboardingTitle;
+
+  /// Body of onboarding's first step: Next starts setup, the row below restores a backup.
+  ///
+  /// In en, this message translates to:
+  /// **'Set up a few basics, or restore a backup to pick up where you left off.'**
+  String get backupOnboardingBody;
+
   /// Title of the blocking dialog shown before a restore replaces all data.
   ///
   /// In en, this message translates to:

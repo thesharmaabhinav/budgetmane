@@ -2061,6 +2061,14 @@
   "@backupRestore": {
     "description": "Backup screen row that picks a backup zip to restore."
   },
+  "backupOnboardingTitle": "Welcome to BudgetMane",
+  "@backupOnboardingTitle": {
+    "description": "Title of onboarding's first step, which offers restoring a backup before setup."
+  },
+  "backupOnboardingBody": "Set up a few basics, or restore a backup to pick up where you left off.",
+  "@backupOnboardingBody": {
+    "description": "Body of onboarding's first step: Next starts setup, the row below restores a backup."
+  },
   "backupRestoreConfirmTitle": "Restore this backup",
   "@backupRestoreConfirmTitle": {
     "description": "Title of the blocking dialog shown before a restore replaces all data."

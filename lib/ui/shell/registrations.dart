@@ -3,6 +3,7 @@ import 'package:phosphoricons_flutter/phosphoricons_flutter.dart';
 import '../screens/about/register_about.dart';
 import '../screens/awards/register_awards.dart';
 import '../screens/backup/register_backup.dart';
+import '../screens/backup/register_restore_onboarding.dart';
 import '../screens/budgets/register_budgets.dart';
 import '../screens/categories/register_categories.dart';
 import '../screens/home/home_screen.dart';
@@ -42,8 +43,9 @@ abstract final class YouOrder {
 }
 
 /// Onboarding step positions. Gaps of ten leave room between steps. `sms`
-/// is registered only on notify flavors; `restore` (Epic 6) is reserved, and
-/// `autoAdd` stays unused (the SMS step holds the auto-add toggle).
+/// is registered only on notify flavors; `restore` (Story 6.5) is the first
+/// step in every flavor, and `autoAdd` stays unused (the SMS step holds the
+/// auto-add toggle).
 abstract final class OnboardingOrder {
   static const int restore = 0;
   static const int periodStartDay = 10;
@@ -88,6 +90,7 @@ AppRegistrations buildRegistrations({bool smsCapture = false}) {
   registerXpHeader(r);
   registerHealthCard(r);
   registerOnboarding(r);
+  registerRestoreOnboarding(r);
   if (smsCapture) registerSmsOnboarding(r);
   return r;
 }

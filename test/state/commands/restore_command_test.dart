@@ -236,6 +236,52 @@ void main() {
     },
   );
 
+  group('from onboarding (install B not onboarded)', () {
+    test('restoring an onboarded backup adopts onboardingDone true', () async {
+      await container.read(settingsRepositoryProvider).save(AppSettings());
+      await container.read(settingsProvider.notifier).load();
+      expect(container.read(settingsProvider).onboardingDone, isFalse);
+      picker.zip = backupZip;
+
+      expect(await notifier().pick(), isA<RestorePickReady>());
+      expect(await notifier().restore(), RestoreOutcome.restored);
+
+      final stored = await SettingsRepository(container.read(databaseProvider))
+          .load();
+      expect(stored.onboardingDone, isTrue);
+      expect(stored.readSms, isFalse);
+      expect(stored.notificationAccessAsked, isFalse);
+      expect(container.read(settingsProvider).onboardingDone, isTrue);
+      expect(container.read(settingsProvider).readSms, isFalse);
+      expect(container.read(settingsProvider).notificationAccessAsked, isFalse);
+      expect(container.read(settingsProvider), stored);
+    });
+
+    test('a step 4–6 failure leaves onboardingDone false in the provider '
+        'and the database', () async {
+      container.dispose();
+      // Windows cannot rename over a file that is still open.
+      for (final db in opened) {
+        await db.close();
+      }
+      opened.clear();
+      container = make();
+      await container.read(settingsRepositoryProvider).save(AppSettings());
+      await container.read(settingsProvider.notifier).load();
+      picker.zip = backupZip;
+      expect(await notifier().pick(), isA<RestorePickReady>());
+
+      failNextOpen = true;
+      expect(await notifier().restore(), RestoreOutcome.rolledBack);
+
+      final stored = await SettingsRepository(container.read(databaseProvider))
+          .load();
+      expect(stored.onboardingDone, isFalse);
+      expect(container.read(settingsProvider).onboardingDone, isFalse);
+      expect(container.read(restoringProvider), isFalse);
+    });
+  });
+
   test('a cancelled pick changes nothing', () async {
     expect(await notifier().pick(), isA<RestorePickCancelled>());
     expect(picker.picks, 1);
