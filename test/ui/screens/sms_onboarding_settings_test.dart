@@ -15,6 +15,7 @@ import 'package:budgetmane/state/sms/sender_repository_provider.dart';
 import 'package:budgetmane/state/sms/sms_capture_available_provider.dart';
 import 'package:budgetmane/state/sms/sms_import_notifier.dart';
 import 'package:budgetmane/state/sms/sms_sender_mirror_provider.dart';
+import 'package:budgetmane/ui/screens/backup/register_restore_onboarding.dart';
 import 'package:budgetmane/ui/screens/home/recent_slot.dart';
 import 'package:budgetmane/ui/screens/inbox/inbox_screen.dart';
 import 'package:budgetmane/ui/screens/onboarding/onboarding_screen.dart';
@@ -165,11 +166,12 @@ void main() {
   Finder progress(int current, int total) =>
       find.text(l10n.onboardingProgress(current, total));
 
-  /// Pages from step 1 to the SMS step (step 3 of 4).
+  /// Pages from step 1 (restore) to the SMS step (step 4 of 5).
   Future<void> toSmsStep(WidgetTester tester) async {
     await tapKey(tester, OnboardingScreen.nextKey);
     await tapKey(tester, OnboardingScreen.nextKey);
-    expect(progress(3, 4), findsOneWidget);
+    await tapKey(tester, OnboardingScreen.nextKey);
+    expect(progress(4, 5), findsOneWidget);
     expect(find.byType(SmsStep), findsOneWidget);
   }
 
@@ -189,7 +191,13 @@ void main() {
           for (final s in buildRegistrations(smsCapture: true).onboarding.steps)
             s.id,
         ],
-        ['periodStartDay', 'defaultCurrency', kSmsOnboardingStepId, 'theme'],
+        [
+          kRestoreOnboardingStepId,
+          'periodStartDay',
+          'defaultCurrency',
+          kSmsOnboardingStepId,
+          'theme',
+        ],
       );
       expect(
         buildRegistrations(smsCapture: true).onboarding.steps
@@ -235,7 +243,7 @@ void main() {
       expect(find.byType(RestrictedSettingsGuidance), findsNothing);
       // Next is never blocked.
       await tapKey(tester, OnboardingScreen.nextKey);
-      expect(progress(4, 4), findsOneWidget);
+      expect(progress(5, 5), findsOneWidget);
     });
 
     testWidgets('Turn on sets the draft, opens the access settings and the '
@@ -280,7 +288,7 @@ void main() {
       await tapKey(tester, RestrictedSettingsGuidance.openKey);
       expect(sms.calls, contains('openAppDetails'));
       await tapKey(tester, OnboardingScreen.nextKey);
-      expect(progress(4, 4), findsOneWidget);
+      expect(progress(5, 5), findsOneWidget);
     });
 
     testWidgets('not restricted below API 33', (tester) async {
@@ -318,7 +326,7 @@ void main() {
         expect(find.byKey(SmsStep.turnOnKey), findsNothing);
         expect(find.text(l10n.smsOnboardingPaste), findsOneWidget);
         await tapKey(tester, OnboardingScreen.nextKey);
-        expect(progress(4, 4), findsOneWidget);
+        expect(progress(5, 5), findsOneWidget);
       });
     }
 
@@ -345,7 +353,7 @@ void main() {
       expect(find.byKey(SmsStep.turnOnKey), findsNothing);
       expect(find.text(l10n.smsOnboardingPaste), findsOneWidget);
       await tapKey(tester, OnboardingScreen.nextKey);
-      expect(progress(4, 4), findsOneWidget);
+      expect(progress(5, 5), findsOneWidget);
     });
 
     testWidgets(

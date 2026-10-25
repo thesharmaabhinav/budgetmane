@@ -8,6 +8,7 @@ import 'package:budgetmane/main.dart';
 import 'package:budgetmane/state/database_provider.dart';
 import 'package:budgetmane/state/registries/onboarding_step_registry.dart';
 import 'package:budgetmane/state/settings/settings_provider.dart';
+import 'package:budgetmane/ui/screens/backup/restore_onboarding_step.dart';
 import 'package:budgetmane/ui/screens/onboarding/onboarding_screen.dart';
 import 'package:budgetmane/ui/screens/onboarding/onboarding_steps.dart';
 import 'package:budgetmane/ui/screens/settings/currency_sheet.dart';
@@ -135,6 +136,10 @@ void main() {
     await tapKey(tester, CurrencySheet.codeKey(code));
   }
 
+  /// Leaves the restore step (step 1) for the period day step.
+  Future<void> startSetup(WidgetTester tester) =>
+      tapKey(tester, OnboardingScreen.nextKey);
+
   /// The default registrations plus a step at order 15 whose write inserts
   /// a probe row through the same database.
   AppRegistrations withExtraStep({OnboardingWrite? write}) {
@@ -156,28 +161,33 @@ void main() {
     return r;
   }
 
-  testWidgets('a first launch pages period day 1, INR, then System', (
-    tester,
-  ) async {
+  testWidgets('a first launch pages restore, period day 1, INR, then '
+      'System', (tester) async {
     await pumpApp(tester);
     expect(find.byType(OnboardingScreen), findsOneWidget);
     expect(find.byType(AppShell), findsNothing);
 
-    expect(progress(1, 3), findsOneWidget);
-    expect(find.text(l10n.onboardingPeriodTitle), findsOneWidget);
-    expect(find.text(l10n.onboardingPeriodBody), findsOneWidget);
-    expect(rowValue(tester, PeriodDayStep.rowKey), '1');
+    expect(progress(1, 4), findsOneWidget);
+    expect(find.text(l10n.backupOnboardingTitle), findsOneWidget);
+    expect(find.byKey(RestoreOnboardingStep.restoreRowKey), findsOneWidget);
     expect(find.byKey(OnboardingScreen.backKey), findsNothing);
     expect(find.text(l10n.onboardingNext), findsOneWidget);
 
+    await startSetup(tester);
+    expect(progress(2, 4), findsOneWidget);
+    expect(find.text(l10n.onboardingPeriodTitle), findsOneWidget);
+    expect(find.text(l10n.onboardingPeriodBody), findsOneWidget);
+    expect(rowValue(tester, PeriodDayStep.rowKey), '1');
+    expect(find.text(l10n.onboardingNext), findsOneWidget);
+
     await tapKey(tester, OnboardingScreen.nextKey);
-    expect(progress(2, 3), findsOneWidget);
+    expect(progress(3, 4), findsOneWidget);
     expect(find.text(l10n.onboardingCurrencyTitle), findsOneWidget);
     expect(rowValue(tester, CurrencyStep.rowKey), 'INR');
     expect(find.text(l10n.onboardingBack), findsOneWidget);
 
     await tapKey(tester, OnboardingScreen.nextKey);
-    expect(progress(3, 3), findsOneWidget);
+    expect(progress(4, 4), findsOneWidget);
     expect(find.text(l10n.onboardingThemeTitle), findsOneWidget);
     expect(themeSelected(tester, ThemeChoice.system), isTrue);
     expect(themeSelected(tester, ThemeChoice.dark), isFalse);
@@ -191,6 +201,7 @@ void main() {
     final handle = tester.ensureSemantics();
     await pumpApp(tester);
     for (final title in [
+      l10n.backupOnboardingTitle,
       l10n.onboardingPeriodTitle,
       l10n.onboardingCurrencyTitle,
       l10n.onboardingThemeTitle,
@@ -221,6 +232,7 @@ void main() {
   testWidgets('Finish with picks stores them in one go and opens Home; a '
       'relaunch opens Home', (tester) async {
     await pumpApp(tester);
+    await startSetup(tester);
     await pickDay(tester, 15);
     expect(rowValue(tester, PeriodDayStep.rowKey), '15');
     await tapKey(tester, OnboardingScreen.nextKey);
@@ -281,6 +293,7 @@ void main() {
     addTearDown(unloaded.dispose);
     await pumpApp(tester, scope: unloaded);
     expect(find.byType(OnboardingScreen), findsOneWidget);
+    await startSetup(tester);
     await tapKey(tester, OnboardingScreen.nextKey);
     await tapKey(tester, OnboardingScreen.nextKey);
     await tapKey(tester, OnboardingScreen.finishKey);
@@ -289,10 +302,11 @@ void main() {
     expect(unloaded.read(settingsProvider), onboarded);
   });
 
-  testWidgets('Next, Next, Finish stores the defaults and the flag', (
+  testWidgets('Next, Next, Next, Finish stores the defaults and the flag', (
     tester,
   ) async {
     await pumpApp(tester);
+    await startSetup(tester);
     await tapKey(tester, OnboardingScreen.nextKey);
     await tapKey(tester, OnboardingScreen.nextKey);
     await tapKey(tester, OnboardingScreen.finishKey);
@@ -303,6 +317,7 @@ void main() {
   testWidgets('a failed Finish shows the error, writes nothing, and a retry '
       'after the fault clears succeeds', (tester) async {
     await pumpApp(tester);
+    await startSetup(tester);
     await pickDay(tester, 20);
     await tapKey(tester, OnboardingScreen.nextKey);
     await tapKey(tester, OnboardingScreen.nextKey);
@@ -312,7 +327,7 @@ void main() {
     expect(find.byKey(OnboardingScreen.errorKey), findsOneWidget);
     expect(find.text(l10n.onboardingFinishFailed), findsOneWidget);
     expect(find.byType(OnboardingScreen), findsOneWidget);
-    expect(progress(3, 3), findsOneWidget);
+    expect(progress(4, 4), findsOneWidget);
     expect(enabled(tester, OnboardingScreen.finishKey), isTrue);
     expect(await rows(tester), isEmpty);
     expect(container.read(settingsProvider).onboardingDone, isFalse);
@@ -342,7 +357,7 @@ void main() {
         },
       ),
     );
-    for (var i = 0; i < 3; i++) {
+    for (var i = 0; i < 4; i++) {
       await tapKey(tester, OnboardingScreen.nextKey);
     }
     await tapKey(tester, OnboardingScreen.finishKey);
@@ -363,7 +378,7 @@ void main() {
       tester,
       registrations: withExtraStep(write: () => gate.future),
     );
-    for (var i = 0; i < 3; i++) {
+    for (var i = 0; i < 4; i++) {
       await tapKey(tester, OnboardingScreen.nextKey);
     }
     await tester.tap(find.byKey(OnboardingScreen.finishKey));
@@ -373,7 +388,7 @@ void main() {
 
     await tester.binding.handlePopRoute();
     await tester.pump();
-    expect(progress(4, 4), findsOneWidget);
+    expect(progress(5, 5), findsOneWidget);
     expect(exited(), isFalse);
 
     gate.complete();
@@ -381,23 +396,24 @@ void main() {
     expect(find.byType(AppShell), findsOneWidget);
   });
 
-  testWidgets('system Back on step 2 returns to step 1 with the day kept', (
+  testWidgets('system Back on step 3 returns to step 2 with the day kept', (
     tester,
   ) async {
     await pumpApp(tester);
+    await startSetup(tester);
     await pickDay(tester, 15);
     await tapKey(tester, OnboardingScreen.nextKey);
-    expect(progress(2, 3), findsOneWidget);
+    expect(progress(3, 4), findsOneWidget);
 
     await back(tester);
-    expect(progress(1, 3), findsOneWidget);
+    expect(progress(2, 4), findsOneWidget);
     expect(rowValue(tester, PeriodDayStep.rowKey), '15');
     expect(exited(), isFalse);
 
     // The Back button does the same.
     await tapKey(tester, OnboardingScreen.nextKey);
     await tapKey(tester, OnboardingScreen.backKey);
-    expect(progress(1, 3), findsOneWidget);
+    expect(progress(2, 4), findsOneWidget);
     expect(rowValue(tester, PeriodDayStep.rowKey), '15');
     expect(await rows(tester), isEmpty);
   });
@@ -406,24 +422,31 @@ void main() {
     tester,
   ) async {
     await pumpApp(tester);
+    await startSetup(tester);
     await pickDay(tester, 15);
+    // Back from the period step returns to the restore step first.
+    await back(tester);
+    expect(progress(1, 4), findsOneWidget);
+    expect(exited(), isFalse);
     await back(tester);
     expect(exited(), isTrue);
     expect(await rows(tester), isEmpty);
   });
 
-  testWidgets('an extra step at order 15 shows second and its write joins '
+  testWidgets('an extra step at order 15 shows third and its write joins '
       'the transaction', (tester) async {
     await pumpApp(tester, registrations: withExtraStep());
-    expect(progress(1, 4), findsOneWidget);
+    expect(progress(1, 5), findsOneWidget);
+    await startSetup(tester);
+    expect(progress(2, 5), findsOneWidget);
     expect(find.text(l10n.onboardingPeriodTitle), findsOneWidget);
     await tapKey(tester, OnboardingScreen.nextKey);
-    expect(progress(2, 4), findsOneWidget);
+    expect(progress(3, 5), findsOneWidget);
     expect(find.text('extra step'), findsOneWidget);
     await tapKey(tester, OnboardingScreen.nextKey);
     expect(find.text(l10n.onboardingCurrencyTitle), findsOneWidget);
     await tapKey(tester, OnboardingScreen.nextKey);
-    expect(progress(4, 4), findsOneWidget);
+    expect(progress(5, 5), findsOneWidget);
 
     // A failing settings save rolls the step's write back too.
     await tester.runAsync(() => failSettingsWrites(db, key: 'theme'));
@@ -442,6 +465,7 @@ void main() {
   testWidgets('the theme step previews the pick before Finish', (tester) async {
     await pumpApp(tester);
     expect(app(tester).themeMode, ThemeMode.system);
+    await startSetup(tester);
     await tapKey(tester, OnboardingScreen.nextKey);
     await tapKey(tester, OnboardingScreen.nextKey);
 
@@ -483,6 +507,8 @@ void main() {
       tester.view.physicalSize = const Size(360 * 3, 740 * 3);
       addTearDown(tester.view.reset);
       await pumpApp(tester);
+      await checkGuidelines(tester);
+      await tapKey(tester, OnboardingScreen.nextKey);
       await checkGuidelines(tester);
       await tapKey(tester, OnboardingScreen.nextKey);
       await checkGuidelines(tester);

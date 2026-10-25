@@ -1639,6 +1639,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get backupRestore => 'Restore a backup';
 
   @override
+  String get backupOnboardingTitle => 'Welcome to BudgetMane';
+
+  @override
+  String get backupOnboardingBody =>
+      'Set up a few basics, or restore a backup to pick up where you left off.';
+
+  @override
   String get backupRestoreConfirmTitle => 'Restore this backup';
 
   @override
