@@ -53,6 +53,9 @@ android {
         targetSdk = 36
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+        // The pubspec build number (`+N`), read by About over `budgetmane/platform`.
+        // `versionCode` is replaced per ABI below (`code × 10 + abi`), so it is not it.
+        buildConfigField("int", "BUILD_NUMBER", flutter.versionCode.toString())
     }
 
     buildFeatures {

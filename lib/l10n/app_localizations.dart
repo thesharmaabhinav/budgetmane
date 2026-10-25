@@ -1927,6 +1927,96 @@ abstract class AppLocalizations {
     String direction,
     String currency,
   );
+
+  /// Title of the About screen.
+  ///
+  /// In en, this message translates to:
+  /// **'About'**
+  String get aboutTitle;
+
+  /// You tab link that opens the About screen.
+  ///
+  /// In en, this message translates to:
+  /// **'About'**
+  String get aboutYouLink;
+
+  /// About row label for the app version and build number.
+  ///
+  /// In en, this message translates to:
+  /// **'Version'**
+  String get aboutVersion;
+
+  /// About version row value: the version name and the build number.
+  ///
+  /// In en, this message translates to:
+  /// **'{version} (build {build})'**
+  String aboutVersionValue(String version, int build);
+
+  /// About version row value while the version is loading or could not be read.
+  ///
+  /// In en, this message translates to:
+  /// **'—'**
+  String get aboutVersionUnknown;
+
+  /// About row that opens the app's license text.
+  ///
+  /// In en, this message translates to:
+  /// **'License'**
+  String get aboutLicense;
+
+  /// About license row value: the app's license, the GNU GPL version 3.
+  ///
+  /// In en, this message translates to:
+  /// **'GPLv3'**
+  String get aboutLicenseValue;
+
+  /// Title of the screen showing the full GNU General Public License v3 text.
+  ///
+  /// In en, this message translates to:
+  /// **'GNU GPLv3'**
+  String get aboutLicenseTitle;
+
+  /// About row that opens the licenses of the bundled libraries.
+  ///
+  /// In en, this message translates to:
+  /// **'Third-party licenses'**
+  String get aboutThirdPartyLicenses;
+
+  /// Header of the About credits group.
+  ///
+  /// In en, this message translates to:
+  /// **'Credits'**
+  String get aboutCreditsGroup;
+
+  /// About credit line for the badge artwork reused from GymMane.
+  ///
+  /// In en, this message translates to:
+  /// **'Badge art from and based on GymMane art by InlitX, CC BY-SA 4.0'**
+  String get aboutCreditGymManeArt;
+
+  /// About credit line for the code ported from GymMane.
+  ///
+  /// In en, this message translates to:
+  /// **'Code ported from GymMane, GPLv3'**
+  String get aboutCreditGymManeCode;
+
+  /// About credit line for the code ported from Kharcha.
+  ///
+  /// In en, this message translates to:
+  /// **'Categories, SMS parser and senders from Kharcha, MIT'**
+  String get aboutCreditKharcha;
+
+  /// About credit line for the bundled Nunito font.
+  ///
+  /// In en, this message translates to:
+  /// **'Nunito font by the Nunito Project Authors, SIL OFL 1.1'**
+  String get aboutCreditNunito;
+
+  /// About credit line for the Phosphor icon set.
+  ///
+  /// In en, this message translates to:
+  /// **'Phosphor Icons, MIT'**
+  String get aboutCreditPhosphor;
 }
 
 class _AppLocalizationsDelegate

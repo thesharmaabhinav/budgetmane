@@ -1,5 +1,6 @@
 import 'package:flutter/services.dart';
 
+import '../../domain/settings/model/app_version.dart';
 import '../errors/sms_channel_error.dart';
 
 /// The MethodChannel `MainActivity` answers in every flavor.
@@ -38,5 +39,32 @@ class PlatformChannelClient {
       throw SmsChannelError('hasNotify', SmsChannelError.badReply, '$reply');
     }
     return reply;
+  }
+
+  /// The app version: `BuildConfig.VERSION_NAME` and `BuildConfig.BUILD_NUMBER`
+  /// (the pubspec build number, not the per-ABI versionCode). Throws
+  /// [SmsChannelError] when the call fails or the reply is not a map with a
+  /// `String` name and an `int` buildNumber.
+  Future<AppVersion> appVersion() async {
+    final Object? reply;
+    try {
+      reply = await _channel.invokeMethod<Object?>('appVersion');
+    } on MissingPluginException catch (e) {
+      throw SmsChannelError(
+        'appVersion',
+        SmsChannelError.missingPlugin,
+        null,
+        e,
+      );
+    } on PlatformException catch (e) {
+      throw SmsChannelError('appVersion', e.code, e.message, e);
+    }
+    if (reply case {
+      'name': final String name,
+      'buildNumber': final int buildNumber,
+    }) {
+      return AppVersion(name, buildNumber);
+    }
+    throw SmsChannelError('appVersion', SmsChannelError.badReply, '$reply');
   }
 }

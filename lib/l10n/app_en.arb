@@ -1944,5 +1944,75 @@
         "example": "INR"
       }
     }
+  },
+  "aboutTitle": "About",
+  "@aboutTitle": {
+    "description": "Title of the About screen."
+  },
+  "aboutYouLink": "About",
+  "@aboutYouLink": {
+    "description": "You tab link that opens the About screen."
+  },
+  "aboutVersion": "Version",
+  "@aboutVersion": {
+    "description": "About row label for the app version and build number."
+  },
+  "aboutVersionValue": "{version} (build {build})",
+  "@aboutVersionValue": {
+    "description": "About version row value: the version name and the build number.",
+    "placeholders": {
+      "version": {
+        "type": "String",
+        "example": "0.1.0"
+      },
+      "build": {
+        "type": "int",
+        "example": "1"
+      }
+    }
+  },
+  "aboutVersionUnknown": "—",
+  "@aboutVersionUnknown": {
+    "description": "About version row value while the version is loading or could not be read."
+  },
+  "aboutLicense": "License",
+  "@aboutLicense": {
+    "description": "About row that opens the app's license text."
+  },
+  "aboutLicenseValue": "GPLv3",
+  "@aboutLicenseValue": {
+    "description": "About license row value: the app's license, the GNU GPL version 3."
+  },
+  "aboutLicenseTitle": "GNU GPLv3",
+  "@aboutLicenseTitle": {
+    "description": "Title of the screen showing the full GNU General Public License v3 text."
+  },
+  "aboutThirdPartyLicenses": "Third-party licenses",
+  "@aboutThirdPartyLicenses": {
+    "description": "About row that opens the licenses of the bundled libraries."
+  },
+  "aboutCreditsGroup": "Credits",
+  "@aboutCreditsGroup": {
+    "description": "Header of the About credits group."
+  },
+  "aboutCreditGymManeArt": "Badge art from and based on GymMane art by InlitX, CC BY-SA 4.0",
+  "@aboutCreditGymManeArt": {
+    "description": "About credit line for the badge artwork reused from GymMane."
+  },
+  "aboutCreditGymManeCode": "Code ported from GymMane, GPLv3",
+  "@aboutCreditGymManeCode": {
+    "description": "About credit line for the code ported from GymMane."
+  },
+  "aboutCreditKharcha": "Categories, SMS parser and senders from Kharcha, MIT",
+  "@aboutCreditKharcha": {
+    "description": "About credit line for the code ported from Kharcha."
+  },
+  "aboutCreditNunito": "Nunito font by the Nunito Project Authors, SIL OFL 1.1",
+  "@aboutCreditNunito": {
+    "description": "About credit line for the bundled Nunito font."
+  },
+  "aboutCreditPhosphor": "Phosphor Icons, MIT",
+  "@aboutCreditPhosphor": {
+    "description": "About credit line for the Phosphor icon set."
   }
 }
