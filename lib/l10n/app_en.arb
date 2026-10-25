@@ -2014,5 +2014,47 @@
   "aboutCreditPhosphor": "Phosphor Icons, MIT",
   "@aboutCreditPhosphor": {
     "description": "About credit line for the Phosphor icon set."
+  },
+  "backupTitle": "Backup",
+  "@backupTitle": {
+    "description": "Title of the Backup screen."
+  },
+  "backupYouLink": "Backup",
+  "@backupYouLink": {
+    "description": "You tab row that opens the Backup screen."
+  },
+  "backupNotice": "Backups aren't encrypted. Anyone with the file can read your spending.",
+  "@backupNotice": {
+    "description": "Always-visible notice on the Backup screen, above Export."
+  },
+  "backupExport": "Export a backup",
+  "@backupExport": {
+    "description": "Backup screen row that exports all data to one zip file."
+  },
+  "backupExportChoiceTitle": "Export to",
+  "@backupExportChoiceTitle": {
+    "description": "Title of the sheet that asks where the backup goes."
+  },
+  "backupShare": "Share",
+  "@backupShare": {
+    "description": "Export sheet option that opens the Android share sheet."
+  },
+  "backupSave": "Save to device",
+  "@backupSave": {
+    "description": "Export sheet option that opens the system save dialog."
+  },
+  "backupExported": "Exported {fileName}",
+  "@backupExported": {
+    "description": "Snackbar after a backup was shared or saved.",
+    "placeholders": {
+      "fileName": {
+        "type": "String",
+        "example": "budgetmane-backup-20261025-140309.zip"
+      }
+    }
+  },
+  "backupExportFailed": "Couldn't export the backup. Try again.",
+  "@backupExportFailed": {
+    "description": "Snackbar when writing or delivering the backup failed."
   }
 }

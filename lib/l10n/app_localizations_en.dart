@@ -1604,4 +1604,34 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get aboutCreditPhosphor => 'Phosphor Icons, MIT';
+
+  @override
+  String get backupTitle => 'Backup';
+
+  @override
+  String get backupYouLink => 'Backup';
+
+  @override
+  String get backupNotice =>
+      'Backups aren\'t encrypted. Anyone with the file can read your spending.';
+
+  @override
+  String get backupExport => 'Export a backup';
+
+  @override
+  String get backupExportChoiceTitle => 'Export to';
+
+  @override
+  String get backupShare => 'Share';
+
+  @override
+  String get backupSave => 'Save to device';
+
+  @override
+  String backupExported(String fileName) {
+    return 'Exported $fileName';
+  }
+
+  @override
+  String get backupExportFailed => 'Couldn\'t export the backup. Try again.';
 }

@@ -2,6 +2,7 @@ import 'package:phosphoricons_flutter/phosphoricons_flutter.dart';
 
 import '../screens/about/register_about.dart';
 import '../screens/awards/register_awards.dart';
+import '../screens/backup/register_backup.dart';
 import '../screens/budgets/register_budgets.dart';
 import '../screens/categories/register_categories.dart';
 import '../screens/home/home_screen.dart';
@@ -81,6 +82,7 @@ AppRegistrations buildRegistrations({bool smsCapture = false}) {
   registerCategories(r);
   registerSenders(r);
   registerSettings(r);
+  registerBackup(r);
   registerAbout(r);
   registerTransactions(r);
   registerXpHeader(r);

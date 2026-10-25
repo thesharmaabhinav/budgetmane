@@ -67,8 +67,9 @@ GNU GPLv3, the same license as BudgetMane:
 - `lib/ui/widgets/rows/pref_row.dart`,
   `lib/ui/widgets/headers/back_header.dart`,
   `lib/ui/screens/settings/settings_screen.dart`,
-  `lib/ui/screens/settings/settings_sheet_parts.dart` and
-  `lib/ui/screens/about/about_screen.dart`: the
+  `lib/ui/screens/settings/settings_sheet_parts.dart`,
+  `lib/ui/screens/about/about_screen.dart` and
+  `lib/ui/screens/backup/backup_screen.dart`: the
   settings layout from `lib/screens/settings_screen.dart` (`_group`,
   `_prefRow` and `_choiceSheet`: a `label-caps` header over a rounded card,
   icon / label / value / caret rows at least 52 high, and a choice sheet with

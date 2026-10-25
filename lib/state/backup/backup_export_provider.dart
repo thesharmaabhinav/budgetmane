@@ -1,0 +1,111 @@
+import 'package:flutter/foundation.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../data/backup/backup_delivery.dart';
+import '../../data/backup/backup_service.dart';
+import '../../domain/backup/model/backup_manifest.dart';
+import '../../domain/backup/model/backup_target.dart';
+import '../../domain/backup/rules/backup_file_name.dart';
+import '../about/app_version_provider.dart';
+import '../clock_provider.dart';
+import '../database_provider.dart';
+
+/// The [BackupService] over the open database, working in the app's temp
+/// directory.
+final backupServiceProvider = Provider<BackupService>(
+  (ref) => BackupService(
+    ref.watch(databaseProvider),
+    tempDirectory: platformTempDirectory,
+  ),
+);
+
+/// How a finished backup reaches the user: the share sheet or the save
+/// dialog. Tests override it with a fake.
+final backupDeliveryProvider = Provider<BackupDelivery>(
+  (ref) => const PluginBackupDelivery(),
+);
+
+/// The outcome of [BackupExportNotifier.export].
+sealed class BackupExportResult {
+  const BackupExportResult();
+}
+
+/// The backup [fileName] was shared or saved.
+final class ExportDone extends BackupExportResult {
+  const ExportDone(this.fileName);
+
+  final String fileName;
+}
+
+/// The user dismissed the share sheet or the save dialog.
+final class ExportCancelled extends BackupExportResult {
+  const ExportCancelled();
+}
+
+/// Writing or delivering the backup failed.
+final class ExportFailed extends BackupExportResult {
+  const ExportFailed();
+}
+
+/// Another export was already running; this one did nothing.
+final class ExportBusy extends BackupExportResult {
+  const ExportBusy();
+}
+
+/// Whether a backup export is running. One export runs at a time.
+final backupExportProvider = NotifierProvider<BackupExportNotifier, bool>(
+  BackupExportNotifier.new,
+);
+
+class BackupExportNotifier extends Notifier<bool> {
+  /// The manifest's `appVersion` when the build cannot be read.
+  static const String unknownAppVersion = 'unknown';
+
+  @override
+  bool build() => false;
+
+  /// Exports a backup to [target]. Never throws: a failure completes with
+  /// [ExportFailed], and a call while another export runs with [ExportBusy].
+  Future<BackupExportResult> export(BackupTarget target) async {
+    if (state) return const ExportBusy();
+    state = true;
+    try {
+      final clock = ref.read(clockProvider);
+      final nowUtcMs = clock.nowUtcMs();
+      final db = ref.read(databaseProvider);
+      final service = ref.read(backupServiceProvider);
+      final delivery = ref.read(backupDeliveryProvider);
+      final fileName = backupFileName(nowUtcMs, clock);
+      final manifest = BackupManifest(
+        schemaVersion: db.schemaVersion,
+        appVersion: await _appVersion(),
+        exportedAtUtcMs: nowUtcMs,
+      );
+      final done = await service.export(
+        manifest: manifest,
+        fileName: fileName,
+        deliver: (zipPath) => switch (target) {
+          BackupTarget.share => delivery.share(zipPath, fileName),
+          BackupTarget.save => delivery.save(zipPath, fileName),
+        },
+      );
+      return done == null ? const ExportCancelled() : ExportDone(done);
+    } catch (e, s) {
+      if (kDebugMode) debugPrint('Backup export failed: $e\n$s');
+      return const ExportFailed();
+    } finally {
+      if (ref.mounted) state = false;
+    }
+  }
+
+  /// `<name>+<build>`, or [unknownAppVersion] when the channel fails, so a
+  /// failure never blocks the export.
+  Future<String> _appVersion() async {
+    try {
+      final v = await ref.read(appVersionProvider.future);
+      return '${v.name}+${v.buildNumber}';
+    } catch (_) {
+      return unknownAppVersion;
+    }
+  }
+}

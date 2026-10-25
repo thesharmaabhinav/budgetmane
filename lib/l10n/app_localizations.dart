@@ -2017,6 +2017,60 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Phosphor Icons, MIT'**
   String get aboutCreditPhosphor;
+
+  /// Title of the Backup screen.
+  ///
+  /// In en, this message translates to:
+  /// **'Backup'**
+  String get backupTitle;
+
+  /// You tab row that opens the Backup screen.
+  ///
+  /// In en, this message translates to:
+  /// **'Backup'**
+  String get backupYouLink;
+
+  /// Always-visible notice on the Backup screen, above Export.
+  ///
+  /// In en, this message translates to:
+  /// **'Backups aren\'t encrypted. Anyone with the file can read your spending.'**
+  String get backupNotice;
+
+  /// Backup screen row that exports all data to one zip file.
+  ///
+  /// In en, this message translates to:
+  /// **'Export a backup'**
+  String get backupExport;
+
+  /// Title of the sheet that asks where the backup goes.
+  ///
+  /// In en, this message translates to:
+  /// **'Export to'**
+  String get backupExportChoiceTitle;
+
+  /// Export sheet option that opens the Android share sheet.
+  ///
+  /// In en, this message translates to:
+  /// **'Share'**
+  String get backupShare;
+
+  /// Export sheet option that opens the system save dialog.
+  ///
+  /// In en, this message translates to:
+  /// **'Save to device'**
+  String get backupSave;
+
+  /// Snackbar after a backup was shared or saved.
+  ///
+  /// In en, this message translates to:
+  /// **'Exported {fileName}'**
+  String backupExported(String fileName);
+
+  /// Snackbar when writing or delivering the backup failed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t export the backup. Try again.'**
+  String get backupExportFailed;
 }
 
 class _AppLocalizationsDelegate
