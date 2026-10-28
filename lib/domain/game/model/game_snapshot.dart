@@ -49,7 +49,8 @@ final class GameSnapshot {
 
   final AppSettings settings;
 
-  /// "Now" for this snapshot, in UTC epoch ms, from the clock tick.
+  /// "Now" for this snapshot, in UTC epoch ms: the clock tick, moved up to
+  /// the latest budget write.
   final int nowUtcMs;
 
   /// Used only for the local time zone; "now" is [nowUtcMs].

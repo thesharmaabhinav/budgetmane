@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:budgetmane/data/db/app_database.dart';
 import 'package:budgetmane/data/repositories/budget_repository.dart';
 import 'package:budgetmane/domain/budget/model/budget.dart';
+import 'package:budgetmane/domain/budget/model/budget_limit.dart';
+import 'package:budgetmane/domain/budget/model/budget_reset.dart';
 import 'package:budgetmane/domain/budget/model/budget_view.dart';
 import 'package:budgetmane/domain/game/model/game_snapshot.dart';
 import 'package:budgetmane/domain/ledger/model/transaction.dart';
@@ -13,6 +15,7 @@ import 'package:budgetmane/domain/money/model/money.dart';
 import 'package:budgetmane/domain/settings/model/app_settings.dart';
 import 'package:budgetmane/domain/time/model/clock.dart';
 import 'package:budgetmane/domain/time/model/time_range.dart';
+import 'package:budgetmane/state/budget/budget_detail_provider.dart';
 import 'package:budgetmane/state/budget/budget_repository_provider.dart';
 import 'package:budgetmane/state/budget/budget_views_provider.dart';
 import 'package:budgetmane/state/categories/categories_provider.dart';
@@ -242,6 +245,164 @@ void main() {
     expect(after.netSpend, Money(45000, 'INR'));
     expect(after.hp, Money(800000 - 45000, 'INR'));
     expect(after.hpRatio, closeTo(755 / 800, 1e-9));
+  });
+
+  group('a budget write after the tick', () {
+    // The tick was read at [now]; the clock then runs on without a resume,
+    // a midnight or a time change.
+    final later = now + const Duration(hours: 1).inMilliseconds;
+    final minute = const Duration(minutes: 1).inMilliseconds;
+
+    Future<Transaction> debit(int amount, int occurredAt) {
+      clock.now = occurredAt;
+      return container
+          .read(transactionRepositoryProvider)
+          .addManual(
+            direction: TransactionDirection.debit,
+            amount: Money(amount, 'INR'),
+            merchant: 'Shop',
+            categoryId: ids['food']!,
+            occurredAt: occurredAt,
+            createdAtUtcMs: occurredAt,
+          );
+    }
+
+    test('a reset takes effect at once, and a debit after it moves the bar, '
+        'the overall health and the detail (CAP-1, CAP-3)', () async {
+      final food = await createBudget('food', on: istMs(2026, 10, 1, 8));
+      await put(row('before', amount: 100000));
+      expect(viewOf(await views(), food).hp, Money(700000, 'INR'));
+
+      clock.now = later;
+      final reset = await container
+          .read(budgetRepositoryProvider)
+          .reset(food.id);
+      final afterReset = await snapshot((s) => s.resets.isNotEmpty);
+      expect(afterReset.nowUtcMs, reset.at);
+      expect(afterReset.periods[food.id]!.startUtcMs, reset.at);
+      expect(viewOf(await views(), food).hp, Money(800000, 'INR'));
+
+      final lunch = await debit(45000, later + minute);
+      var v = viewOf(
+        await views((v) => viewOf(v, food).netSpend!.amountMinor > 0),
+        food,
+      );
+      expect(v.hp, Money(800000 - 45000, 'INR'));
+      expect(await first(overallHealthProvider, (h) => h != null), v.hpRatio);
+      final detail = await first(
+        budgetDetailProvider(food.id),
+        (d) => d != null,
+      );
+      expect(detail!.card.view.hp, v.hp);
+      expect(
+        (await snapshot((s) => s.transactions.length == 2)).nowUtcMs,
+        reset.at,
+        reason: 'a transaction write does not move now',
+      );
+
+      await container
+          .read(transactionRepositoryProvider)
+          .updateManual(
+            lunch.id,
+            direction: TransactionDirection.debit,
+            amount: Money(20000, 'INR'),
+            merchant: 'Shop',
+            categoryId: ids['food']!,
+            occurredAt: lunch.occurredAt,
+          );
+      v = viewOf(
+        await views((v) => viewOf(v, food).netSpend!.amountMinor == 20000),
+        food,
+      );
+      expect(v.hp, Money(800000 - 20000, 'INR'));
+
+      await container.read(transactionRepositoryProvider).delete(lunch.id);
+      v = viewOf(
+        await views((v) => viewOf(v, food).netSpend!.amountMinor == 0),
+        food,
+      );
+      expect(v.hp, Money(800000, 'INR'));
+    });
+
+    test('a new budget gets its bar at full hp at once, and a debit after it '
+        'lowers the bar (CAP-2)', () async {
+      expect(await views(), isEmpty);
+
+      clock.now = later;
+      final food = await createBudget('food', on: later);
+      // A budget's limit row can arrive after its budget row.
+      var v = viewOf(
+        await views((v) => v.isNotEmpty && v.single.period != null),
+        food,
+      );
+      expect(v.period!.startUtcMs, food.startedAt);
+      expect(v.hp, Money(800000, 'INR'));
+      expect(await first(overallHealthProvider, (h) => h != null), 1.0);
+
+      await debit(45000, later + minute);
+      v = viewOf(
+        await views((v) => viewOf(v, food).netSpend!.amountMinor > 0),
+        food,
+      );
+      expect(v.hp, Money(800000 - 45000, 'INR'));
+    });
+  });
+
+  group('snapshotNowUtcMs', () {
+    Budget budget(int startedAt, {int? endedAt}) => Budget(
+      id: 'b',
+      categoryId: 'c',
+      currency: 'INR',
+      carryPenalty: false,
+      startedAt: startedAt,
+      endedAt: endedAt,
+    );
+
+    test('is the tick when no write is later', () {
+      expect(
+        snapshotNowUtcMs(
+          100,
+          500,
+          budgets: [budget(50, endedAt: 90)],
+          limits: const [],
+          resets: [BudgetReset(budgetId: 'b', at: 80)],
+        ),
+        100,
+      );
+    });
+
+    test('moves up to the latest write at or before the clock', () {
+      expect(
+        snapshotNowUtcMs(
+          100,
+          500,
+          budgets: [budget(200)],
+          limits: [
+            BudgetLimit(
+              budgetId: 'b',
+              limit: Money(1, 'INR'),
+              effectiveFrom: 300,
+              budgetCurrency: 'INR',
+            ),
+          ],
+          resets: [BudgetReset(budgetId: 'b', at: 500)],
+        ),
+        500,
+      );
+    });
+
+    test('ignores a write stamped after the clock', () {
+      expect(
+        snapshotNowUtcMs(
+          100,
+          500,
+          budgets: [budget(200, endedAt: 9000)],
+          limits: const [],
+          resets: [BudgetReset(budgetId: 'b', at: 501)],
+        ),
+        200,
+      );
+    });
   });
 
   test('budget-table writes re-emit (matrix: budget-table change)', () async {

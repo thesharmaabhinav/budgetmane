@@ -12,6 +12,7 @@ import 'package:budgetmane/domain/money/model/money.dart';
 import 'package:budgetmane/domain/time/model/range_kind.dart';
 import 'package:budgetmane/domain/time/model/time_range.dart';
 import 'package:budgetmane/state/budget/budget_detail_provider.dart';
+import 'package:budgetmane/state/budget/budget_repository_provider.dart';
 import 'package:budgetmane/state/categories/categories_provider.dart';
 import 'package:budgetmane/state/clock_provider.dart';
 import 'package:budgetmane/state/clock_tick_provider.dart';
@@ -238,6 +239,50 @@ void main() {
       PeriodTotals(debits: [Money(500, 'INR')]),
     );
   });
+
+  test(
+    'Month follows the snapshot now: a reset after a missed midnight '
+    'rolls it, and a debit after the reset is in its total (CAP-3)',
+    () async {
+      // The tick is read on the evening before the period start day, and the
+      // clock passes midnight without the tick moving.
+      final clock = MutableClock(
+        localMs(ist, 2026, 10, 14, 23),
+        offsetAt: fixedZone(ist),
+      );
+      await open(oct18, movable: clock);
+      final food = await container
+          .read(budgetRepositoryProvider)
+          .create(
+            categoryId: ids['food']!,
+            limit: Money(800000, 'INR'),
+            carryPenalty: false,
+          );
+      final sub = container.listen(
+        insightsTotalsProvider(RangeKind.period),
+        (_, _) {},
+      );
+      addTearDown(sub.close);
+      await pumpEventQueue();
+      expect(
+        sub.read().requireValue.dates,
+        LocalDates(DateTime(2026, 9, 15), DateTime(2026, 10, 14)),
+      );
+
+      clock.now = localMs(ist, 2026, 10, 15, 0, 30);
+      await container.read(budgetRepositoryProvider).reset(food.id);
+      await put(Money(500, 'INR'), at: localMs(ist, 2026, 10, 15, 0, 31));
+      await pumpEventQueue();
+      expect(
+        sub.read().requireValue.dates,
+        LocalDates(DateTime(2026, 10, 15), DateTime(2026, 11, 14)),
+      );
+      expect(
+        sub.read().requireValue.totals,
+        PeriodTotals(debits: [Money(500, 'INR')]),
+      );
+    },
+  );
 
   test('the midnight tick rolls Week from Sunday to the next Monday', () async {
     final clock = MutableClock(oct18, offsetAt: fixedZone(ist));

@@ -13,7 +13,7 @@ import '../../domain/time/rules/ranges.dart';
 import '../budget/budget_detail_provider.dart';
 import '../categories/categories_provider.dart';
 import '../clock_provider.dart';
-import '../clock_tick_provider.dart';
+import '../game_snapshot_provider.dart';
 import '../settings/settings_provider.dart';
 import '../transactions/transactions_provider.dart';
 
@@ -95,11 +95,13 @@ final class InsightsTotals {
       '$totals, $breakdowns)';
 }
 
-/// The [InsightsTotals] of the [RangeKind] range containing "now"
-/// ([clockTickProvider], so it rolls at local midnight).
+/// The [InsightsTotals] of the [RangeKind] range containing the game
+/// snapshot's "now" (AD-8), so it rolls at local midnight and agrees with the
+/// budget bars after a reset.
 ///
-/// Month is `RangeKind.period`, driven by `periodStartDay`. Recomputed on
-/// every ledger emission and whenever the tick, `periodStartDay`,
+/// Month is `RangeKind.period`, driven by `periodStartDay`. Loading while the
+/// snapshot loads, and its error while the snapshot fails. Recomputed on
+/// every ledger emission and whenever that "now", `periodStartDay`,
 /// `defaultCurrency` (the leading currency) or the categories change. While
 /// the categories load the breakdowns are empty; a categories error is this
 /// provider's error. Not auto-disposed, so a range already visited keeps its
@@ -109,7 +111,9 @@ final insightsTotalsProvider = StreamProvider.family<InsightsTotals, RangeKind>(
   retry: (_, _) => null,
   (ref, kind) {
     final clock = ref.watch(clockProvider);
-    final now = ref.watch(clockTickProvider);
+    final snapshotNow = ref.watch(
+      gameSnapshotProvider.select((s) => s.whenData((g) => g.nowUtcMs)),
+    );
     final periodStartDay = ref.watch(
       settingsProvider.select((s) => s.periodStartDay),
     );
@@ -117,6 +121,11 @@ final insightsTotalsProvider = StreamProvider.family<InsightsTotals, RangeKind>(
       settingsProvider.select((s) => s.defaultCurrency),
     );
     final categoriesValue = ref.watch(categoriesProvider);
+    if (snapshotNow.hasError) {
+      return Stream.error(snapshotNow.error!, snapshotNow.stackTrace);
+    }
+    final now = snapshotNow.value;
+    if (now == null) return const Stream.empty();
     if (categoriesValue.hasError) {
       return Stream.error(categoriesValue.error!, categoriesValue.stackTrace);
     }
