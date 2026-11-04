@@ -51,8 +51,9 @@
 // Coverage: sbi, hdfc, bob and union_bank are BankCoverage.verified, proven
 // by the redacted real messages in test/fixtures/sms/<bankId>.yaml (Story
 // 3.12); bob and union_bank carry format rows for the messages the generic
-// patterns miss. Every other bank is BankCoverage.generic with no format
-// rows.
+// patterns miss. Every other bank is BankCoverage.generic. Of those, only
+// icici carries a format row, for a real message the generic patterns miss
+// (test/fixtures/sms/icici.yaml); the rest have no format rows.
 //
 // Entries: 95
 
@@ -321,7 +322,23 @@ const List<Bank> banks = [
       'ICICIB', // Tier B: PennyWise tests + ClearSMS directory
     ],
     coverage: BankCoverage.generic,
-    formats: [],
+    formats: [
+      // "ICICI Bank Acct XX123 debited for Rs 1.00 on ...; PAYEE credited.
+      // UPI:123456789012. Call ...": it says both "debited" and "credited",
+      // so the generic patterns find its direction ambiguous.
+      FormatRow(
+        pattern:
+            r'\bAcct\s+XX(\d+)\s+debited\s+for\s+(Rs)\s*(\d[\d,]*(?:\.\d+)?)'
+            r'\s+on\s+[^;]*;\s*(.+?)\s+credited\.\s+UPI:\s*(\d+)',
+        direction: TransactionDirection.debit,
+        amountGroup: 3,
+        merchantGroup: 4,
+        currencyGroup: 2,
+        accountGroup: 1,
+        referenceGroup: 5,
+        confidence: 0.95,
+      ),
+    ],
   ),
   Bank(
     bankId: 'indusind',

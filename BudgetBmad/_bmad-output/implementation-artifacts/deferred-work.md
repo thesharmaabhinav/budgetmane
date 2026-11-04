@@ -28,3 +28,15 @@
 - source_spec: `spec-3-8-sms-notification-listener-and-flavor.md`
   summary: Add the Kotlin JVM test command (`./gradlew :app:testFdroidDebugUnitTest`) to AGENTS.md "Running and verifying".
   evidence: Review finding 9. AD-13's local gate requires it for stories touching `android/`, but AGENTS.md lists only analyze and test; agent-context edits are deferred.
+
+- source_spec: `spec-icici-upi-debit-format-row.md`
+  summary: When a message's `senderKey` is blank or unregistered (a paste with no or an unknown sender, or a capture from a user-added sender), try every bank's format rows before the generic patterns, so a bank-row message parses without its bank's sender.
+  evidence: The paste sheet's sender is optional, and a user can add a sender the registry lacks; with a blank or unregistered `senderKey`, `parseSms` uses only the generic patterns, so the ICICI UPI debit (and the BOB and Union row messages) still fail to parse when pasted without a sender or captured from a user-added sender. The user chose the row-only fix (2026-11-04); this changes AD-9's parsing rule and Story 3.5's paste rule, so it needs a correct-course first. Risks: a matching row with an invalid amount returns null with no generic fallback (`parse_sms.dart:209`), so one bank's row could block another bank's message; registry order picks the winning row; a row with no merchant group names its own bank as the merchant (`parse_sms.dart:324`); and a blank-sender paste dedupes by `sourceHash` only, so re-pasting an already-captured message would add a duplicate.
+
+- source_spec: `spec-icici-upi-debit-format-row.md`
+  summary: Say in the Paste SMS failure message, or in the sender field's hint, that a bank SMS may need its sender, so a blank-sender paste of a bank-row message tells the user what to add.
+  evidence: A blank-sender paste of an ICICI, BOB or Union row message shows only "Couldn't find a transaction in this message." (`smsPasteUnreadable`), and the sender field says "(optional)". Review finding blind 2. It predates this change (Story 3.5), and the change's matrix pins that message.
+
+- source_spec: `spec-icici-upi-debit-format-row.md`
+  summary: Count or show captured messages from active bank senders that fail to parse, instead of acking them silently, so a missed bank format gets noticed and can be pasted.
+  evidence: `SmsImportNotifier` acks an unparsed message with no count or log (`lib/state/sms/sms_import_notifier.dart:337-339`), which is how a real ICICI debit from 2026-11-02 was lost. AD-9 acks unparsed messages by design, so this needs a correct-course. Review finding blind 8.

@@ -438,6 +438,72 @@ void main() {
       ];
       expect(parseSms('TESTBK', body, [testBank(rows)]), expected);
     });
+
+    test('ICICI UPI debit row', () {
+      // The redacted body of test/fixtures/sms/icici.yaml.
+      const body =
+          'ICICI Bank Acct XX581 debited for Rs 1.00 on 02-Nov-26; '
+          'Mr ARJUN MEHRA credited. UPI:628512345501. Call 18002662 for '
+          'dispute. SMS BLOCK 581 to 9215676766.';
+      for (final sender in ['AD-ICICIT-S', 'JM-ICICIB-T']) {
+        expect(
+          parseSms(normalizeSender(sender), body, banks),
+          ParsedSms(
+            amount: Money(100, 'INR'),
+            direction: TransactionDirection.debit,
+            merchant: 'Mr Arjun Mehra',
+            categorySlug: kTransfersSlug,
+            confidence: 0.95,
+            accountLast4: '581',
+            reference: '628512345501',
+          ),
+          reason: sender,
+        );
+      }
+      final plain = parseSms('ICICIT', body, banks);
+      expect(
+        parseSms(
+          'ICICIT',
+          body.replaceFirst('Rs 1.00', 'Rs 1,250.00'),
+          banks,
+        )?.amount,
+        Money(125000, 'INR'),
+      );
+      // SMS apps reflow notification text (AD-9); the parser gets the raw
+      // body.
+      for (final reflowed in [
+        body.replaceAll(' ', '  '),
+        body.replaceFirst('; ', ';\n').replaceFirst(' UPI:', '\nUPI:'),
+      ]) {
+        expect(parseSms('ICICIT', reflowed, banks), plain, reason: reflowed);
+      }
+      // A blank sender leaves only the generic patterns, which find
+      // "debited" and "credited" ambiguous.
+      expect(parseSms(normalizeSender(''), body, banks), isNull);
+    });
+
+    test('ICICI row skipped for a body without its credited UPI tail', () {
+      const body =
+          'ICICI Bank Acct XX581 debited for Rs 500.00 on 02-Nov-26. '
+          'Avl Bal Rs 1,000.00';
+      final rowless = [
+        for (final bank in banks)
+          bank.bankId == 'icici'
+              ? Bank(
+                  bankId: bank.bankId,
+                  name: bank.name,
+                  sector: bank.sector,
+                  senderKeys: bank.senderKeys,
+                  coverage: bank.coverage,
+                  formats: const [],
+                )
+              : bank,
+      ];
+      expect(
+        parseSms('ICICIT', body, banks),
+        parseSms('ICICIT', body, rowless)!,
+      );
+    });
   });
 
   test('never throws on odd bodies', () {

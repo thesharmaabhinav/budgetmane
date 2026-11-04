@@ -1,0 +1,17 @@
+# ICICI Bank fixtures (spec-icici-upi-debit-format-row). ICICI stays generic
+# until a credit sample exists; this file holds the real message its format
+# row was added for.
+# The body is a real message a developer received on 2026-11-02 from
+# AD-ICICIT-S, redacted per that spec: the account digits (the same new digits
+# in "Acct XX" and "SMS BLOCK"), the UPI reference and the payee name are
+# replaced; everything else is the source text exactly.
+bankId: icici
+suffixes: [S]
+cases:
+  - sender: AD-ICICIT-S
+    body: "ICICI Bank Acct XX581 debited for Rs 1.00 on 02-Nov-26; Mr ARJUN MEHRA credited. UPI:628512345501. Call 18002662 for dispute. SMS BLOCK 581 to 9215676766."
+    amountMinor: 100
+    currency: INR
+    direction: debit
+    band: auto
+    merchant: Mr Arjun Mehra

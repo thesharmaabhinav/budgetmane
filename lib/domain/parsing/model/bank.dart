@@ -7,7 +7,8 @@ enum BankCoverage {
   /// Has debit and credit fixtures in `test/fixtures/sms/<bankId>.yaml`.
   verified,
 
-  /// Relies on the generic patterns until samples exist.
+  /// Not yet proven by debit and credit fixtures; parsed by the generic
+  /// patterns plus any format rows the bank has.
   generic,
 }
 
