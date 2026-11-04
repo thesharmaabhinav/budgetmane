@@ -40,3 +40,11 @@
 - source_spec: `spec-icici-upi-debit-format-row.md`
   summary: Count or show captured messages from active bank senders that fail to parse, instead of acking them silently, so a missed bank format gets noticed and can be pasted.
   evidence: `SmsImportNotifier` acks an unparsed message with no count or log (`lib/state/sms/sms_import_notifier.dart:337-339`), which is how a real ICICI debit from 2026-11-02 was lost. AD-9 acks unparsed messages by design, so this needs a correct-course. Review finding blind 8.
+
+- source_spec: `spec-icici-card-spend-format-row.md`
+  summary: Let the ICICI UPI debit row's payee group match a line break (`[\s\S]+?` instead of `.+?`), as the card row's merchant group now does.
+  evidence: With `.+?`, a reflowed body with a line break inside the payee name skips the row. The generic patterns then find the message ambiguous and return null, so the debit is dropped. Review findings blind 1 and verification-gap other 1; this story's intent forbids changing the UPI row.
+
+- source_spec: `spec-icici-card-spend-format-row.md`
+  summary: Stop a credit-card bill payment from double counting the card's spends in debit totals, for example by treating payments to the user's own card as transfers that totals leave out.
+  evidence: Captured ICICI card spends now count as debits (0.95, auto-add), and the bill paid from a captured bank account is another debit. `totalsFor` sums every counted debit whatever its category, so a period's debit total includes that spending twice. The architecture spine defers "account transfers, an accounts entity", so this needs an architecture decision. Review finding blind 5.

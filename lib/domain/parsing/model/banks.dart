@@ -52,8 +52,8 @@
 // by the redacted real messages in test/fixtures/sms/<bankId>.yaml (Story
 // 3.12); bob and union_bank carry format rows for the messages the generic
 // patterns miss. Every other bank is BankCoverage.generic. Of those, only
-// icici carries a format row, for a real message the generic patterns miss
-// (test/fixtures/sms/icici.yaml); the rest have no format rows.
+// icici carries format rows, for real messages the generic patterns miss or
+// misread (test/fixtures/sms/icici.yaml); the rest have no format rows.
 //
 // Entries: 95
 
@@ -336,6 +336,21 @@ const List<Bank> banks = [
         currencyGroup: 2,
         accountGroup: 1,
         referenceGroup: 5,
+        confidence: 0.95,
+      ),
+      // "INR 1.00 spent using ICICI Bank Card XX1234 on ... on MERCHANT.
+      // Avl Limit: INR ...": the generic merchant patterns need "at" or
+      // "from", so they read no merchant after "on" and name the bank at
+      // confidence 0.45.
+      FormatRow(
+        pattern:
+            r'\b(INR)\s*(\d[\d,]*(?:\.\d+)?)\s+spent\s+using\s+ICICI\s+Bank'
+            r'\s+Card\s+XX(\d+)\s+on\s+\S+\s+on\s+([\s\S]+?)\.\s+Avl\s+Limit\b',
+        direction: TransactionDirection.debit,
+        amountGroup: 2,
+        merchantGroup: 4,
+        currencyGroup: 1,
+        accountGroup: 3,
         confidence: 0.95,
       ),
     ],

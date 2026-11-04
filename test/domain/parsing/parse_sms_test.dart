@@ -56,6 +56,22 @@ Bank testBank(List<FormatRow> formats) => Bank(
   formats: formats,
 );
 
+/// [banks] with [bankId]'s format rows removed, so its bodies reach only the
+/// generic patterns.
+List<Bank> withoutRows(String bankId) => [
+  for (final bank in banks)
+    bank.bankId == bankId
+        ? Bank(
+            bankId: bank.bankId,
+            name: bank.name,
+            sector: bank.sector,
+            senderKeys: bank.senderKeys,
+            coverage: bank.coverage,
+            formats: const [],
+          )
+        : bank,
+];
+
 void main() {
   final generic = loadYaml(File(genericFixture).readAsStringSync()) as YamlMap;
   final cases = (generic['cases'] as YamlList).cast<YamlMap>();
@@ -486,22 +502,76 @@ void main() {
       const body =
           'ICICI Bank Acct XX581 debited for Rs 500.00 on 02-Nov-26. '
           'Avl Bal Rs 1,000.00';
-      final rowless = [
-        for (final bank in banks)
-          bank.bankId == 'icici'
-              ? Bank(
-                  bankId: bank.bankId,
-                  name: bank.name,
-                  sector: bank.sector,
-                  senderKeys: bank.senderKeys,
-                  coverage: bank.coverage,
-                  formats: const [],
-                )
-              : bank,
-      ];
       expect(
         parseSms('ICICIT', body, banks),
-        parseSms('ICICIT', body, rowless)!,
+        parseSms('ICICIT', body, withoutRows('icici'))!,
+      );
+    });
+
+    test('ICICI card spend row', () {
+      // The redacted card body of test/fixtures/sms/icici.yaml.
+      const body =
+          'INR 163.64 spent using ICICI Bank Card XX4417 on 03-Nov-26 on '
+          'ZOMATO LIMITED. Avl Limit: INR 2,14,580.40. If not you, call '
+          '1800 2662/SMS BLOCK 4417 to 9215676766.';
+      final plain = parseSms('ICICIT', body, banks);
+      expect(
+        plain,
+        ParsedSms(
+          amount: Money(16364, 'INR'),
+          direction: TransactionDirection.debit,
+          merchant: 'Zomato Limited',
+          categorySlug: 'food',
+          confidence: 0.95,
+          accountLast4: '4417',
+        ),
+      );
+      // SMS apps reflow notification text (AD-9); the parser gets the raw
+      // body.
+      for (final reflowed in [
+        body.replaceAll(' ', '  '),
+        body.replaceFirst(' spent', '\nspent').replaceFirst('. Avl', '.\nAvl'),
+        body.replaceFirst('ZOMATO LIMITED', 'ZOMATO\nLIMITED'),
+      ]) {
+        expect(parseSms('ICICIT', reflowed, banks), plain, reason: reflowed);
+      }
+      expect(
+        parseSms(
+          'ICICIT',
+          body.replaceFirst('INR 163.64', 'INR 1,163.64'),
+          banks,
+        ),
+        ParsedSms(
+          amount: Money(116364, 'INR'),
+          direction: TransactionDirection.debit,
+          merchant: 'Zomato Limited',
+          categorySlug: 'food',
+          confidence: 0.95,
+          accountLast4: '4417',
+        ),
+      );
+      // A dot inside the merchant name does not end it.
+      expect(
+        parseSms(
+          'ICICIT',
+          body.replaceFirst('ZOMATO LIMITED', 'AMAZON PAY INDIA PVT. LTD'),
+          banks,
+        ),
+        ParsedSms(
+          amount: Money(16364, 'INR'),
+          direction: TransactionDirection.debit,
+          merchant: 'Amazon Pay India Pvt. Ltd',
+          categorySlug: 'shopping',
+          confidence: 0.95,
+          accountLast4: '4417',
+        ),
+      );
+      // The row needs INR, so a foreign-currency spend is left to the
+      // generic patterns.
+      final foreign = body.replaceFirst('INR 163.64', 'USD 12.00');
+      expect(
+        parseSms('ICICIT', foreign, banks),
+        parseSms('ICICIT', foreign, withoutRows('icici'))!,
       );
     });
   });
