@@ -1,0 +1,42 @@
+# ICICI Bank fixtures (spec-icici-upi-debit-format-row and
+# spec-icici-card-spend-format-row). ICICI stays generic until a credit sample
+# exists; this file holds the real messages its format rows were added for.
+# Each body is a real message a developer received, with only the values
+# listed below replaced; everything else, public merchant names included, is
+# the source text exactly.
+# - case 0: UPI debit to a person, 2026-11-02 from AD-ICICIT-S (redacted per
+#   spec-icici-upi-debit-format-row): the account digits (the same new digits
+#   in "Acct XX" and "SMS BLOCK"), the UPI reference and the payee name.
+# - case 1: card spend, 2026-11-03 from BP-ICICIT-S (redacted per
+#   spec-icici-card-spend-format-row): the card digits (the same new digits in
+#   "Card XX" and "SMS BLOCK") and the Avl Limit value.
+# - case 2: UPI debit to a merchant, 2026-11-03 from AX-ICICIT-S (redacted per
+#   spec-icici-card-spend-format-row): the account digits (case 0's account,
+#   so the same new digits as case 0) and the UPI reference.
+bankId: icici
+suffixes: [S]
+cases:
+  - sender: AD-ICICIT-S
+    body: "ICICI Bank Acct XX581 debited for Rs 1.00 on 02-Nov-26; Mr ARJUN MEHRA credited. UPI:628512345501. Call 18002662 for dispute. SMS BLOCK 581 to 9215676766."
+    amountMinor: 100
+    currency: INR
+    direction: debit
+    band: auto
+    merchant: Mr Arjun Mehra
+  - sender: BP-ICICIT-S
+    body: "INR 163.64 spent using ICICI Bank Card XX4417 on 03-Nov-26 on ZOMATO LIMITED. Avl Limit: INR 2,14,580.40. If not you, call 1800 2662/SMS BLOCK 4417 to 9215676766."
+    amountMinor: 16364
+    currency: INR
+    direction: debit
+    band: auto
+    merchant: Zomato Limited
+    category: food
+  - sender: AX-ICICIT-S
+    body: "ICICI Bank Acct XX581 debited for Rs 108.00 on 03-Nov-26; Blinkit credited. UPI:628512345602. Call 18002662 for dispute. SMS BLOCK 581 to 9215676766."
+    amountMinor: 10800
+    currency: INR
+    direction: debit
+    band: auto
+    merchant: Blinkit
+    category: groceries
+    confidence: 0.95
