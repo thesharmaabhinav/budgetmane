@@ -77,28 +77,25 @@ void main() {
       repository.add(name: name, iconKey: 'house', colorToken: 'cat-rose');
 
   group('seedIfEmpty', () {
-    test(
-      'an empty table gets the eight seeds (matrix: first launch)',
-      () async {
-        await repository.seedIfEmpty();
-        final rows = await db.select(db.categories).get();
-        expect(rows, hasLength(8));
-        for (final seed in kCategorySeeds) {
-          final row = rows.singleWhere((r) => r.slug == seed.slug);
-          expect(row.name, seed.name);
-          expect(row.iconKey, seed.iconKey);
-          expect(row.colorToken, seed.colorToken);
-          expect(row.archivedAt, isNull);
-          expect(Uuid.isValidUUID(fromString: row.id), isTrue);
-        }
-        expect(rows.map((r) => r.id).toSet(), hasLength(8));
-      },
-    );
+    test('an empty table gets the nine seeds (matrix: first launch)', () async {
+      await repository.seedIfEmpty();
+      final rows = await db.select(db.categories).get();
+      expect(rows, hasLength(9));
+      for (final seed in kCategorySeeds) {
+        final row = rows.singleWhere((r) => r.slug == seed.slug);
+        expect(row.name, seed.name);
+        expect(row.iconKey, seed.iconKey);
+        expect(row.colorToken, seed.colorToken);
+        expect(row.archivedAt, isNull);
+        expect(Uuid.isValidUUID(fromString: row.id), isTrue);
+      }
+      expect(rows.map((r) => r.id).toSet(), hasLength(9));
+    });
 
     test('a second run inserts nothing (matrix: relaunch)', () async {
       await repository.seedIfEmpty();
       await repository.seedIfEmpty();
-      expect(await db.select(db.categories).get(), hasLength(8));
+      expect(await db.select(db.categories).get(), hasLength(9));
     });
 
     test('a table with any rows gets nothing', () async {
@@ -148,7 +145,7 @@ void main() {
 
     test('a blank name saves nothing (matrix: empty name)', () async {
       await expectLater(plain('   '), throwsA(isA<EmptyCategoryNameError>()));
-      expect(await all(), hasLength(8));
+      expect(await all(), hasLength(9));
     });
 
     test('a duplicate name saves nothing, archived ones included', () async {
@@ -161,7 +158,7 @@ void main() {
         plain('shopping'),
         throwsA(isA<DuplicateCategoryNameError>()),
       );
-      expect(await all(), hasLength(8));
+      expect(await all(), hasLength(9));
     });
 
     test('a slug held by an archived category is not reused', () async {
@@ -179,7 +176,7 @@ void main() {
     test('a drift failure throws DataError and saves nothing', () async {
       await failCategoryWrites(db);
       await expectLater(plain('Coffee'), throwsA(isA<DataError>()));
-      expect(await all(), hasLength(8));
+      expect(await all(), hasLength(9));
     });
   });
 
@@ -401,7 +398,7 @@ void main() {
             ),
           );
         }
-        expect(await all(), hasLength(8));
+        expect(await all(), hasLength(9));
       },
     );
 
@@ -412,7 +409,7 @@ void main() {
         repository.delete(transfers.id),
         refused(CategoryRemovalReason.transfers),
       );
-      expect(await all(), hasLength(8));
+      expect(await all(), hasLength(9));
     });
 
     for (final (name, reference) in [

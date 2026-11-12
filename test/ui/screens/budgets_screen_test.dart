@@ -357,6 +357,8 @@ void main() {
   testWidgets('every category budgeted: New budget is disabled with the '
       'notice', (tester) async {
     useTallView(tester);
+    // Taller still, so all nine budget cards and the New button are built.
+    tester.view.physicalSize = const Size(400 * 2, 2000 * 2);
     for (final slug in ids.keys) {
       await budget(tester, slug, 100);
     }

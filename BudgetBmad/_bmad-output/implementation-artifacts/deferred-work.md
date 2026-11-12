@@ -60,3 +60,15 @@
 - source_spec: `spec-review-category-chip-and-merchant-memory.md`
   summary: Add `MerchantRuleRepository: merchant_rules` to the architecture spine's Structural Seed (Repository ownership), and record the `merchant_rules` table (schema v3) and the `RecategorizeCommand` (`transactions` + `merchant_rules` in one `db.transaction`) beside the onboarding command in AD-3.
   evidence: The spec adds the `merchant_rules` table with `MerchantRuleRepository` as its only writer and forbids editing `ARCHITECTURE-SPINE.md` in app work, so the spine's ownership list still names eight tables.
+
+- source_spec: `spec-investments-category-and-merchant-keywords.md`
+  summary: Record in the architecture spine that a drift data migration (`from3To4`, schema v4) writes `categories` and `transactions` from `AppDatabase`, as a second AD-3 exception beside `BackupService` import, and that AD-12 covers data-only schema bumps.
+  evidence: The v4 migration seeds Investments and moves waiting review rows with raw SQL, outside `CategoryRepository` and `TransactionRepository`, and app work may not edit `ARCHITECTURE-SPINE.md`. Review finding blind 3 (pass 2).
+
+- source_spec: `spec-investments-category-and-merchant-keywords.md`
+  summary: Widen the investment keywords to joined exchange forms (BSEMF, NSEMFSS), `MF` after a fund house name, the registrars CAMS and KFintech, and brokers such as 5paisa, Fyers, ICICI Direct, HDFC Securities, Kotak Securities, Motilal Oswal and Sharekhan.
+  evidence: Many SIP debits arrive as NACH auto-debits under these names and still land in Transfers; the human-approved keyword list omits them. Review finding blind 7 (pass 2).
+
+- source_spec: `spec-investments-category-and-merchant-keywords.md`
+  summary: Check whether real transactional bank SMS carry mutual-fund promo tails; if they do, a person-to-person payee's debit with such a tail is misfiled as Investments by the wording rule (medium, unverified).
+  evidence: `categorySlugFor` matches the wording rule against the whole body, and only a merchant keyword earlier in the table rescues it. Settle by collecting real HDFC, SBI and ICICI debit SMS with promo text. Review finding blind 1 (pass 2).

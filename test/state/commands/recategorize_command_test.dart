@@ -46,11 +46,8 @@ void main() {
       ],
     );
     await container.read(categoryRepositoryProvider).seedIfEmpty();
-    final investments = await container
-        .read(categoryRepositoryProvider)
-        .add(name: 'Investments', iconKey: 'house', colorToken: 'cat-bills');
+    // `investments` is the seeded Investments category.
     ids = {for (final c in await db.select(db.categories).get()) c.slug: c.id};
-    ids['investments'] = investments.id;
   });
 
   tearDown(() async {

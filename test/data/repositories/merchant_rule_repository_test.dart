@@ -117,22 +117,22 @@ void main() {
   });
 
   test('deleting an unused category cascades to its rules', () async {
-    final investments = await categories.add(
-      name: 'Investments',
+    final brokers = await categories.add(
+      name: 'Brokers',
       iconKey: 'house',
       colorToken: 'cat-bills',
     );
     await repository.upsert(
       merchantKey: 'groww',
       merchant: 'Groww',
-      categoryId: investments.id,
+      categoryId: brokers.id,
     );
     await repository.upsert(
       merchantKey: 'swiggy',
       merchant: 'Swiggy',
       categoryId: ids['food']!,
     );
-    await categories.delete(investments.id);
+    await categories.delete(brokers.id);
     expect(
       [for (final r in await repository.getAll()) r.merchantKey],
       ['swiggy'],

@@ -99,6 +99,14 @@ void main() {
     expect((await rows()).single.senderKey, isNull);
   });
 
+  test('a Groww debit with no merchant rule lands in Investments', () async {
+    const groww =
+        'Rs.1500.00 debited from A/c XX4521 on 12-10-26 to VPA '
+        'groww.brk@validicici. UPI Ref 628512342222.';
+    expect(await paste(body: groww), PasteOutcome.added);
+    expect((await rows()).single.categoryId, ids['investments']);
+  });
+
   test('an archived parsed slug lands in transfers', () async {
     await container.read(categoryRepositoryProvider).archive(ids['food']!, 1);
     expect(await paste(), PasteOutcome.added);

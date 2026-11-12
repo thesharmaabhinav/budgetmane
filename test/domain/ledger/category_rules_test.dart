@@ -44,7 +44,7 @@ void main() {
   });
 
   group('kCategorySeeds', () {
-    test('are the eight Kharcha categories in order', () {
+    test('are the eight Kharcha categories in order, then Investments', () {
       expect(seedSlugs, [
         'food',
         'groceries',
@@ -54,6 +54,7 @@ void main() {
         'health',
         'entertainment',
         'transfers',
+        'investments',
       ]);
       expect(
         [for (final s in kCategorySeeds) s.name],
@@ -66,12 +67,17 @@ void main() {
           'Health',
           'Entertainment',
           'Transfers',
+          'Investments',
         ],
       );
-      for (final s in kCategorySeeds) {
+      for (final s in kCategorySeeds.take(8)) {
         expect(s.colorToken, 'cat-${s.slug}');
       }
+      final investments = kCategorySeeds.last;
+      expect(investments.iconKey, 'piggyBank');
+      expect(investments.colorToken, 'cat-emerald');
       expect(kTransfersSlug, 'transfers');
+      expect(kInvestmentsSlug, 'investments');
     });
   });
 

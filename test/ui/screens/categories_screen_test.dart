@@ -158,7 +158,7 @@ void main() {
     expect(find.byType(CategorySheet), findsOneWidget);
     expect(find.text(l10n.categoriesNameEmpty), findsNothing);
     expect(find.text(l10n.categoriesNameDuplicate), findsOneWidget);
-    expect(await db.select(db.categories).get(), hasLength(8));
+    expect(await db.select(db.categories).get(), hasLength(9));
   });
 
   testWidgets('renaming Travel to Trips keeps the slug', (tester) async {
@@ -200,7 +200,7 @@ void main() {
       container.read(activeCategoriesProvider).value!.map((c) => c.slug),
       isNot(contains('shopping')),
     );
-    expect(await db.select(db.categories).get(), hasLength(8));
+    expect(await db.select(db.categories).get(), hasLength(9));
 
     await tester.tap(find.byKey(CategoriesScreen.rowKey(shopping.id)));
     await tester.pumpAndSettle();
@@ -312,7 +312,7 @@ void main() {
       for (final r in await db.select(db.categories).get()) r.slug,
     ];
     expect(slugs, isNot(contains('coffee')));
-    expect(slugs, hasLength(8));
+    expect(slugs, hasLength(9));
   });
 
   testWidgets('cancelling the delete dialog keeps the category', (
@@ -336,7 +336,7 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.byType(CategorySheet), findsOneWidget);
-    expect(await db.select(db.categories).get(), hasLength(9));
+    expect(await db.select(db.categories).get(), hasLength(10));
   });
 
   testWidgets('a failed save shows categoriesSaveFailed and changes nothing', (
@@ -353,7 +353,7 @@ void main() {
     expect(find.byType(CategorySheet), findsNothing);
     expect(find.text(l10n.categoriesSaveFailed), findsOneWidget);
     expect(find.text('Coffee'), findsNothing);
-    expect(container.read(categoriesProvider).value, hasLength(8));
+    expect(container.read(categoriesProvider).value, hasLength(9));
   });
 
   group('at a text scale of 2.0', () {

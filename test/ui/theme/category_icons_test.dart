@@ -6,9 +6,14 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:phosphoricons_flutter/phosphoricons_flutter.dart';
 
 void main() {
-  test('the set holds the seed glyphs first, then sixteen extras', () {
+  test('the set holds the first eight seed glyphs, then sixteen extras; '
+      'every seed glyph is in it', () {
     final keys = CategoryIcons.all.keys.toList();
-    expect(keys.take(8), [for (final s in kCategorySeeds) s.iconKey]);
+    // The first eight seeds; Investments reuses the `piggyBank` extra.
+    expect(keys.take(8), [for (final s in kCategorySeeds.take(8)) s.iconKey]);
+    expect([
+      for (final s in kCategorySeeds) s.iconKey,
+    ], everyElement(isIn(keys)));
     expect(keys.skip(8), [
       'house',
       'car',

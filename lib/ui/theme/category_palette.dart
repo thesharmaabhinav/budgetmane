@@ -27,7 +27,8 @@ class CategoryColor {
 /// Category colors: Kharcha's eight seed hues and the extra swatches that
 /// user-added categories pick from.
 abstract final class CategoryPalette {
-  /// DESIGN.md `cat-*` tokens, keyed by the seeded category slugs.
+  /// DESIGN.md `cat-*` tokens, keyed by Kharcha's eight seed slugs. The
+  /// seeded Investments category uses the `cat-emerald` extra swatch.
   static const Map<String, CategoryColor> seed = {
     'food': CategoryColor(Color(0xFFE05C13), Color(0xFFF08A52)),
     'groceries': CategoryColor(Color(0xFF57943F), Color(0xFF84C06C)),

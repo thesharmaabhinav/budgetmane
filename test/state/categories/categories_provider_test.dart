@@ -73,9 +73,9 @@ void main() {
     );
   });
 
-  test('categoriesProvider streams the eight seeds', () async {
-    expect(await all(), hasLength(8));
-    expect(await active(), hasLength(8));
+  test('categoriesProvider streams the nine seeds', () async {
+    expect(await all(), hasLength(9));
+    expect(await active(), hasLength(9));
   });
 
   test('add lists the category and puts it in activeCategories', () async {
@@ -138,7 +138,7 @@ void main() {
       ),
       throwsA(isA<DuplicateCategoryNameError>()),
     );
-    expect(await all(), hasLength(8));
+    expect(await all(), hasLength(9));
     expect(await bySlug('travel'), travel);
   });
 
@@ -146,13 +146,13 @@ void main() {
     final shopping = await bySlug('shopping');
     await notifier().archive(shopping.id);
     final afterArchive = await active((l) => !hasSlug(l, 'shopping'));
-    expect(afterArchive, hasLength(7));
+    expect(afterArchive, hasLength(8));
     final archived = (await all()).singleWhere((x) => x.slug == 'shopping');
     expect(archived.archivedAt, now);
 
     await notifier().restore(shopping.id);
     final afterRestore = await active((l) => hasSlug(l, 'shopping'));
-    expect(afterRestore, hasLength(8));
+    expect(afterRestore, hasLength(9));
   });
 
   test('archiving transfers is refused (matrix)', () async {
@@ -167,7 +167,7 @@ void main() {
         ),
       ),
     );
-    expect(await active(), hasLength(8));
+    expect(await active(), hasLength(9));
   });
 
   test('archiving a category with an active budget throws '
@@ -230,14 +230,14 @@ void main() {
     );
     expect(ids, contains(travel.id));
     expect(ids, isNot(contains(transfers.id)));
-    expect(ids, hasLength(6));
+    expect(ids, hasLength(7));
   });
 
   test('deleting a used category throws DataError and keeps it', () async {
     final food = await bySlug('food');
     await insertTransaction(db, food.id);
     await expectLater(notifier().delete(food.id), throwsA(isA<DataError>()));
-    expect(await all(), hasLength(8));
+    expect(await all(), hasLength(9));
   });
 
   test('delete removes an unused category', () async {
@@ -248,7 +248,7 @@ void main() {
     );
     await notifier().delete(coffee.id);
     final list = await all((l) => !hasSlug(l, 'coffee'));
-    expect(list, hasLength(8));
+    expect(list, hasLength(9));
   });
 
   test('a drift failure throws DataError; the state is unchanged', () async {

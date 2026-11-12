@@ -624,6 +624,123 @@ void main() {
     expect(categorySlugFor('Book Mart', ''), 'shopping');
   });
 
+  group('categorySlugFor investments', () {
+    test('every listed platform maps to investments, in any case', () {
+      for (final platform in [
+        'Groww',
+        'NEXTBILLION TECHNOLOGY',
+        'Zerodha Broking',
+        'Angel One',
+        'AngelOne',
+        'Angel Broking',
+        'ANGELBROKING',
+        'INDmoney',
+        'IND Money',
+        'Upstox',
+        'RKSV Securities',
+        'Kuvera',
+        'Paytm Money',
+        'PAYTMMONEY',
+        'ET Money',
+        'ETMONEY',
+        'smallcase',
+      ]) {
+        expect(
+          categorySlugFor(platform, ''),
+          kInvestmentsSlug,
+          reason: platform,
+        );
+        expect(
+          categorySlugFor('Someone', 'Rs 500 paid to $platform'),
+          kInvestmentsSlug,
+          reason: '$platform in the body',
+        );
+      }
+    });
+
+    test('every listed wording maps to investments', () {
+      for (final wording in [
+        'Mutual Fund',
+        'mutual funds',
+        'MUTUALFUND',
+        'SIP',
+        'BSE Star MF',
+        'NSE',
+        'BSE',
+        'ICCL',
+        'Indian Clearing Corporation',
+        'NSE Clearing Ltd',
+      ]) {
+        expect(categorySlugFor(wording, ''), kInvestmentsSlug, reason: wording);
+        expect(
+          categorySlugFor('Someone', 'debited for $wording'),
+          kInvestmentsSlug,
+          reason: '$wording in the body',
+        );
+      }
+    });
+
+    test('the matrix: brokers, SIP wording and look-alikes', () {
+      // Broker debit.
+      expect(categorySlugFor('GROWW', ''), kInvestmentsSlug);
+      expect(
+        categorySlugFor('Unknown', 'Rs 500 debited to Zerodha Broking Ltd'),
+        kInvestmentsSlug,
+      );
+      // SIP wording.
+      expect(categorySlugFor('BSE', ''), kInvestmentsSlug);
+      expect(
+        categorySlugFor('Unknown', 'SIP of ICICI Prudential Mutual Fund'),
+        kInvestmentsSlug,
+      );
+      // Look-alikes.
+      expect(categorySlugFor('Dhanlaxmi Store', ''), 'shopping');
+      expect(categorySlugFor('Swiggy', ''), 'food');
+      expect(categorySlugFor('Sip N Bite Cafe', ''), 'food');
+      expect(categorySlugFor('DHAN SINGH', ''), kTransfersSlug);
+      expect(categorySlugFor('Dhan', ''), kTransfersSlug);
+      // Wording after a merchant keyword loses; a broker before it wins.
+      expect(
+        categorySlugFor('Swiggy', 'Rs 200 paid. Invest in mutual funds now'),
+        'food',
+      );
+      expect(categorySlugFor('Swiggy', 'paid via Zerodha'), kInvestmentsSlug);
+    });
+
+    test('words containing the keywords do not match', () {
+      for (final merchant in [
+        'Gossip Corner',
+        'Sipra Traders',
+        'Insect Control',
+        'Ensemble Studio',
+        'Kindmoney Traders',
+        'Budget Money Lenders',
+        'Angel Bakery',
+      ]) {
+        expect(categorySlugFor(merchant, ''), kTransfersSlug, reason: merchant);
+      }
+    });
+
+    test('a Groww UPI debit parses into investments', () {
+      const body =
+          'Sent Rs.500.00\nFrom HDFC Bank A/C *5821\nTo GROWW\nOn 02/06/25\n'
+          'Ref 628512340513\nNot You?\n'
+          'Call 18002586161/SMS BLOCK UPI to 7308080808\n';
+      final parsed = parseFixture('VM-HDFCBK-S', body);
+      expect(parsed, isNotNull);
+      expect(parsed!.amount, Money(50000, 'INR'));
+      expect(parsed.direction, TransactionDirection.debit);
+      expect(parsed.categorySlug, kInvestmentsSlug);
+
+      const generic =
+          'Rs.1500.00 debited from A/c XX1234 on 05-06-25 to VPA '
+          'groww.brk@validhdfc (UPI Ref No 512345678901).';
+      final fromGeneric = parseFixture(null, generic);
+      expect(fromGeneric, isNotNull);
+      expect(fromGeneric!.categorySlug, kInvestmentsSlug);
+    });
+  });
+
   test('autoAddThreshold is 0.9', () {
     expect(autoAddThreshold, 0.9);
   });

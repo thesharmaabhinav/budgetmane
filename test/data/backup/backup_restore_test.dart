@@ -147,7 +147,7 @@ List<int> _zip(Map<String, List<int>> entries) {
 
 List<int> _manifestBytes(Object? json) => utf8.encode(jsonEncode(json));
 
-Map<String, Object> _manifest({int schemaVersion = 3}) => {
+Map<String, Object> _manifest({int schemaVersion = 4}) => {
   'format': 1,
   'schemaVersion': schemaVersion,
   'appVersion': '0.1.0+1',
@@ -263,10 +263,10 @@ void main() {
   });
 
   group('validation', () {
-    test('an exported v3 zip passes and waits beside the database', () async {
+    test('an exported v4 zip passes and waits beside the database', () async {
       final candidate = await service.prepareRestore(pickBackup);
       expect(candidate, isNotNull);
-      expect(candidate!.schemaVersion, 3);
+      expect(candidate!.schemaVersion, 4);
       expect(candidate.file.absolute.uri, incoming.absolute.uri);
       expect(incoming.existsSync(), isTrue);
       expect(restoreWorkGone(), isTrue);
@@ -336,7 +336,7 @@ void main() {
       test('a newer schema', () async {
         await expectRefused(
           _zip({
-            'manifest.json': _manifestBytes(_manifest(schemaVersion: 4)),
+            'manifest.json': _manifestBytes(_manifest(schemaVersion: 5)),
             'budgetmane.sqlite': backupDbBytes,
           }),
           RestoreRefusal.newer,
@@ -504,7 +504,7 @@ void main() {
       expect(settings.notificationAccessAsked, isFalse);
     });
 
-    test('a v2 backup migrates to v3 with an empty merchant_rules', () async {
+    test('a v2 backup migrates to v4 with an empty merchant_rules', () async {
       final v2 = File('${temp.path}/v2.sqlite')
         ..writeAsBytesSync(backupDbBytes);
       final r = raw.sqlite3.open(v2.path);
@@ -528,15 +528,41 @@ void main() {
       final version = await host.current
           .customSelect('PRAGMA user_version')
           .getSingle();
-      expect(version.data.values.single, 3);
+      expect(version.data.values.single, 4);
       expect(
         await host.current.select(host.current.merchantRules).get(),
         isEmpty,
       );
-      expect(await _slugs(host.current), ['restored']);
+      expect(await _slugs(host.current), ['restored', 'investments']);
     });
 
-    test('a v1 backup migrates to v3', () async {
+    test('a v3 backup migrates to v4 and gets Investments', () async {
+      final v3 = File('${temp.path}/v3.sqlite')
+        ..writeAsBytesSync(backupDbBytes);
+      final r = raw.sqlite3.open(v3.path);
+      r.userVersion = 3;
+      r.close();
+      final candidate = (await service.prepareRestore(
+        pickBytes(
+          _zip({
+            'manifest.json': _manifestBytes(_manifest(schemaVersion: 3)),
+            'budgetmane.sqlite': v3.readAsBytesSync(),
+          }),
+        ),
+      ))!;
+      expect(candidate.schemaVersion, 3);
+
+      final outcome = await service.restore(candidate, host, clock);
+
+      expect(outcome, RestoreOutcome.restored);
+      final version = await host.current
+          .customSelect('PRAGMA user_version')
+          .getSingle();
+      expect(version.data.values.single, 4);
+      expect(await _slugs(host.current), ['restored', 'investments']);
+    });
+
+    test('a v1 backup migrates to v4', () async {
       final v1 = File('${temp.path}/v1.sqlite')
         ..writeAsBytesSync(backupDbBytes);
       final r = raw.sqlite3.open(v1.path);
@@ -561,14 +587,14 @@ void main() {
       final version = await host.current
           .customSelect('PRAGMA user_version')
           .getSingle();
-      expect(version.data.values.single, 3);
+      expect(version.data.values.single, 4);
       final columns = await host.current
           .customSelect("SELECT name FROM pragma_table_info('transactions')")
           .get();
       expect([
         for (final c in columns) c.data['name'],
       ], contains('captured_at'));
-      expect(await _slugs(host.current), ['restored']);
+      expect(await _slugs(host.current), ['restored', 'investments']);
     });
 
     test('a failure in steps 1–3 (VACUUM INTO) leaves the database '

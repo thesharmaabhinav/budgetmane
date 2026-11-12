@@ -112,7 +112,7 @@ void main() {
     expect(name, fileName);
     expect(manifest, {
       'format': 1,
-      'schemaVersion': 3,
+      'schemaVersion': 4,
       'appVersion': '0.1.0+1',
       'exportedAt': DateTime.fromMillisecondsSinceEpoch(
         now,
