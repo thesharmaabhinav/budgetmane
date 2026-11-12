@@ -9,6 +9,7 @@ import 'generated/schema.dart';
 
 import 'generated/schema_v1.dart' as v1;
 import 'generated/schema_v2.dart' as v2;
+import 'generated/schema_v3.dart' as v3;
 
 void main() {
   driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
@@ -119,6 +120,108 @@ void main() {
           expectedNewAwardUnlocksData,
           await newDb.select(newDb.awardUnlocks).get(),
         );
+      },
+    );
+  });
+
+  test('migration from v2 to v3 keeps every row and adds an empty '
+      'merchant_rules', () async {
+    const oldCategories = [
+      v2.CategoriesData(
+        id: 'c-transfers',
+        name: 'Transfers',
+        iconKey: 'transfers',
+        colorToken: 'cat-transfers',
+        slug: 'transfers',
+      ),
+      v2.CategoriesData(
+        id: 'c-old',
+        name: 'Old',
+        iconKey: 'food',
+        colorToken: 'cat-food',
+        slug: 'old',
+        archivedAt: 7,
+      ),
+    ];
+    const oldTransactions = [
+      v2.TransactionsData(
+        id: 't-1',
+        direction: 'debit',
+        amountMinor: 45000,
+        currency: 'INR',
+        merchant: 'Groww',
+        categoryId: 'c-transfers',
+        occurredAt: 100,
+        createdAt: 101,
+        capturedAt: 100,
+        origin: 'sms',
+        status: 'review',
+        sourceHash: 'hash-1',
+        rawBody: 'Rs.450 debited to Groww',
+        sender: 'VM-HDFCBK-S',
+        senderKey: 'HDFCBK',
+      ),
+    ];
+    const oldBudgets = [
+      v2.BudgetsData(
+        id: 'b-1',
+        categoryId: 'c-transfers',
+        currency: 'INR',
+        carryPenalty: 0,
+        startedAt: 50,
+      ),
+    ];
+    const oldLimits = [
+      v2.BudgetLimitsData(
+        budgetId: 'b-1',
+        limitMinor: 100000,
+        currency: 'INR',
+        effectiveFrom: 50,
+      ),
+    ];
+    const oldResets = [v2.BudgetResetsData(budgetId: 'b-1', at: 60)];
+    const oldSenderRules = [
+      v2.SenderRulesData(senderKey: 'HDFCBK', bankId: 'hdfc', origin: 'user'),
+    ];
+    const oldSettings = [v2.SettingsData(key: 'autoAdd', valueJson: 'true')];
+    const oldAwards = [
+      v2.AwardUnlocksData(awardId: 'first_entry', unlockedAt: 9),
+    ];
+
+    await verifier.testWithDataIntegrity(
+      oldVersion: 2,
+      newVersion: 3,
+      createOld: v2.DatabaseAtV2.new,
+      createNew: v3.DatabaseAtV3.new,
+      openTestedDatabase: AppDatabase.new,
+      createItems: (batch, oldDb) {
+        batch.insertAll(oldDb.categories, oldCategories);
+        batch.insertAll(oldDb.transactions, oldTransactions);
+        batch.insertAll(oldDb.budgets, oldBudgets);
+        batch.insertAll(oldDb.budgetLimits, oldLimits);
+        batch.insertAll(oldDb.budgetResets, oldResets);
+        batch.insertAll(oldDb.senderRules, oldSenderRules);
+        batch.insertAll(oldDb.settings, oldSettings);
+        batch.insertAll(oldDb.awardUnlocks, oldAwards);
+      },
+      validateItems: (newDb) async {
+        Future<List<Map<String, Object?>>> rows(TableInfo table) async => [
+          for (final row in await newDb.select(table).get())
+            (row as DataClass).toJson(),
+        ];
+        List<Map<String, Object?>> json(List<DataClass> items) => [
+          for (final item in items) item.toJson(),
+        ];
+
+        expect(await rows(newDb.categories), json(oldCategories));
+        expect(await rows(newDb.transactions), json(oldTransactions));
+        expect(await rows(newDb.budgets), json(oldBudgets));
+        expect(await rows(newDb.budgetLimits), json(oldLimits));
+        expect(await rows(newDb.budgetResets), json(oldResets));
+        expect(await rows(newDb.senderRules), json(oldSenderRules));
+        expect(await rows(newDb.settings), json(oldSettings));
+        expect(await rows(newDb.awardUnlocks), json(oldAwards));
+        expect(await newDb.select(newDb.merchantRules).get(), isEmpty);
       },
     );
   });

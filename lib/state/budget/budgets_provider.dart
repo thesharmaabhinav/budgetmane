@@ -9,6 +9,7 @@ import '../../domain/errors/model/domain_error.dart';
 import '../../domain/errors/model/invalid_amount_error.dart';
 import '../../domain/errors/model/too_many_decimals_error.dart';
 import '../../domain/ledger/model/category.dart';
+import '../../domain/ledger/rules/category_picker_order.dart';
 import '../../domain/money/model/money.dart';
 import '../../domain/money/rules/parse_money.dart';
 import '../categories/categories_provider.dart';
@@ -206,3 +207,45 @@ final budgetableCategoriesProvider = Provider<AsyncValue<List<Category>>>((
     ]),
   );
 });
+
+/// The categoryIds of the active budgets: what the review card's category
+/// picker lists first. Loading and errors pass through.
+final budgetedCategoryIdsProvider = Provider<AsyncValue<Set<String>>>((ref) {
+  final snapshot = ref.watch(gameSnapshotProvider);
+  if (snapshot.hasError) {
+    return AsyncError(snapshot.error!, snapshot.stackTrace ?? StackTrace.empty);
+  }
+  final s = snapshot.value;
+  if (s == null) return const AsyncLoading();
+  return AsyncData(
+    Set.unmodifiable({
+      for (final b in s.budgets)
+        if (b.isActive) b.categoryId,
+    }),
+  );
+});
+
+/// What the review card's category picker offers for a row whose category
+/// is the argument: the unarchived categories plus that one, those with an
+/// active budget first, each group sorted by name (`categoryPickerOrder`).
+/// Loading and errors pass through.
+final categoryPickerProvider = Provider.autoDispose
+    .family<
+      AsyncValue<({List<Category> budgeted, List<Category> others})>,
+      String
+    >((ref, currentId) {
+      final categories = ref.watch(categoriesProvider);
+      final budgeted = ref.watch(budgetedCategoryIdsProvider);
+      for (final source in <AsyncValue<Object?>>[categories, budgeted]) {
+        if (source.hasError) {
+          return AsyncError(
+            source.error!,
+            source.stackTrace ?? StackTrace.empty,
+          );
+        }
+      }
+      final c = categories.value;
+      final b = budgeted.value;
+      if (c == null || b == null) return const AsyncLoading();
+      return AsyncData(categoryPickerOrder(c, b, currentId));
+    });

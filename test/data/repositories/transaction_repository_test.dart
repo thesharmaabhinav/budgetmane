@@ -380,4 +380,105 @@ void main() {
       expect(await repository.watchRecent(5).first, [t]);
     });
   });
+
+  group('recategorize', () {
+    late String shopping;
+
+    setUp(() async {
+      shopping = (await db.select(db.categories).get())
+          .singleWhere((c) => c.slug == 'shopping')
+          .id;
+    });
+
+    Future<Transaction> imported(
+      String id,
+      TransactionStatus status, {
+      int occurredAt = 1000,
+    }) async {
+      final t = Transaction(
+        id: id,
+        direction: TransactionDirection.debit,
+        amount: Money(45000, 'INR'),
+        merchant: 'Groww',
+        categoryId: food,
+        occurredAt: occurredAt,
+        createdAt: occurredAt,
+        origin: TransactionOrigin.sms,
+        status: status,
+        sourceHash: 'hash-$id',
+        rawBody: 'Rs.450 debited',
+        sender: 'VM-HDFCBK-S',
+        senderKey: 'HDFCBK',
+      );
+      await repository.restore(t);
+      return t;
+    }
+
+    Future<String> categoryOf(String id) async => (await (db.select(
+      db.transactions,
+    )..where((t) => t.id.equals(id))).getSingle()).categoryId;
+
+    test(
+      'setCategory writes only categoryId and returns the row before',
+      () async {
+        final t = await imported('a', TransactionStatus.review);
+        final before = await repository.setCategory('a', shopping);
+        expect(before, t);
+        final after = (await repository.watchAll().first).single;
+        expect(after.categoryId, shopping);
+        expect(after.status, TransactionStatus.review);
+        expect(after.merchant, t.merchant);
+        expect(after.sourceHash, t.sourceHash);
+      },
+    );
+
+    test('setCategory on a missing row or category is a DataError', () async {
+      await imported('a', TransactionStatus.review);
+      await expectLater(
+        repository.setCategory('nope', shopping),
+        throwsA(isA<DataError>()),
+      );
+      await expectLater(
+        repository.setCategory('a', 'nope'),
+        throwsA(isA<DataError>()),
+      );
+      expect(await categoryOf('a'), food);
+    });
+
+    test('setCategoryForReview moves only the given review rows', () async {
+      await imported('r1', TransactionStatus.review);
+      await imported('r2', TransactionStatus.review);
+      await imported('m', TransactionStatus.manual);
+      await imported('auto', TransactionStatus.auto);
+      await imported('ig', TransactionStatus.ignored);
+      await imported('r3', TransactionStatus.review);
+      expect(
+        await repository.setCategoryForReview([
+          'r1',
+          'r2',
+          'm',
+          'auto',
+          'ig',
+          'nope',
+        ], shopping),
+        2,
+      );
+      expect(await categoryOf('r1'), shopping);
+      expect(await categoryOf('r2'), shopping);
+      for (final id in ['m', 'auto', 'ig', 'r3']) {
+        expect(await categoryOf(id), food, reason: id);
+      }
+      expect(await repository.setCategoryForReview(const [], shopping), 0);
+    });
+
+    test('getReview reads the review rows newest first', () async {
+      await imported('old', TransactionStatus.review, occurredAt: 1);
+      await imported('new', TransactionStatus.review, occurredAt: 9);
+      await imported('m', TransactionStatus.manual, occurredAt: 5);
+      expect(
+        [for (final t in await repository.getReview()) t.id],
+        ['new', 'old'],
+      );
+    });
+  });
 }

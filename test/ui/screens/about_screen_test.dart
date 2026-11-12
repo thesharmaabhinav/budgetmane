@@ -22,6 +22,7 @@ import 'package:flutter_test/flutter_test.dart';
 import '../../support/onboarded.dart';
 import '../../support/still_clock_tick.dart';
 import '../../support/test_database.dart';
+import '../../support/you_scroll.dart';
 import '../shell/shell_harness.dart' show english;
 
 void main() {
@@ -137,6 +138,7 @@ void main() {
         await tester.tap(find.text(l10n.appTabYou));
         await tester.pumpAndSettle();
         final link = find.text(l10n.aboutYouLink);
+        await scrollYouTo(tester, link);
         await Scrollable.ensureVisible(tester.element(link), alignment: 0.5);
         await tester.pumpAndSettle();
         expect(

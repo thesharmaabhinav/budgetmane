@@ -48,3 +48,15 @@
 - source_spec: `spec-icici-card-spend-format-row.md`
   summary: Stop a credit-card bill payment from double counting the card's spends in debit totals, for example by treating payments to the user's own card as transfers that totals leave out.
   evidence: Captured ICICI card spends now count as debits (0.95, auto-add), and the bill paid from a captured bank account is another debit. `totalsFor` sums every counted debit whatever its category, so a period's debit total includes that spending twice. The architecture spine defers "account transfers, an accounts entity", so this needs an architecture decision. Review finding blind 5.
+
+- source_spec: none
+  summary: Seed a built-in Investments category through a migration (reusing an existing `investments` slug instead of duplicating it) and add parser keyword rules for Groww, Zerodha, Angel One/Angel Broking, INDmoney, Upstox, Kuvera, Paytm Money, ET Money, Dhan, Smallcase, and mutual fund / SIP / BSE StAR MF / NSE / ICCL clearing debits.
+  evidence: Split from the 2026-11-12 on-device feedback run (user chose to build the review category chip and merchant memory first). Investment debits currently fall back to Transfers because `categorySlugFor` (`lib/domain/parsing/rules/parse_sms.dart:180`) has no investment rules and `kCategorySeeds` has no Investments category.
+
+- source_spec: none
+  summary: Show the last backup date and nudge the user to export a backup when none has been exported in N days, keeping manual Export/Restore (AD-11) unchanged.
+  evidence: Split from the 2026-11-12 on-device feedback run. Uninstalling wiped the user's budgets and ledger, which AD-10 makes expected (platform backup off), and the user had no recent manual export to restore.
+
+- source_spec: `spec-review-category-chip-and-merchant-memory.md`
+  summary: Add `MerchantRuleRepository: merchant_rules` to the architecture spine's Structural Seed (Repository ownership), and record the `merchant_rules` table (schema v3) and the `RecategorizeCommand` (`transactions` + `merchant_rules` in one `db.transaction`) beside the onboarding command in AD-3.
+  evidence: The spec adds the `merchant_rules` table with `MerchantRuleRepository` as its only writer and forbids editing `ARCHITECTURE-SPINE.md` in app work, so the spine's ownership list still names eight tables.

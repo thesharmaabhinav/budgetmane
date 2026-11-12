@@ -10,13 +10,15 @@ import 'tables/budget_limits.dart';
 import 'tables/budget_resets.dart';
 import 'tables/budgets.dart';
 import 'tables/categories.dart';
+import 'tables/merchant_rules.dart';
 import 'tables/sender_rules.dart';
 import 'tables/settings.dart';
 import 'tables/transactions.dart';
 
 part 'app_database.g.dart';
 
-/// The BudgetMane database: the eight tables of the architecture spine.
+/// The BudgetMane database: the eight tables of the architecture spine, plus
+/// `merchant_rules` (schema v3).
 ///
 /// Every schema change bumps [schemaVersion] and goes through
 /// `dart run drift_dev make-migrations` (AD-12).
@@ -30,6 +32,7 @@ part 'app_database.g.dart';
     SenderRules,
     Settings,
     AwardUnlocks,
+    MerchantRules,
   ],
 )
 class AppDatabase extends _$AppDatabase {
@@ -56,7 +59,7 @@ class AppDatabase extends _$AppDatabase {
   }
 
   @override
-  int get schemaVersion => 2;
+  int get schemaVersion => 3;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -65,6 +68,8 @@ class AppDatabase extends _$AppDatabase {
       // Story 3.0: when a captured SMS arrived (AD-8 game time).
       from1To2: (m, schema) async =>
           m.addColumn(schema.transactions, schema.transactions.capturedAt),
+      // Merchant memory: the categories the user picked per merchant.
+      from2To3: (m, schema) async => m.createTable(schema.merchantRules),
     ),
     beforeOpen: (details) async {
       await customStatement('PRAGMA foreign_keys = ON');

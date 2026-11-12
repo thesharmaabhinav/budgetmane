@@ -9,6 +9,7 @@ import '../../../domain/ledger/model/category.dart';
 import '../../../domain/ledger/model/transaction.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../state/categories/categories_provider.dart';
+import '../../../state/commands/recategorize_command.dart';
 import '../../../state/sms/inbox_provider.dart';
 import '../../../state/sms/paste_sms_command.dart';
 import '../../../state/sms/sms_import_notifier.dart';
@@ -25,6 +26,7 @@ import '../../widgets/swipe_reveal.dart';
 import '../paste_sms_sheet/paste_sms_sheet.dart';
 import '../transaction_sheet/deleted_snackbar.dart';
 import '../transaction_sheet/transaction_sheet.dart';
+import 'category_picker_sheet.dart';
 
 /// The Inbox tab: a title row with "Paste SMS", then each `review` row as a
 /// [ReviewCard], newest first. With no rows it reads "All clear." and keeps
@@ -33,7 +35,8 @@ import '../transaction_sheet/transaction_sheet.dart';
 ///
 /// Approve counts the row (with a light haptic) and Ignore sets it aside
 /// with an 8 s Undo; either way the card leaves through the stream. Edit
-/// opens the transaction sheet, where Save approves. Swiping a card only
+/// opens the transaction sheet, where Save approves. The category chip opens
+/// the category picker; a pick keeps the card in review. Swiping a card only
 /// reveals Approve and Ignore. Taps on a row are ignored while its write is
 /// in flight.
 ///
@@ -88,6 +91,28 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
     // Outside the try: a haptic failure must not read as a failed approve.
     if (approved) {
       unawaited(HapticFeedback.lightImpact().catchError((Object _) {}));
+    }
+  }
+
+  /// Opens the category picker for [t]; a pick other than its category
+  /// changes it and leaves it in review (the merchant is remembered, and
+  /// its other waiting cards move too). A failure shows
+  /// `smsReviewCategoryFailed` and changes nothing.
+  Future<void> _pickCategory(BuildContext context, Transaction t) async {
+    if (_busy.contains(t.id)) return;
+    final failed = AppLocalizations.of(context).smsReviewCategoryFailed;
+    final picked = await showCategoryPickerSheet(
+      context,
+      currentId: t.categoryId,
+    );
+    if (picked == null || picked == t.categoryId || !context.mounted) return;
+    if (!_busy.add(t.id)) return;
+    try {
+      await ref.read(recategorizeCommandProvider).pick(t.id, picked);
+    } on Exception {
+      if (context.mounted) showLedgerFailureSnackbar(context, failed);
+    } finally {
+      _busy.remove(t.id);
     }
   }
 
@@ -198,6 +223,7 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
             onApprove: () => _approve(context, t.id),
             onEdit: () => _edit(context, item),
             onIgnore: () => _ignore(context, t.id),
+            onCategoryTap: () => _pickCategory(context, t),
           ),
         ),
       );

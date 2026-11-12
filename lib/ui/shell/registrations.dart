@@ -12,6 +12,7 @@ import '../screens/home/register_transactions.dart';
 import '../screens/home/register_xp_header.dart';
 import '../screens/inbox/register_inbox.dart';
 import '../screens/insights/register_insights.dart';
+import '../screens/merchant_rules/register_merchant_rules.dart';
 import '../screens/onboarding/register_onboarding.dart';
 import '../screens/onboarding/register_sms_onboarding.dart';
 import '../screens/senders/register_senders.dart';
@@ -34,6 +35,7 @@ abstract final class YouOrder {
   static const int awards = 10;
   static const int categories = 20;
   static const int senders = 30;
+  static const int merchantRules = 35;
   static const int settings = 40;
   static const int backup = 50;
   static const int about = 60;
@@ -83,6 +85,7 @@ AppRegistrations buildRegistrations({bool smsCapture = false}) {
   registerAwards(r);
   registerCategories(r);
   registerSenders(r);
+  registerMerchantRules(r);
   registerSettings(r);
   registerBackup(r);
   registerAbout(r);

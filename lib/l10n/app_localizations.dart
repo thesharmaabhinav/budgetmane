@@ -1270,6 +1270,42 @@ abstract class AppLocalizations {
   /// **'Couldn\'t ignore that. Try again.'**
   String get smsReviewIgnoreFailed;
 
+  /// TalkBack hint of a review card's category chip, which reads the category name as its label and opens the category picker.
+  ///
+  /// In en, this message translates to:
+  /// **'Change category'**
+  String get smsReviewCategoryHint;
+
+  /// Title of the category picker sheet opened from a review card's category chip.
+  ///
+  /// In en, this message translates to:
+  /// **'Change category'**
+  String get smsReviewCategoryTitle;
+
+  /// Category picker group label: categories that have an active budget, listed first.
+  ///
+  /// In en, this message translates to:
+  /// **'With a budget'**
+  String get smsReviewCategoryBudgeted;
+
+  /// Category picker group label: categories with no active budget, listed after the budgeted ones.
+  ///
+  /// In en, this message translates to:
+  /// **'Other categories'**
+  String get smsReviewCategoryOthers;
+
+  /// Shown in the category picker sheet when the categories or budgets can't be read.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t load your categories.'**
+  String get smsReviewCategoryLoadFailed;
+
+  /// Snackbar when changing a review card's category fails in storage; nothing changed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t change the category. Try again.'**
+  String get smsReviewCategoryFailed;
+
   /// Label above the original SMS text in the transaction sheet of an imported transaction.
   ///
   /// In en, this message translates to:
@@ -2167,6 +2203,60 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'The last restore didn\'t finish. Your data is as it was before it started.'**
   String get backupRestoreInterrupted;
+
+  /// You tab link and title of the screen listing the categories remembered per merchant.
+  ///
+  /// In en, this message translates to:
+  /// **'Merchant rules'**
+  String get merchantRulesTitle;
+
+  /// Explanation at the top of the Merchant rules screen.
+  ///
+  /// In en, this message translates to:
+  /// **'When you change a review card\'s category, BudgetMane remembers it for that merchant\'s next messages.'**
+  String get merchantRulesIntro;
+
+  /// Merchant rules screen with no rules.
+  ///
+  /// In en, this message translates to:
+  /// **'No merchant rules yet.'**
+  String get merchantRulesEmpty;
+
+  /// Merchant rules screen when the rules can't be read.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t load your merchant rules.'**
+  String get merchantRulesLoadFailed;
+
+  /// TalkBack label of one merchant rule: the merchant, then the category its messages land in.
+  ///
+  /// In en, this message translates to:
+  /// **'{merchant}, {category}'**
+  String merchantRuleRowSemantics(String merchant, String category);
+
+  /// TalkBack label of a merchant rule's Remove button.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove the rule for {merchant}'**
+  String merchantRuleRemoveSemantics(String merchant);
+
+  /// Dialog asking the user to confirm removing a merchant rule; existing transactions are not changed.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop putting {merchant} in {category}? Transactions already imported keep their category.'**
+  String merchantRuleRemoveConfirm(String merchant, String category);
+
+  /// Confirm button of the remove merchant rule dialog.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove'**
+  String get merchantRuleRemove;
+
+  /// Snackbar when removing a merchant rule fails in storage.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t remove that rule. Try again.'**
+  String get merchantRuleRemoveFailed;
 }
 
 class _AppLocalizationsDelegate

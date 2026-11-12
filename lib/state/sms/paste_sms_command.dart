@@ -9,6 +9,7 @@ import '../../domain/parsing/rules/parse_sms.dart';
 import '../../domain/parsing/rules/sender.dart';
 import '../categories/categories_provider.dart';
 import '../clock_provider.dart';
+import '../merchant_rules/merchant_rules_provider.dart';
 import '../transactions/transactions_provider.dart';
 
 /// What [PasteSmsCommand.paste] did.
@@ -38,8 +39,8 @@ class PasteSmsCommand extends Notifier<void> {
 
   /// Parses [body] from [sender] with `parseSms` (generic patterns only when
   /// the sender is blank or not a valid `senderKey`), resolves its category
-  /// (an unknown or archived slug lands in `transfers`) and imports it as a
-  /// paste, dated now.
+  /// (a merchant rule wins; else an unknown or archived slug lands in
+  /// `transfers`) and imports it as a paste, dated now.
   ///
   /// A blank body, a body that does not parse, or a parse the
   /// `Transaction` constructor refuses is [PasteOutcome.unreadable] and
@@ -55,7 +56,13 @@ class PasteSmsCommand extends Notifier<void> {
     final parsed = parseSms(normalizeSender(sender), body, banks);
     if (parsed == null) return PasteOutcome.unreadable;
     final categories = await ref.read(categoryRepositoryProvider).getAll();
-    final categoryId = resolveImportCategoryId(parsed.categorySlug, categories);
+    final rules = await ref.read(merchantRuleRepositoryProvider).getAll();
+    final categoryId = resolveImportCategoryId(
+      parsed.categorySlug,
+      categories,
+      merchant: parsed.merchant,
+      rules: rules,
+    );
     final ImportResult result;
     try {
       result = await ref

@@ -13,6 +13,7 @@ import 'package:budgetmane/domain/game/rules/terms.dart';
 import 'package:budgetmane/domain/ledger/model/transaction.dart';
 import 'package:budgetmane/domain/ledger/model/transaction_origin.dart';
 import 'package:budgetmane/domain/ledger/model/transaction_status.dart';
+import 'package:budgetmane/domain/ledger/rules/merchant_key.dart';
 import 'package:budgetmane/domain/money/model/money.dart';
 import 'package:budgetmane/domain/parsing/model/banks.dart';
 import 'package:budgetmane/domain/parsing/model/sms_capture_state.dart';
@@ -26,6 +27,7 @@ import 'package:budgetmane/state/backup/restoring_provider.dart';
 import 'package:budgetmane/state/categories/categories_provider.dart';
 import 'package:budgetmane/state/clock_provider.dart';
 import 'package:budgetmane/state/database_provider.dart';
+import 'package:budgetmane/state/merchant_rules/merchant_rules_provider.dart';
 import 'package:budgetmane/state/settings/settings_provider.dart';
 import 'package:budgetmane/state/sms/paste_sms_command.dart';
 import 'package:budgetmane/state/sms/sender_repository_provider.dart';
@@ -257,6 +259,31 @@ void main() {
       expect(c.read(smsImportNotifierProvider).report?.result, result);
     },
   );
+
+  test('a merchant rule picks the category of a captured message; the '
+      'status stays AD-9\'s', () async {
+    final c = await start();
+    final ids = {
+      for (final cat in await c.read(categoryRepositoryProvider).getAll())
+        cat.slug: cat.id,
+    };
+    final parsed = parseSms('HDFCBK', _swiggy, banks)!;
+    expect(parsed.categorySlug, 'food');
+    await c
+        .read(merchantRuleRepositoryProvider)
+        .upsert(
+          merchantKey: merchantKey(' ${parsed.merchant.toUpperCase()} '),
+          merchant: parsed.merchant,
+          categoryId: ids['shopping']!,
+        );
+    sms.addPending(_hdfc, _swiggy, received);
+
+    await importer(c).drain();
+
+    final row = (await rows()).single;
+    expect(row.categoryId, ids['shopping']);
+    expect(row.status, statusFor(_swiggy));
+  });
 
   test('autoAdd off stores a confident parse as review', () async {
     final c = await start(autoAdd: false);
