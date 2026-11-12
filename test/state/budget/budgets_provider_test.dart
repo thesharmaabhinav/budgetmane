@@ -331,7 +331,7 @@ void main() {
           .archive(ids['shopping']!, now);
       final offered = await first<List<Category>>(
         budgetableCategoriesProvider,
-        (list) => list.length == 6 && !list.any((c) => c.id == ids['shopping']),
+        (list) => list.length == 7 && !list.any((c) => c.id == ids['shopping']),
       );
       final slugs = [for (final c in offered) c.slug];
       expect(slugs, isNot(contains('food')));
@@ -351,7 +351,7 @@ void main() {
         budgetableCategoriesProvider,
         (list) => list.any((c) => c.id == ids['food']),
       );
-      expect(offered, hasLength(8));
+      expect(offered, hasLength(9));
     });
 
     test('is empty when every unarchived category has a budget', () async {

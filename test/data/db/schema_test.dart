@@ -153,10 +153,10 @@ void main() {
   );
 
   group('fresh open', () {
-    test('user_version is 3', () async {
+    test('user_version is 4', () async {
       final row = await db.customSelect('PRAGMA user_version').getSingle();
-      expect(row.read<int>('user_version'), 3);
-      expect(db.schemaVersion, 3);
+      expect(row.read<int>('user_version'), 4);
+      expect(db.schemaVersion, 4);
     });
 
     test('defines the eight spine tables and merchant_rules', () async {

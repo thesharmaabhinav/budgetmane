@@ -1,3 +1,4 @@
+import 'package:budgetmane/domain/ledger/model/category_seed.dart';
 import 'package:budgetmane/ui/theme/app_colors.dart';
 import 'package:budgetmane/ui/theme/category_palette.dart';
 import 'package:flutter/material.dart';
@@ -155,5 +156,24 @@ void main() {
       expect(CategoryPalette.effectiveToken(token), 'cat-transfers');
     }
     expect(CategoryPalette.effectiveToken('cat-plum'), 'cat-plum');
+  });
+
+  test('every seed token resolves to itself, in the picker', () {
+    for (final seed in kCategorySeeds) {
+      expect(
+        CategoryPalette.effectiveToken(seed.colorToken),
+        seed.colorToken,
+        reason: seed.slug,
+      );
+      expect(CategoryPalette.tokens, contains(seed.colorToken));
+    }
+    expect(
+      CategoryPalette.resolve(
+        kCategorySeeds.firstWhere((s) => s.slug == kInvestmentsSlug).colorToken,
+      ),
+      CategoryPalette.extraSwatches[CategoryPalette.extraNames.indexOf(
+        'emerald',
+      )],
+    );
   });
 }

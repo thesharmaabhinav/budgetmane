@@ -148,6 +148,16 @@ const Map<String, String> _aliases = {
 };
 
 final List<(RegExp, String)> _categoryRules = [
+  // BudgetMane: investment platforms first, so a broker's name wins over a
+  // generic word later in the body. Dhan is left out (it is a common name
+  // and word); merchant memory learns it after one pick.
+  (
+    RegExp(
+      r'\b(?:groww|nextbillion|zerodha|angel\s*(?:one|broking)|ind\s*money|'
+      r'upstox|rksv|kuvera|paytm\s*money|et\s*money|smallcase)',
+    ),
+    kInvestmentsSlug,
+  ),
   (
     RegExp(r'\b(?:swiggy|zomato|restaurant|cafe\b|coffee|domino|food\b)'),
     'food',
@@ -173,10 +183,21 @@ final List<(RegExp, String)> _categoryRules = [
     'health',
   ),
   (RegExp(r'\b(?:netflix|spotify|movie|cinema|prime video)'), 'entertainment'),
+  // BudgetMane: SIP, mutual-fund, exchange and clearing wording last, so a
+  // café, store or other merchant keyword wins.
+  (
+    RegExp(
+      r'\b(?:mutual\s*funds?|sip\b|bse\s*star|nse\b|bse\b|iccl\b|'
+      r'indian\s*clearing|nse\s*clearing)',
+    ),
+    kInvestmentsSlug,
+  ),
 ];
 
-/// The category slug Kharcha's keyword table gives [merchant] and [body]:
-/// one of `kCategorySeeds`' slugs, [kTransfersSlug] when nothing matches.
+/// The category slug [merchant] and [body] get from Kharcha's keyword table
+/// plus BudgetMane's investment rules (platform names first, SIP and
+/// mutual-fund wording last), matched case-insensitively: one of
+/// `kCategorySeeds`' slugs, [kTransfersSlug] when nothing matches.
 String categorySlugFor(String merchant, String body) {
   final text = '$merchant $body'.toLowerCase();
   for (final (pattern, slug) in _categoryRules) {

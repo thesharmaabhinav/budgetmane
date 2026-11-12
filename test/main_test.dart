@@ -135,7 +135,7 @@ void main() {
     expect(container.read(settingsProvider), AppSettings());
   });
 
-  test('bootstrap seeds the eight categories once', () async {
+  test('bootstrap seeds the nine categories once', () async {
     for (var run = 0; run < 2; run++) {
       final container = (await bootstrap(db)).container;
       container.dispose();

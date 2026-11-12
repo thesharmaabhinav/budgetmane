@@ -1,15 +1,17 @@
 // dart format width=80
 // ignore_for_file: unused_local_variable, unused_import
-import 'package:drift/drift.dart';
+import 'package:drift/drift.dart' hide isNull;
 import 'package:drift_dev/api/migrations_native.dart';
 import 'package:budgetmane/data/db/app_database.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:uuid/uuid.dart';
 
 import 'generated/schema.dart';
 
 import 'generated/schema_v1.dart' as v1;
 import 'generated/schema_v2.dart' as v2;
 import 'generated/schema_v3.dart' as v3;
+import 'generated/schema_v4.dart' as v4;
 
 void main() {
   driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
@@ -224,5 +226,354 @@ void main() {
         expect(await newDb.select(newDb.merchantRules).get(), isEmpty);
       },
     );
+  });
+
+  group('migration from v3 to v4', () {
+    v3.CategoriesData category(
+      String slug, {
+      String? name,
+      String? iconKey,
+      String? colorToken,
+      int? archivedAt,
+    }) => v3.CategoriesData(
+      id: 'c-$slug',
+      name: name ?? slug,
+      iconKey: iconKey ?? 'house',
+      colorToken: colorToken ?? 'cat-$slug',
+      slug: slug,
+      archivedAt: archivedAt,
+    );
+
+    /// The eight seeds of a v3 install, with fixed ids.
+    final eightSeeds = [
+      for (final (slug, name, icon) in [
+        ('food', 'Food & dining', 'forkKnife'),
+        ('groceries', 'Groceries', 'shoppingCart'),
+        ('travel', 'Travel', 'airplaneTilt'),
+        ('bills', 'Bills', 'receipt'),
+        ('shopping', 'Shopping', 'shoppingBag'),
+        ('health', 'Health', 'heartbeat'),
+        ('entertainment', 'Entertainment', 'filmSlate'),
+        ('transfers', 'Transfers', 'arrowsLeftRight'),
+      ])
+        category(slug, name: name, iconKey: icon),
+    ];
+
+    v3.TransactionsData sms(
+      String id, {
+      String merchant = 'Groww',
+      String categoryId = 'c-transfers',
+      String status = 'review',
+      String? rawBody = 'Rs.500 debited from A/c XX1234 to VPA groww@icici',
+      bool imported = true,
+    }) => v3.TransactionsData(
+      id: id,
+      direction: 'debit',
+      amountMinor: 50000,
+      currency: 'INR',
+      merchant: merchant,
+      categoryId: categoryId,
+      occurredAt: 100,
+      createdAt: 101,
+      capturedAt: imported ? 100 : null,
+      origin: imported ? 'sms' : 'manual',
+      status: status,
+      sourceHash: imported ? 'hash-$id' : null,
+      rawBody: imported ? rawBody : null,
+      sender: imported ? 'VM-HDFCBK-S' : null,
+      senderKey: imported ? 'HDFCBK' : null,
+    );
+
+    List<Map<String, Object?>> json(Iterable<DataClass> items) => [
+      for (final item in items) item.toJson(),
+    ];
+
+    Future<List<Map<String, Object?>>> rows(
+      v4.DatabaseAtV4 db,
+      TableInfo table,
+    ) async => json([
+      for (final row in await db.select(table).get()) row as DataClass,
+    ]);
+
+    /// Migrates a v3 database holding [categories], [transactions] and
+    /// [rules] to v4, then hands the v4 database to [validate].
+    Future<void> migrate({
+      required List<v3.CategoriesData> categories,
+      List<v3.TransactionsData> transactions = const [],
+      List<v3.MerchantRulesData> rules = const [],
+      required Future<void> Function(v4.DatabaseAtV4 db) validate,
+    }) => verifier.testWithDataIntegrity(
+      oldVersion: 3,
+      newVersion: 4,
+      createOld: v3.DatabaseAtV3.new,
+      createNew: v4.DatabaseAtV4.new,
+      openTestedDatabase: AppDatabase.new,
+      createItems: (batch, oldDb) {
+        batch.insertAll(oldDb.categories, categories);
+        batch.insertAll(oldDb.transactions, transactions);
+        batch.insertAll(oldDb.merchantRules, rules);
+      },
+      validateItems: validate,
+    );
+
+    /// [old] with the rows whose id is in [moved] filed under [to].
+    List<Map<String, Object?>> movedTo(
+      List<v3.TransactionsData> old,
+      Set<String> moved,
+      String to,
+    ) => [
+      for (final t in old)
+        if (moved.contains(t.id))
+          t.copyWith(categoryId: to).toJson()
+        else
+          t.toJson(),
+    ];
+
+    test('none present: inserts the seed, moves only the matching review '
+        'row, and keeps every other row', () async {
+      final transactions = [
+        // Moves: review, imported, Transfers, a Groww SMS, no rule.
+        sms('t-review'),
+        // A null raw body still matches on the merchant.
+        sms('t-no-body', merchant: 'Zerodha', rawBody: null),
+        // Only the raw body matches, through the wording rule.
+        sms(
+          't-sip',
+          merchant: 'Unknown',
+          rawBody:
+              'Rs.1500 debited from A/c XX1234 for SIP of ICICI Prudential '
+              'Mutual Fund',
+        ),
+        // auto, manual and ignored rows never move.
+        sms('t-auto', status: 'auto'),
+        sms('t-manual', status: 'manual'),
+        sms('t-ignored', status: 'ignored'),
+        // A merchant rule for the merchant blocks the move.
+        sms('t-ruled', merchant: 'UPSTOX '),
+        // Not investments by keyword.
+        sms('t-swiggy', merchant: 'Swiggy', rawBody: 'Rs.200 to Swiggy'),
+        // Not in Transfers.
+        sms('t-food', categoryId: 'c-food'),
+        // Not imported.
+        sms('t-hand', imported: false),
+      ];
+      const rules = [
+        v3.MerchantRulesData(
+          merchantKey: 'upstox',
+          merchant: 'Upstox',
+          categoryId: 'c-shopping',
+          updatedAt: 5,
+        ),
+      ];
+      const budgets = [
+        v3.BudgetsData(
+          id: 'b-1',
+          categoryId: 'c-transfers',
+          currency: 'INR',
+          carryPenalty: 0,
+          startedAt: 50,
+        ),
+      ];
+      const limits = [
+        v3.BudgetLimitsData(
+          budgetId: 'b-1',
+          limitMinor: 100000,
+          currency: 'INR',
+          effectiveFrom: 50,
+        ),
+      ];
+      const resets = [v3.BudgetResetsData(budgetId: 'b-1', at: 60)];
+      const senderRules = [
+        v3.SenderRulesData(senderKey: 'HDFCBK', bankId: 'hdfc', origin: 'user'),
+      ];
+      const settings = [v3.SettingsData(key: 'autoAdd', valueJson: 'true')];
+      const awards = [
+        v3.AwardUnlocksData(awardId: 'first_entry', unlockedAt: 9),
+      ];
+
+      await verifier.testWithDataIntegrity(
+        oldVersion: 3,
+        newVersion: 4,
+        createOld: v3.DatabaseAtV3.new,
+        createNew: v4.DatabaseAtV4.new,
+        openTestedDatabase: AppDatabase.new,
+        createItems: (batch, oldDb) {
+          batch.insertAll(oldDb.categories, eightSeeds);
+          batch.insertAll(oldDb.transactions, transactions);
+          batch.insertAll(oldDb.budgets, budgets);
+          batch.insertAll(oldDb.budgetLimits, limits);
+          batch.insertAll(oldDb.budgetResets, resets);
+          batch.insertAll(oldDb.senderRules, senderRules);
+          batch.insertAll(oldDb.settings, settings);
+          batch.insertAll(oldDb.awardUnlocks, awards);
+          batch.insertAll(oldDb.merchantRules, rules);
+        },
+        validateItems: (newDb) async {
+          final categories = await newDb.select(newDb.categories).get();
+          expect(categories, hasLength(9));
+          expect(
+            json(categories.where((c) => c.slug != 'investments')),
+            json(eightSeeds),
+          );
+          final investments = categories.singleWhere(
+            (c) => c.slug == 'investments',
+          );
+          expect(investments.name, 'Investments');
+          expect(investments.iconKey, 'piggyBank');
+          expect(investments.colorToken, 'cat-emerald');
+          expect(investments.archivedAt, isNull);
+          expect(Uuid.isValidUUID(fromString: investments.id), isTrue);
+
+          expect(
+            await rows(newDb, newDb.transactions),
+            movedTo(transactions, {
+              't-review',
+              't-no-body',
+              't-sip',
+            }, investments.id),
+          );
+          expect(await rows(newDb, newDb.budgets), json(budgets));
+          expect(await rows(newDb, newDb.budgetLimits), json(limits));
+          expect(await rows(newDb, newDb.budgetResets), json(resets));
+          expect(await rows(newDb, newDb.senderRules), json(senderRules));
+          expect(await rows(newDb, newDb.settings), json(settings));
+          expect(await rows(newDb, newDb.awardUnlocks), json(awards));
+          expect(await rows(newDb, newDb.merchantRules), json(rules));
+        },
+      );
+    });
+
+    test('an empty categories table stays empty', () async {
+      await migrate(
+        categories: const [],
+        validate: (db) async {
+          expect(await db.select(db.categories).get(), isEmpty);
+        },
+      );
+    });
+
+    test('no transfers slug: the seed is inserted and no rows move', () async {
+      final categories = [
+        for (final c in eightSeeds)
+          if (c.slug != 'transfers') c,
+      ];
+      final transactions = [sms('t-review', categoryId: 'c-food')];
+      await migrate(
+        categories: categories,
+        transactions: transactions,
+        validate: (db) async {
+          final rows4 = await db.select(db.categories).get();
+          expect(rows4, hasLength(8));
+          expect(
+            json(rows4.where((c) => c.slug != 'investments')),
+            json(categories),
+          );
+          final investments = rows4.singleWhere((c) => c.slug == 'investments');
+          expect(investments.name, 'Investments');
+          expect(investments.archivedAt, isNull);
+          expect(await rows(db, db.transactions), json(transactions));
+        },
+      );
+    });
+
+    test('Transfers renamed "Investments" keeps its slug, gets no insert and '
+        'no rows move', () async {
+      final categories = [
+        for (final c in eightSeeds)
+          c.slug == 'transfers' ? c.copyWith(name: ' investments') : c,
+      ];
+      final transactions = [sms('t-review')];
+      await migrate(
+        categories: categories,
+        transactions: transactions,
+        validate: (db) async {
+          expect(await rows(db, db.categories), json(categories));
+          expect(await rows(db, db.transactions), json(transactions));
+        },
+      );
+    });
+
+    test("the user's own investments slug is kept as is and used", () async {
+      final categories = [
+        ...eightSeeds,
+        category(
+          'investments',
+          name: 'Investments',
+          iconKey: 'chartLineUp',
+          colorToken: 'cat-plum',
+        ),
+      ];
+      final transactions = [sms('t-review')];
+      await migrate(
+        categories: categories,
+        transactions: transactions,
+        validate: (db) async {
+          expect(await rows(db, db.categories), json(categories));
+          expect(
+            await rows(db, db.transactions),
+            movedTo(transactions, {'t-review'}, 'c-investments'),
+          );
+        },
+      );
+    });
+
+    test('a category named "investments " gets the investments slug', () async {
+      final renamed = category('invest', name: 'investments ');
+      final categories = [...eightSeeds, renamed];
+      final transactions = [sms('t-review')];
+      await migrate(
+        categories: categories,
+        transactions: transactions,
+        validate: (db) async {
+          expect(await rows(db, db.categories), [
+            ...json(eightSeeds),
+            renamed.copyWith(slug: 'investments').toJson(),
+          ]);
+          expect(
+            await rows(db, db.transactions),
+            movedTo(transactions, {'t-review'}, 'c-invest'),
+          );
+        },
+      );
+    });
+
+    test('an archived investments category is not unarchived and gets no '
+        'rows', () async {
+      final categories = [
+        ...eightSeeds,
+        category('investments', name: 'Investments', archivedAt: 7),
+      ];
+      final transactions = [sms('t-review')];
+      await migrate(
+        categories: categories,
+        transactions: transactions,
+        validate: (db) async {
+          expect(await rows(db, db.categories), json(categories));
+          expect(await rows(db, db.transactions), json(transactions));
+        },
+      );
+    });
+
+    test('an archived category named Investments gets the slug but no '
+        'rows', () async {
+      final archived = category(
+        'old-invest',
+        name: 'INVESTMENTS',
+        archivedAt: 7,
+      );
+      final categories = [...eightSeeds, archived];
+      final transactions = [sms('t-review')];
+      await migrate(
+        categories: categories,
+        transactions: transactions,
+        validate: (db) async {
+          expect(await rows(db, db.categories), [
+            ...json(eightSeeds),
+            archived.copyWith(slug: 'investments').toJson(),
+          ]);
+          expect(await rows(db, db.transactions), json(transactions));
+        },
+      );
+    });
   });
 }

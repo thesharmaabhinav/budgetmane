@@ -1,4 +1,5 @@
 import 'package:budgetmane/data/db/app_database.dart';
+import 'package:budgetmane/domain/ledger/model/category_seed.dart';
 import 'package:budgetmane/domain/ledger/model/ledger_query.dart';
 import 'package:budgetmane/domain/ledger/model/transaction.dart';
 import 'package:budgetmane/domain/ledger/model/transaction_direction.dart';
@@ -395,16 +396,13 @@ void main() {
   });
 
   group('category chip', () {
-    /// Adds an "Investments" category with an active budget; returns its id.
+    /// Gives the seeded Investments category an active budget; returns its
+    /// id.
     Future<String> budgetedInvestments(WidgetTester tester) async =>
         (await tester.runAsync(() async {
-          final investments = await container
-              .read(categoryRepositoryProvider)
-              .add(
-                name: 'Investments',
-                iconKey: 'chartLineUp',
-                colorToken: 'cat-bills',
-              );
+          final investments =
+              (await container.read(categoryRepositoryProvider).getAll())
+                  .singleWhere((c) => c.slug == kInvestmentsSlug);
           await container
               .read(budgetsProvider.notifier)
               .create(

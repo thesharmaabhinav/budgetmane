@@ -27,7 +27,7 @@ const _v1Tables = {
 const _fileName = 'budgetmane-backup-20261025-140309.zip';
 
 final _manifest = BackupManifest(
-  schemaVersion: 3,
+  schemaVersion: 4,
   appVersion: '0.1.0+1',
   exportedAtUtcMs: DateTime.utc(2026, 10, 25, 8, 33, 9).millisecondsSinceEpoch,
 );
@@ -147,7 +147,7 @@ void main() {
     final manifest = archive.findFile(BackupService.manifestEntry)!;
     expect(jsonDecode(utf8.decode(manifest.content)), {
       'format': 1,
-      'schemaVersion': 3,
+      'schemaVersion': 4,
       'appVersion': '0.1.0+1',
       'exportedAt': '2026-10-25T08:33:09.000Z',
     });
@@ -157,7 +157,7 @@ void main() {
     )..writeAsBytesSync(archive.findFile(BackupService.databaseEntry)!.content);
     final inspection = await _inspect(sqlite);
     expect(inspection.userVersion, db.schemaVersion);
-    expect(inspection.userVersion, 3);
+    expect(inspection.userVersion, 4);
     expect(inspection.tables, {..._v1Tables, 'merchant_rules'});
     expect(inspection.settingKeys, contains('onboardingDone'));
     expect(inspection.categorySlugs, contains('backup-test'));
