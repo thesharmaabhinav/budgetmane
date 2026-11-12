@@ -62,3 +62,15 @@ ManifestCheck checkManifest(Object? json, int appSchemaVersion) {
   if (schemaVersion > appSchemaVersion) return const ManifestNewer();
   return ManifestAccepted(schemaVersion);
 }
+
+/// The `exportedAt` of a decoded `manifest.json`, in UTC epoch milliseconds,
+/// or null when [json] is not a map or `exportedAt` is missing, not a
+/// string, not ISO-8601, or has no zone (it is written in UTC).
+int? manifestExportedAtUtcMs(Object? json) {
+  if (json is! Map) return null;
+  final value = json['exportedAt'];
+  if (value is! String) return null;
+  final parsed = DateTime.tryParse(value);
+  if (parsed == null || !parsed.isUtc) return null;
+  return parsed.millisecondsSinceEpoch;
+}

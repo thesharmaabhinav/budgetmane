@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/repositories/settings_repository.dart';
+import '../../domain/backup/rules/backup_nudge.dart';
 import '../../domain/settings/model/app_settings.dart';
 import '../database_provider.dart';
 
@@ -81,6 +82,36 @@ class SettingsNotifier extends Notifier<AppSettings> {
   /// unlocks up to then are no longer "NEW". Only `AwardsScreen` calls it.
   Future<void> markAwardsShelfOpened(int atUtcMs) =>
       _commit((s) => s.copyWith(awardsShelfOpenedAt: atUtcMs));
+
+  /// Records a backup exported at [atUtcMs] (its manifest's `exportedAt`,
+  /// UTC epoch ms) and clears the backup reminder's snooze. Only
+  /// `BackupExportNotifier.export` calls it, on `ExportDone`.
+  Future<void> recordBackup(int atUtcMs) => _commit(
+    (s) => s.copyWith(lastBackupAt: atUtcMs, backupNudgeSnoozedUntil: null),
+  );
+
+  /// After a restore, sets `lastBackupAt` to the later of the restored
+  /// value and the backup's [exportedAtUtcMs] (a null one keeps the
+  /// restored value) and snoozes the backup reminder until
+  /// [snoozedUntilUtcMs], so a reinstall-and-restore does not nag at once.
+  /// It reloads first, because the restore has just replaced the stored
+  /// settings. Only `BackupRestoreNotifier.restore` calls it.
+  Future<void> recordRestoredBackup({
+    required int? exportedAtUtcMs,
+    required int snoozedUntilUtcMs,
+  }) async {
+    await load();
+    await _commit(
+      (s) => s.copyWith(
+        lastBackupAt: lastBackupAfterRestore(s.lastBackupAt, exportedAtUtcMs),
+        backupNudgeSnoozedUntil: snoozedUntilUtcMs,
+      ),
+    );
+  }
+
+  /// Hides Home's backup reminder until [untilUtcMs] (UTC epoch ms).
+  Future<void> snoozeBackupNudge(int untilUtcMs) =>
+      _commit((s) => s.copyWith(backupNudgeSnoozedUntil: untilUtcMs));
 
   /// Loads first if needed (a failed load writes nothing and rethrows), then
   /// applies [change] to the current state, saves, and only then assigns it.

@@ -36,7 +36,14 @@ class TabEntry {
 }
 
 /// Home's fixed slots, rendered top to bottom in this order.
-enum HomeSlot { xpHeader, healthCard, reviewPrompt, totals, recent }
+enum HomeSlot {
+  xpHeader,
+  healthCard,
+  reviewPrompt,
+  backupReminder,
+  totals,
+  recent,
+}
 
 /// One section of the You tab.
 class YouSection {

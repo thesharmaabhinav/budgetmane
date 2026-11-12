@@ -1711,6 +1711,34 @@ class AppLocalizationsEn extends AppLocalizations {
       'The last restore didn\'t finish. Your data is as it was before it started.';
 
   @override
+  String backupLastAt(String date) {
+    return 'Last backup: $date';
+  }
+
+  @override
+  String get backupLastNever => 'No backup yet';
+
+  @override
+  String backupNudgeDaysAgo(int days) {
+    String _temp0 = intl.Intl.pluralLogic(
+      days,
+      locale: localeName,
+      other: 'Last backup was $days days ago.',
+      one: 'Last backup was 1 day ago.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get backupNudgeNever => 'You haven\'t backed up yet.';
+
+  @override
+  String get backupNudgeBackUp => 'Back up';
+
+  @override
+  String get backupNudgeLater => 'Later';
+
+  @override
   String get merchantRulesTitle => 'Merchant rules';
 
   @override

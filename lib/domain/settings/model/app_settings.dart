@@ -28,6 +28,8 @@ final class AppSettings {
     this.theme = ThemeChoice.system,
     this.swipeHintSeen = false,
     this.awardsShelfOpenedAt,
+    this.lastBackupAt,
+    this.backupNudgeSnoozedUntil,
   }) {
     if (!isValidPeriodStartDay(periodStartDay)) {
       throw InvalidPeriodStartDayError(periodStartDay);
@@ -73,6 +75,8 @@ final class AppSettings {
       },
       swipeHintSeen: flag(_kSwipeHintSeen, defaults.swipeHintSeen),
       awardsShelfOpenedAt: epochMs(_kAwardsShelfOpenedAt),
+      lastBackupAt: epochMs(_kLastBackupAt),
+      backupNudgeSnoozedUntil: epochMs(_kBackupNudgeSnoozedUntil),
     );
   }
 
@@ -88,6 +92,8 @@ final class AppSettings {
   static const String _kTheme = 'theme';
   static const String _kSwipeHintSeen = 'swipeHintSeen';
   static const String _kAwardsShelfOpenedAt = 'awardsShelfOpenedAt';
+  static const String _kLastBackupAt = 'lastBackupAt';
+  static const String _kBackupNudgeSnoozedUntil = 'backupNudgeSnoozedUntil';
 
   /// Whether [day] is a valid [periodStartDay] (1–31).
   static bool isValidPeriodStartDay(int day) => day >= 1 && day <= 31;
@@ -120,8 +126,17 @@ final class AppSettings {
   /// When the awards shelf last opened, UTC epoch milliseconds.
   final int? awardsShelfOpenedAt;
 
+  /// When the last backup was exported (its manifest's `exportedAt`), UTC
+  /// epoch milliseconds; null before the first one.
+  final int? lastBackupAt;
+
+  /// Until when Home's backup reminder stays hidden after "Later", UTC
+  /// epoch milliseconds; null while it is not snoozed.
+  final int? backupNudgeSnoozedUntil;
+
   /// A copy with the given fields replaced, validated like the constructor.
-  /// Pass `null` to clear [awardsShelfOpenedAt].
+  /// Pass `null` to clear [awardsShelfOpenedAt], [lastBackupAt] or
+  /// [backupNudgeSnoozedUntil].
   AppSettings copyWith({
     int? periodStartDay,
     String? defaultCurrency,
@@ -132,6 +147,8 @@ final class AppSettings {
     ThemeChoice? theme,
     bool? swipeHintSeen,
     Object? awardsShelfOpenedAt = _unset,
+    Object? lastBackupAt = _unset,
+    Object? backupNudgeSnoozedUntil = _unset,
   }) => AppSettings(
     periodStartDay: periodStartDay ?? this.periodStartDay,
     defaultCurrency: defaultCurrency ?? this.defaultCurrency,
@@ -145,6 +162,12 @@ final class AppSettings {
     awardsShelfOpenedAt: identical(awardsShelfOpenedAt, _unset)
         ? this.awardsShelfOpenedAt
         : awardsShelfOpenedAt as int?,
+    lastBackupAt: identical(lastBackupAt, _unset)
+        ? this.lastBackupAt
+        : lastBackupAt as int?,
+    backupNudgeSnoozedUntil: identical(backupNudgeSnoozedUntil, _unset)
+        ? this.backupNudgeSnoozedUntil
+        : backupNudgeSnoozedUntil as int?,
   );
 
   /// Every field as a JSON-encodable value, keyed by field name.
@@ -158,6 +181,8 @@ final class AppSettings {
     _kTheme: theme.name,
     _kSwipeHintSeen: swipeHintSeen,
     _kAwardsShelfOpenedAt: awardsShelfOpenedAt,
+    _kLastBackupAt: lastBackupAt,
+    _kBackupNudgeSnoozedUntil: backupNudgeSnoozedUntil,
   };
 
   @override
@@ -171,7 +196,9 @@ final class AppSettings {
       other.onboardingDone == onboardingDone &&
       other.theme == theme &&
       other.swipeHintSeen == swipeHintSeen &&
-      other.awardsShelfOpenedAt == awardsShelfOpenedAt;
+      other.awardsShelfOpenedAt == awardsShelfOpenedAt &&
+      other.lastBackupAt == lastBackupAt &&
+      other.backupNudgeSnoozedUntil == backupNudgeSnoozedUntil;
 
   @override
   int get hashCode => Object.hash(
@@ -184,6 +211,8 @@ final class AppSettings {
     theme,
     swipeHintSeen,
     awardsShelfOpenedAt,
+    lastBackupAt,
+    backupNudgeSnoozedUntil,
   );
 
   @override

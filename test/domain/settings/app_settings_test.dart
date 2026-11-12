@@ -15,6 +15,8 @@ AppSettings nonDefaultSettings() => AppSettings(
   theme: ThemeChoice.amoled,
   swipeHintSeen: true,
   awardsShelfOpenedAt: 1760000001234,
+  lastBackupAt: 1760000002345,
+  backupNudgeSnoozedUntil: 1760000003456,
 );
 
 void main() {
@@ -30,6 +32,8 @@ void main() {
       expect(s.theme, ThemeChoice.system);
       expect(s.swipeHintSeen, isFalse);
       expect(s.awardsShelfOpenedAt, isNull);
+      expect(s.lastBackupAt, isNull);
+      expect(s.backupNudgeSnoozedUntil, isNull);
     });
 
     test('an empty map decodes to the defaults', () {
@@ -89,6 +93,8 @@ void main() {
         'theme',
         'swipeHintSeen',
         'awardsShelfOpenedAt',
+        'lastBackupAt',
+        'backupNudgeSnoozedUntil',
       ]);
       expect(AppSettings(theme: ThemeChoice.dark).toJson()['theme'], 'dark');
     });

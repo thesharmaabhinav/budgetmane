@@ -2145,6 +2145,42 @@
   "@backupRestoreInterrupted": {
     "description": "Snackbar on the first screen after startup recovery put back the data of an interrupted restore."
   },
+  "backupLastAt": "Last backup: {date}",
+  "@backupLastAt": {
+    "description": "Backup screen line under the notice: the local date the last backup was exported.",
+    "placeholders": {
+      "date": {
+        "type": "String",
+        "example": "Nov 12, 2026"
+      }
+    }
+  },
+  "backupLastNever": "No backup yet",
+  "@backupLastNever": {
+    "description": "Backup screen line under the notice before the first backup is exported."
+  },
+  "backupNudgeDaysAgo": "{days, plural, =1{Last backup was 1 day ago.} other{Last backup was {days} days ago.}}",
+  "@backupNudgeDaysAgo": {
+    "description": "Home card reminding the user to back up: how many whole days ago the last backup was exported.",
+    "placeholders": {
+      "days": {
+        "type": "int",
+        "example": "9"
+      }
+    }
+  },
+  "backupNudgeNever": "You haven't backed up yet.",
+  "@backupNudgeNever": {
+    "description": "Home card reminding the user to back up, before the first backup."
+  },
+  "backupNudgeBackUp": "Back up",
+  "@backupNudgeBackUp": {
+    "description": "Button on Home's backup reminder that exports a backup (Share or Save to device)."
+  },
+  "backupNudgeLater": "Later",
+  "@backupNudgeLater": {
+    "description": "Button on Home's backup reminder that hides it for 3 days."
+  },
   "merchantRulesTitle": "Merchant rules",
   "@merchantRulesTitle": {
     "description": "You tab link and title of the screen listing the categories remembered per merchant."

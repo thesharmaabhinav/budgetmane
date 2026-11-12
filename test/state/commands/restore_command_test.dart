@@ -1,5 +1,7 @@
+import 'dart:convert';
 import 'dart:io';
 
+import 'package:archive/archive.dart';
 import 'package:budgetmane/data/backup/backup_file_picker.dart';
 import 'package:budgetmane/data/backup/backup_service.dart';
 import 'package:budgetmane/data/db/app_database.dart';
@@ -153,6 +155,18 @@ void main() {
   BackupRestoreNotifier notifier() =>
       container.read(backupRestoreProvider.notifier);
 
+  /// Neither the backup time nor the reminder's snooze was written, in the
+  /// provider or the database.
+  Future<void> expectNoBackupRecorded() async {
+    final settings = container.read(settingsProvider);
+    expect(settings.lastBackupAt, isNull);
+    expect(settings.backupNudgeSnoozedUntil, isNull);
+    final stored = await SettingsRepository(container.read(databaseProvider))
+        .load();
+    expect(stored.lastBackupAt, isNull);
+    expect(stored.backupNudgeSnoozedUntil, isNull);
+  }
+
   test('capture off: the restored readSms and notificationAccessAsked are '
       'reset; the phase goes idle, ready, restoring, idle', () async {
     final phases = <RestorePhase>[];
@@ -233,6 +247,7 @@ void main() {
       sms.calls.clear();
       await container.read(smsImportNotifierProvider.notifier).drain();
       expect(sms.calls, contains('fetchPending'));
+      await expectNoBackupRecorded();
     },
   );
 
@@ -278,7 +293,134 @@ void main() {
           .load();
       expect(stored.onboardingDone, isFalse);
       expect(container.read(settingsProvider).onboardingDone, isFalse);
+      await expectNoBackupRecorded();
       expect(container.read(restoringProvider), isFalse);
+    });
+  });
+
+  group('lastBackupAt after a restore', () {
+    const day = Duration.millisecondsPerDay;
+
+    /// A backup zip whose database stores [settings] and whose manifest's
+    /// `exportedAt` is [exportedAt] (any JSON value; absent when null).
+    Future<File> backupWith(AppSettings settings, Object? exportedAt) async {
+      final srcFile = File('${temp.path}/src-custom.sqlite');
+      final src = AppDatabase(NativeDatabase(srcFile));
+      final raw = File('${temp.path}/src-custom-raw.sqlite');
+      final int schemaVersion;
+      try {
+        await SettingsRepository(src).save(settings);
+        await src.customStatement('VACUUM INTO ?', [raw.path]);
+        schemaVersion = src.schemaVersion;
+      } finally {
+        await src.close();
+      }
+      final archive = Archive()
+        ..addFile(
+          ArchiveFile.string(
+            BackupService.manifestEntry,
+            jsonEncode({
+              'format': 1,
+              'schemaVersion': schemaVersion,
+              'appVersion': '0.1.0+1',
+              'exportedAt': ?exportedAt,
+            }),
+          ),
+        )
+        ..addFile(
+          ArchiveFile.bytes(BackupService.databaseEntry, raw.readAsBytesSync()),
+        );
+      return File('${temp.path}/custom.zip')
+        ..writeAsBytesSync(ZipEncoder().encodeBytes(archive));
+    }
+
+    String iso(int utcMs) => DateTime.fromMillisecondsSinceEpoch(
+      utcMs,
+      isUtc: true,
+    ).toIso8601String();
+
+    Future<AppSettings> stored() =>
+        SettingsRepository(container.read(databaseProvider)).load();
+
+    test(
+      'the later of the restored value and the manifest exportedAt wins',
+      () async {
+        picker.zip = await backupWith(
+          AppSettings(onboardingDone: true, lastBackupAt: now - 30 * day),
+          iso(now - day),
+        );
+        expect(await notifier().pick(), isA<RestorePickReady>());
+        expect(await notifier().restore(), RestoreOutcome.restored);
+        expect(container.read(settingsProvider).lastBackupAt, now - day);
+        expect((await stored()).lastBackupAt, now - day);
+      },
+    );
+
+    test('a restored value later than the manifest is kept', () async {
+      picker.zip = await backupWith(
+        AppSettings(onboardingDone: true, lastBackupAt: now - day),
+        iso(now - 30 * day),
+      );
+      expect(await notifier().pick(), isA<RestorePickReady>());
+      expect(await notifier().restore(), RestoreOutcome.restored);
+      expect(container.read(settingsProvider).lastBackupAt, now - day);
+      expect((await stored()).lastBackupAt, now - day);
+    });
+
+    test('an unparsable exportedAt keeps the restored value', () async {
+      picker.zip = await backupWith(
+        AppSettings(onboardingDone: true, lastBackupAt: now - 30 * day),
+        'not a date',
+      );
+      expect(await notifier().pick(), isA<RestorePickReady>());
+      expect(await notifier().restore(), RestoreOutcome.restored);
+      expect(container.read(settingsProvider).lastBackupAt, now - 30 * day);
+      expect((await stored()).lastBackupAt, now - 30 * day);
+    });
+
+    test('a missing exportedAt keeps the restored value and still snoozes '
+        'for 7 days', () async {
+      picker.zip = await backupWith(
+        AppSettings(onboardingDone: true, lastBackupAt: now - 30 * day),
+        null,
+      );
+      expect(await notifier().pick(), isA<RestorePickReady>());
+      expect(await notifier().restore(), RestoreOutcome.restored);
+      expect(container.read(settingsProvider).lastBackupAt, now - 30 * day);
+      expect((await stored()).lastBackupAt, now - 30 * day);
+      expect(
+        container.read(settingsProvider).backupNudgeSnoozedUntil,
+        now + 7 * day,
+      );
+      expect((await stored()).backupNudgeSnoozedUntil, now + 7 * day);
+    });
+
+    test(
+      'a backup with no lastBackupAt takes its manifest exportedAt',
+      () async {
+        picker.zip = backupZip;
+        expect(await notifier().pick(), isA<RestorePickReady>());
+        expect(await notifier().restore(), RestoreOutcome.restored);
+        // The setUp backup has no lastBackupAt and was exported at now.
+        expect(container.read(settingsProvider).lastBackupAt, now);
+        expect((await stored()).lastBackupAt, now);
+      },
+    );
+
+    test('restore old backup: exported 10 days ago, lastBackupAt is that '
+        'time and the reminder is snoozed until now + 7 days', () async {
+      picker.zip = await backupWith(
+        AppSettings(onboardingDone: true),
+        iso(now - 10 * day),
+      );
+      expect(await notifier().pick(), isA<RestorePickReady>());
+      expect(await notifier().restore(), RestoreOutcome.restored);
+      final settings = container.read(settingsProvider);
+      expect(settings.lastBackupAt, now - 10 * day);
+      expect(settings.backupNudgeSnoozedUntil, now + 7 * day);
+      final saved = await stored();
+      expect(saved.lastBackupAt, now - 10 * day);
+      expect(saved.backupNudgeSnoozedUntil, now + 7 * day);
     });
   });
 
@@ -341,6 +483,7 @@ void main() {
     expect(await notifier().pick(), isA<RestorePickReady>());
     expect(await notifier().restore(), RestoreOutcome.needsRestart);
     expect(container.read(backupRestoreProvider), RestorePhase.needsRestart);
+    await expectNoBackupRecorded();
     expect(container.read(restoringProvider), isFalse);
     expect(incoming().existsSync(), isFalse);
   });

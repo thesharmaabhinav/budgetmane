@@ -7,6 +7,7 @@ import '../../data/backup/backup_file_picker.dart';
 import '../../data/backup/backup_service.dart';
 import '../../data/backup/restore_host.dart';
 import '../../data/db/app_database.dart';
+import '../../domain/backup/rules/backup_nudge.dart';
 import '../../domain/game/model/game_snapshot.dart';
 import '../../domain/parsing/model/sms_capture_state.dart';
 import '../../domain/settings/model/app_settings.dart';
@@ -122,8 +123,10 @@ class BackupRestoreNotifier extends Notifier<RestorePhase> {
     await candidate?.discard();
   }
 
-  /// Replaces every table with the waiting backup's. Never throws. Without
-  /// a waiting backup it does nothing and completes
+  /// Replaces every table with the waiting backup's, then, when restored,
+  /// moves `lastBackupAt` up to the backup's `exportedAt` if that is later
+  /// and snoozes the backup reminder for 7 days.
+  /// Never throws. Without a waiting backup it does nothing and completes
   /// [RestoreOutcome.rolledBack].
   Future<RestoreOutcome> restore() async {
     final candidate = _candidate;
@@ -137,6 +140,10 @@ class BackupRestoreNotifier extends Notifier<RestorePhase> {
       outcome = await ref
           .read(backupServiceProvider)
           .restore(candidate, _Host(ref), ref.read(clockProvider));
+      if (outcome == RestoreOutcome.restored ||
+          outcome == RestoreOutcome.restoredWithErrors) {
+        await _recordRestoredBackup(candidate.exportedAtUtcMs);
+      }
     } on Object catch (e, s) {
       if (kDebugMode) debugPrint('Backup restore failed: $e\n$s');
     } finally {
@@ -151,6 +158,29 @@ class BackupRestoreNotifier extends Notifier<RestorePhase> {
       }
     }
     return outcome;
+  }
+
+  /// Makes `lastBackupAt` the later of the restored value and the backup's
+  /// [exportedAtUtcMs] (a null one, missing or unparsable, keeps the
+  /// restored value) and snoozes the backup reminder for
+  /// `backupNudgeInterval` from now, so a reinstall-and-restore does not nag
+  /// at once. A failure is logged and never changes the restore's outcome.
+  Future<void> _recordRestoredBackup(int? exportedAtUtcMs) async {
+    if (!ref.mounted) return;
+    try {
+      final now = ref.read(clockProvider).nowUtcMs();
+      await ref
+          .read(settingsProvider.notifier)
+          .recordRestoredBackup(
+            exportedAtUtcMs: exportedAtUtcMs,
+            snoozedUntilUtcMs: backupNudgeSnoozeEnd(
+              now,
+              snooze: backupNudgeInterval,
+            ),
+          );
+    } on Object catch (e, s) {
+      if (kDebugMode) debugPrint('Restored backup time not saved: $e\n$s');
+    }
   }
 }
 

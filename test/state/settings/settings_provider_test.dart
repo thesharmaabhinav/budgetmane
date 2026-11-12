@@ -159,4 +159,79 @@ void main() {
     await second.read(settingsProvider.notifier).load();
     expect(second.read(settingsProvider).awardsShelfOpenedAt, 5678);
   });
+
+  group('backup reminder', () {
+    test('snoozeBackupNudge, then recordBackup sets lastBackupAt and clears '
+        'the snooze; both persist across a reload', () async {
+      final first = container();
+      final notifier = first.read(settingsProvider.notifier);
+      await notifier.snoozeBackupNudge(9000);
+      expect(first.read(settingsProvider).backupNudgeSnoozedUntil, 9000);
+
+      await notifier.recordBackup(1234);
+      expect(first.read(settingsProvider).lastBackupAt, 1234);
+      expect(first.read(settingsProvider).backupNudgeSnoozedUntil, isNull);
+
+      final second = container();
+      await second.read(settingsProvider.notifier).load();
+      expect(second.read(settingsProvider).lastBackupAt, 1234);
+      expect(second.read(settingsProvider).backupNudgeSnoozedUntil, isNull);
+    });
+
+    test('recordRestoredBackup keeps the later of the stored value and the '
+        'backup time and sets the snooze, reading the stored settings '
+        'first', () async {
+      final c = container();
+      final notifier = c.read(settingsProvider.notifier);
+      await notifier.load();
+      // A restore replaced the stored settings behind the notifier.
+      await SettingsRepository(db)
+          .save(AppSettings(onboardingDone: true, lastBackupAt: 1000));
+
+      await notifier.recordRestoredBackup(
+        exportedAtUtcMs: 5000,
+        snoozedUntilUtcMs: 9000,
+      );
+      expect(
+        c.read(settingsProvider),
+        AppSettings(
+          onboardingDone: true,
+          lastBackupAt: 5000,
+          backupNudgeSnoozedUntil: 9000,
+        ),
+      );
+
+      await notifier.recordRestoredBackup(
+        exportedAtUtcMs: 2000,
+        snoozedUntilUtcMs: 9500,
+      );
+      expect(c.read(settingsProvider).lastBackupAt, 5000);
+      final stored = await SettingsRepository(db).load();
+      expect(stored.lastBackupAt, 5000);
+      expect(stored.backupNudgeSnoozedUntil, 9500);
+
+      // No exportedAt keeps the value and still snoozes.
+      await notifier.recordRestoredBackup(
+        exportedAtUtcMs: null,
+        snoozedUntilUtcMs: 9900,
+      );
+      expect(c.read(settingsProvider).lastBackupAt, 5000);
+      expect(c.read(settingsProvider).backupNudgeSnoozedUntil, 9900);
+    });
+
+    test(
+      'a failed snooze save throws and leaves the state unchanged',
+      () async {
+        final c = container();
+        final notifier = c.read(settingsProvider.notifier);
+        await notifier.load();
+        await failSettingsWrites(db);
+        await expectLater(
+          notifier.snoozeBackupNudge(9000),
+          throwsA(isA<DataError>()),
+        );
+        expect(c.read(settingsProvider).backupNudgeSnoozedUntil, isNull);
+      },
+    );
+  });
 }

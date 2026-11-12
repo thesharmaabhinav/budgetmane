@@ -7,14 +7,19 @@ import 'package:budgetmane/data/backup/backup_delivery.dart';
 import 'package:budgetmane/data/backup/backup_service.dart';
 import 'package:budgetmane/data/db/app_database.dart';
 import 'package:budgetmane/data/platform/platform_channel_client.dart';
+import 'package:budgetmane/data/repositories/settings_repository.dart';
 import 'package:budgetmane/domain/backup/model/backup_target.dart';
+import 'package:budgetmane/domain/settings/model/app_settings.dart';
 import 'package:budgetmane/state/backup/backup_export_provider.dart';
 import 'package:budgetmane/state/clock_provider.dart';
 import 'package:budgetmane/state/database_provider.dart';
+import 'package:budgetmane/state/settings/settings_provider.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../../data/repositories/settings_repository_test.dart'
+    show failSettingsWrites;
 import '../../support/fixed_clock.dart';
 import '../../support/test_database.dart';
 
@@ -162,6 +167,49 @@ void main() {
     expect(await first, isA<ExportDone>());
     expect(delivery.calls, hasLength(1));
     expect(container.read(backupExportProvider), isFalse);
+  });
+
+  group('the last backup', () {
+    Future<AppSettings> stored() => SettingsRepository(db).load();
+
+    test(
+      'ExportDone records the manifest time and clears the snooze',
+      () async {
+        mockVersion();
+        await SettingsRepository(db)
+            .save(AppSettings(backupNudgeSnoozedUntil: now + 1000));
+        expect(await notifier().export(BackupTarget.save), isA<ExportDone>());
+        expect(container.read(settingsProvider).lastBackupAt, now);
+        expect(
+          container.read(settingsProvider).backupNudgeSnoozedUntil,
+          isNull,
+        );
+        expect((await stored()).lastBackupAt, now);
+        expect((await stored()).backupNudgeSnoozedUntil, isNull);
+      },
+    );
+
+    test('a cancelled or failed export records nothing', () async {
+      mockVersion();
+      delivery.outcome = () => false;
+      expect(
+        await notifier().export(BackupTarget.share),
+        isA<ExportCancelled>(),
+      );
+      delivery.outcome = () => throw const FileSystemException('no space');
+      expect(await notifier().export(BackupTarget.save), isA<ExportFailed>());
+      expect(container.read(settingsProvider).lastBackupAt, isNull);
+      expect((await stored()).lastBackupAt, isNull);
+    });
+
+    test('a failed record still completes ExportDone', () async {
+      mockVersion();
+      await failSettingsWrites(db);
+      final result = await notifier().export(BackupTarget.save);
+      expect(result, isA<ExportDone>());
+      expect(container.read(settingsProvider).lastBackupAt, isNull);
+      expect(container.read(backupExportProvider), isFalse);
+    });
   });
 
   test('a channel failure writes appVersion "unknown"', () async {

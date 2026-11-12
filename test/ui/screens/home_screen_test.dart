@@ -40,11 +40,17 @@ void main() {
       final list = tester.widget<ListView>(find.byType(ListView));
       final children =
           (list.childrenDelegate as SliverChildListDelegate).children;
-      expect(children, hasLength(4));
+      expect(children, hasLength(5));
       final names = [
         for (final t in tester.widgetList<Text>(find.byType(Text))) t.data,
       ];
-      expect(names, ['xpHeader', 'healthCard', 'totals', 'recent']);
+      expect(names, [
+        'xpHeader',
+        'healthCard',
+        'backupReminder',
+        'totals',
+        'recent',
+      ]);
     },
   );
 

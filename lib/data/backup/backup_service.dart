@@ -35,13 +35,17 @@ final class BackupRefused implements Exception {
 /// A validated backup database waiting beside the app's database, from
 /// [BackupService.prepareRestore], until it is restored or [discard]ed.
 final class RestoreCandidate {
-  RestoreCandidate._(this.file, this.schemaVersion);
+  RestoreCandidate._(this.file, this.schemaVersion, this.exportedAtUtcMs);
 
   /// `restore-incoming.sqlite`, beside the database file.
   final File file;
 
   /// The backup's drift schema version (its `PRAGMA user_version`).
   final int schemaVersion;
+
+  /// The manifest's `exportedAt`, in UTC epoch milliseconds, or null when
+  /// it is missing or unparsable.
+  final int? exportedAtUtcMs;
 
   /// Deletes the waiting file. Never throws.
   Future<void> discard() => BackupService._deleteFileQuietly(file);
@@ -178,12 +182,15 @@ class BackupService {
 
       final db = await databaseFile();
       incoming = _beside(db, incomingFileName);
-      final schemaVersion = await _extract(zipPath, incoming);
+      final (schemaVersion, exportedAtUtcMs) = await _extract(
+        zipPath,
+        incoming,
+      );
       if (!_isValidDatabase(incoming, schemaVersion)) {
         throw const BackupRefused(RestoreRefusal.invalid);
       }
       await _deleteSidecars(incoming);
-      return RestoreCandidate._(incoming, schemaVersion);
+      return RestoreCandidate._(incoming, schemaVersion, exportedAtUtcMs);
     } on BackupRefused catch (e) {
       _log('Backup refused: $e');
       await _discardIncoming(incoming);
@@ -198,8 +205,9 @@ class BackupService {
   }
 
   /// Checks the manifest of the zip at [zipPath], extracts its database to
-  /// [incoming] (fsynced) and returns the manifest's `schemaVersion`.
-  Future<int> _extract(String zipPath, File incoming) async {
+  /// [incoming] (fsynced) and returns the manifest's `schemaVersion` and
+  /// its `exportedAt` (null when missing or unparsable; never a refusal).
+  Future<(int, int?)> _extract(String zipPath, File incoming) async {
     final input = InputFileStream(zipPath);
     try {
       final archive = ZipDecoder().decodeStream(input);
@@ -235,7 +243,7 @@ class BackupService {
         await output.close();
       }
       await _fsync(incoming);
-      return schemaVersion;
+      return (schemaVersion, manifestExportedAtUtcMs(json));
     } finally {
       await input.close();
     }

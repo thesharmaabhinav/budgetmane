@@ -10,6 +10,7 @@ import '../../domain/backup/rules/backup_file_name.dart';
 import '../about/app_version_provider.dart';
 import '../clock_provider.dart';
 import '../database_provider.dart';
+import '../settings/settings_provider.dart';
 
 /// The [BackupService] over the current database, working in the app's
 /// temp directory and beside the database file.
@@ -71,6 +72,9 @@ class BackupExportNotifier extends Notifier<bool> {
 
   /// Exports a backup to [target]. Never throws: a failure completes with
   /// [ExportFailed], and a call while another export runs with [ExportBusy].
+  /// Only on [ExportDone] does it record the manifest's `exportedAt` as the
+  /// last backup (`SettingsNotifier.recordBackup`); a failed record still
+  /// completes [ExportDone].
   Future<BackupExportResult> export(BackupTarget target) async {
     if (state) return const ExportBusy();
     state = true;
@@ -94,12 +98,25 @@ class BackupExportNotifier extends Notifier<bool> {
           BackupTarget.save => delivery.save(zipPath, fileName),
         },
       );
-      return done == null ? const ExportCancelled() : ExportDone(done);
+      if (done == null) return const ExportCancelled();
+      await _recordBackup(manifest.exportedAtUtcMs);
+      return ExportDone(done);
     } catch (e, s) {
       if (kDebugMode) debugPrint('Backup export failed: $e\n$s');
       return const ExportFailed();
     } finally {
       if (ref.mounted) state = false;
+    }
+  }
+
+  /// Saves [exportedAtUtcMs] as the last backup and clears the reminder's
+  /// snooze. A failed save is logged and swallowed: the backup was still
+  /// delivered.
+  Future<void> _recordBackup(int exportedAtUtcMs) async {
+    try {
+      await ref.read(settingsProvider.notifier).recordBackup(exportedAtUtcMs);
+    } catch (e, s) {
+      if (kDebugMode) debugPrint('Recording the backup failed: $e\n$s');
     }
   }
 

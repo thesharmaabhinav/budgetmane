@@ -110,6 +110,22 @@ class _FakeDelivery implements BackupDelivery {
   }
 }
 
+/// Scrolls the Backup screen until the row with [key] is built and
+/// visible; at a large text scale it sits below the lazy list's extent.
+Future<void> scrollTo(WidgetTester tester, Key key) async {
+  await tester.scrollUntilVisible(
+    find.byKey(key),
+    100,
+    scrollable: find
+        .descendant(
+          of: find.byType(BackupScreen),
+          matching: find.byType(Scrollable),
+        )
+        .first,
+  );
+  await tester.ensureVisible(find.byKey(key));
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   late AppLocalizations l10n;
@@ -275,6 +291,30 @@ void main() {
       handle.dispose();
     });
 
+    testWidgets('under the notice: "No backup yet", then the local date of '
+        'the backup after an export', (tester) async {
+      await pumpBackup(tester);
+      final line = find.byKey(BackupScreen.lastBackupKey);
+      expect(l10n.backupLastNever, 'No backup yet');
+      expect(tester.widget<Text>(line).data, l10n.backupLastNever);
+      expect(
+        tester.getTopLeft(line).dy,
+        greaterThanOrEqualTo(
+          tester.getBottomLeft(find.byKey(BackupScreen.noticeKey)).dy,
+        ),
+      );
+      expect(
+        tester.getBottomLeft(line).dy,
+        lessThanOrEqualTo(
+          tester.getTopLeft(find.byKey(BackupScreen.exportRowKey)).dy,
+        ),
+      );
+
+      await exportTo(tester, ExportChoiceSheet.saveKey);
+      expect(l10n.backupLastAt('Oct 25, 2026'), 'Last backup: Oct 25, 2026');
+      expect(tester.widget<Text>(line).data, l10n.backupLastAt('Oct 25, 2026'));
+    });
+
     testWidgets('Share shows the file name', (tester) async {
       await pumpBackup(tester);
       await exportTo(tester, ExportChoiceSheet.shareKey);
@@ -371,7 +411,7 @@ void main() {
         await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
 
         // The notice wraps; Export may sit below the fold, still tappable.
-        await tester.ensureVisible(find.byKey(BackupScreen.exportRowKey));
+        await scrollTo(tester, BackupScreen.exportRowKey);
         await tester.pumpAndSettle();
         await tester.tap(find.byKey(BackupScreen.exportRowKey));
         await tester.pumpAndSettle();
@@ -632,7 +672,7 @@ void main() {
         restore.outcome = RestoreOutcome.needsRestart;
         final gate = restore.gate = Completer<void>();
         await pumpRestore(tester);
-        await tester.ensureVisible(find.byKey(BackupScreen.restoreRowKey));
+        await scrollTo(tester, BackupScreen.restoreRowKey);
         await tester.pumpAndSettle();
         await tapRestore(tester);
         expect(tester.takeException(), isNull);

@@ -2204,6 +2204,42 @@ abstract class AppLocalizations {
   /// **'The last restore didn\'t finish. Your data is as it was before it started.'**
   String get backupRestoreInterrupted;
 
+  /// Backup screen line under the notice: the local date the last backup was exported.
+  ///
+  /// In en, this message translates to:
+  /// **'Last backup: {date}'**
+  String backupLastAt(String date);
+
+  /// Backup screen line under the notice before the first backup is exported.
+  ///
+  /// In en, this message translates to:
+  /// **'No backup yet'**
+  String get backupLastNever;
+
+  /// Home card reminding the user to back up: how many whole days ago the last backup was exported.
+  ///
+  /// In en, this message translates to:
+  /// **'{days, plural, =1{Last backup was 1 day ago.} other{Last backup was {days} days ago.}}'**
+  String backupNudgeDaysAgo(int days);
+
+  /// Home card reminding the user to back up, before the first backup.
+  ///
+  /// In en, this message translates to:
+  /// **'You haven\'t backed up yet.'**
+  String get backupNudgeNever;
+
+  /// Button on Home's backup reminder that exports a backup (Share or Save to device).
+  ///
+  /// In en, this message translates to:
+  /// **'Back up'**
+  String get backupNudgeBackUp;
+
+  /// Button on Home's backup reminder that hides it for 3 days.
+  ///
+  /// In en, this message translates to:
+  /// **'Later'**
+  String get backupNudgeLater;
+
   /// You tab link and title of the screen listing the categories remembered per merchant.
   ///
   /// In en, this message translates to:

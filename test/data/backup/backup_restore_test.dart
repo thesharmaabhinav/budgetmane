@@ -267,6 +267,7 @@ void main() {
       final candidate = await service.prepareRestore(pickBackup);
       expect(candidate, isNotNull);
       expect(candidate!.schemaVersion, 4);
+      expect(candidate.exportedAtUtcMs, clock.nowUtcMs());
       expect(candidate.file.absolute.uri, incoming.absolute.uri);
       expect(incoming.existsSync(), isTrue);
       expect(restoreWorkGone(), isTrue);

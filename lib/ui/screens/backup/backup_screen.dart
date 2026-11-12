@@ -2,10 +2,11 @@
 // See CREDITS.md.
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart';
 import 'package:phosphoricons_flutter/phosphoricons_flutter.dart';
 
 import '../../../l10n/app_localizations.dart';
-import '../../../state/backup/backup_export_provider.dart';
+import '../../../state/backup/backup_nudge_provider.dart';
 import '../../shell/registrations.dart';
 import '../../shell/shell_insets.dart';
 import '../../shell/shell_navigation.dart';
@@ -14,11 +15,11 @@ import '../../theme/app_tokens.dart';
 import '../../theme/app_typography.dart';
 import '../../widgets/headers/back_header.dart';
 import '../../widgets/rows/pref_row.dart';
-import 'export_choice_sheet.dart';
+import 'export_flow.dart';
 import 'restore_flow.dart';
 
-/// Backup, pushed from the You tab: the unencrypted notice above Export and
-/// Restore.
+/// Backup, pushed from the You tab: the unencrypted notice, the date of the
+/// last backup, then Export and Restore.
 class BackupScreen extends ConsumerWidget {
   const BackupScreen({super.key});
 
@@ -26,6 +27,7 @@ class BackupScreen extends ConsumerWidget {
   static const Key noticeKey = ValueKey('backupNotice');
   static const Key exportRowKey = ValueKey('backupExportRow');
   static const Key restoreRowKey = ValueKey('backupRestoreRow');
+  static const Key lastBackupKey = ValueKey('backupLastBackup');
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -34,34 +36,23 @@ class BackupScreen extends ConsumerWidget {
 
     /// Asks Share or Save, exports, then shows the file name or a failure.
     /// A tap while an export runs is ignored.
-    Future<void> export() async {
-      if (ref.read(backupExportProvider)) return;
-      final messenger = ScaffoldMessenger.of(context);
-      final margin = EdgeInsets.fromLTRB(
+    Future<void> export() => runExportFlow(
+      context,
+      ref,
+      snackBarMargin: EdgeInsets.fromLTRB(
         AppSpacing.marginMobile,
         0,
         AppSpacing.marginMobile,
         ShellInsets.scrollBottom(context),
-      );
-      final target = await showExportChoiceSheet(context);
-      if (target == null) return;
-      final result = await ref
-          .read(backupExportProvider.notifier)
-          .export(target);
-      final message = switch (result) {
-        ExportDone(:final fileName) => l10n.backupExported(fileName),
-        ExportFailed() => l10n.backupExportFailed,
-        ExportCancelled() || ExportBusy() => null,
-      };
-      if (message == null) return;
-      messenger.showSnackBar(
-        SnackBar(
-          content: Text(message),
-          behavior: SnackBarBehavior.floating,
-          margin: margin,
-        ),
-      );
-    }
+      ),
+    );
+
+    final lastBackup = ref.watch(lastBackupDateProvider);
+    final lastBackupText = lastBackup == null
+        ? l10n.backupLastNever
+        : l10n.backupLastAt(
+            DateFormat.yMMMd(l10n.localeName).format(lastBackup),
+          );
 
     /// Picks and validates a backup, confirms the replace-all, then shows
     /// the Restoring screen while it runs. Success lands on Home.
@@ -104,6 +95,15 @@ class BackupScreen extends ConsumerWidget {
           BackHeader(title: l10n.backupTitle),
           const SizedBox(height: AppSpacing.s4),
           _Notice(key: noticeKey, text: l10n.backupNotice),
+          const SizedBox(height: AppSpacing.s3),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.s4),
+            child: Text(
+              lastBackupText,
+              key: lastBackupKey,
+              style: AppTypography.meta.copyWith(color: colors.inkSecondary),
+            ),
+          ),
           const SizedBox(height: AppSpacing.s4),
           PrefGroup(
             children: [
