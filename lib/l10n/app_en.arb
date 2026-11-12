@@ -1146,6 +1146,30 @@
   "@smsReviewIgnoreFailed": {
     "description": "Snackbar when ignoring a review card fails in storage."
   },
+  "smsReviewCategoryHint": "Change category",
+  "@smsReviewCategoryHint": {
+    "description": "TalkBack hint of a review card's category chip, which reads the category name as its label and opens the category picker."
+  },
+  "smsReviewCategoryTitle": "Change category",
+  "@smsReviewCategoryTitle": {
+    "description": "Title of the category picker sheet opened from a review card's category chip."
+  },
+  "smsReviewCategoryBudgeted": "With a budget",
+  "@smsReviewCategoryBudgeted": {
+    "description": "Category picker group label: categories that have an active budget, listed first."
+  },
+  "smsReviewCategoryOthers": "Other categories",
+  "@smsReviewCategoryOthers": {
+    "description": "Category picker group label: categories with no active budget, listed after the budgeted ones."
+  },
+  "smsReviewCategoryLoadFailed": "Couldn't load your categories.",
+  "@smsReviewCategoryLoadFailed": {
+    "description": "Shown in the category picker sheet when the categories or budgets can't be read."
+  },
+  "smsReviewCategoryFailed": "Couldn't change the category. Try again.",
+  "@smsReviewCategoryFailed": {
+    "description": "Snackbar when changing a review card's category fails in storage; nothing changed."
+  },
   "smsRawLabel": "Original SMS",
   "@smsRawLabel": {
     "description": "Label above the original SMS text in the transaction sheet of an imported transaction."
@@ -2120,5 +2144,67 @@
   "backupRestoreInterrupted": "The last restore didn't finish. Your data is as it was before it started.",
   "@backupRestoreInterrupted": {
     "description": "Snackbar on the first screen after startup recovery put back the data of an interrupted restore."
+  },
+  "merchantRulesTitle": "Merchant rules",
+  "@merchantRulesTitle": {
+    "description": "You tab link and title of the screen listing the categories remembered per merchant."
+  },
+  "merchantRulesIntro": "When you change a review card's category, BudgetMane remembers it for that merchant's next messages.",
+  "@merchantRulesIntro": {
+    "description": "Explanation at the top of the Merchant rules screen."
+  },
+  "merchantRulesEmpty": "No merchant rules yet.",
+  "@merchantRulesEmpty": {
+    "description": "Merchant rules screen with no rules."
+  },
+  "merchantRulesLoadFailed": "Couldn't load your merchant rules.",
+  "@merchantRulesLoadFailed": {
+    "description": "Merchant rules screen when the rules can't be read."
+  },
+  "merchantRuleRowSemantics": "{merchant}, {category}",
+  "@merchantRuleRowSemantics": {
+    "description": "TalkBack label of one merchant rule: the merchant, then the category its messages land in.",
+    "placeholders": {
+      "merchant": {
+        "type": "String",
+        "example": "Groww"
+      },
+      "category": {
+        "type": "String",
+        "example": "Investments"
+      }
+    }
+  },
+  "merchantRuleRemoveSemantics": "Remove the rule for {merchant}",
+  "@merchantRuleRemoveSemantics": {
+    "description": "TalkBack label of a merchant rule's Remove button.",
+    "placeholders": {
+      "merchant": {
+        "type": "String",
+        "example": "Groww"
+      }
+    }
+  },
+  "merchantRuleRemoveConfirm": "Stop putting {merchant} in {category}? Transactions already imported keep their category.",
+  "@merchantRuleRemoveConfirm": {
+    "description": "Dialog asking the user to confirm removing a merchant rule; existing transactions are not changed.",
+    "placeholders": {
+      "merchant": {
+        "type": "String",
+        "example": "Groww"
+      },
+      "category": {
+        "type": "String",
+        "example": "Investments"
+      }
+    }
+  },
+  "merchantRuleRemove": "Remove",
+  "@merchantRuleRemove": {
+    "description": "Confirm button of the remove merchant rule dialog."
+  },
+  "merchantRuleRemoveFailed": "Couldn't remove that rule. Try again.",
+  "@merchantRuleRemoveFailed": {
+    "description": "Snackbar when removing a merchant rule fails in storage."
   }
 }

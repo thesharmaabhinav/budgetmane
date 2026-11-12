@@ -24,6 +24,7 @@ import '../../data/repositories/settings_repository_test.dart'
 import '../../support/onboarded.dart';
 import '../../support/still_clock_tick.dart';
 import '../../support/test_database.dart';
+import '../../support/you_scroll.dart';
 import '../shell/shell_harness.dart' show english;
 
 void main() {
@@ -74,6 +75,7 @@ void main() {
     await tester.tap(find.text(l10n.appTabYou));
     await tester.pumpAndSettle();
     // Progress and Awards sit above it; at large text it starts below the fold.
+    await scrollYouTo(tester, find.text(l10n.appYouSettings));
     await Scrollable.ensureVisible(
       tester.element(find.text(l10n.appYouSettings)),
       alignment: 0.5,
@@ -108,6 +110,7 @@ void main() {
     expect(find.text(l10n.appYouSettings), findsOneWidget);
 
     // Progress and Awards sit above it; at large text it starts below the fold.
+    await scrollYouTo(tester, find.text(l10n.appYouSettings));
     await Scrollable.ensureVisible(
       tester.element(find.text(l10n.appYouSettings)),
       alignment: 0.5,
@@ -311,6 +314,7 @@ void main() {
       await checkGuidelines(tester);
 
       // Progress and Awards sit above it; at large text it starts below the fold.
+      await scrollYouTo(tester, find.text(l10n.appYouSettings));
       await Scrollable.ensureVisible(
         tester.element(find.text(l10n.appYouSettings)),
         alignment: 0.5,

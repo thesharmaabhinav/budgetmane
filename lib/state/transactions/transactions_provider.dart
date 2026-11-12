@@ -17,6 +17,7 @@ import '../../domain/time/rules/local_time.dart';
 import '../../domain/time/rules/occurred_at.dart';
 import '../budget/bar_changes_provider.dart';
 import '../clock_provider.dart';
+import '../commands/recategorize_command.dart';
 import '../database_provider.dart';
 import '../settings/settings_provider.dart';
 
@@ -165,7 +166,10 @@ class TransactionsNotifier extends Notifier<void> {
   /// returns the stored result. Its id, `createdAt`, `capturedAt`, `origin`
   /// and import fields never change. Its `status` is kept, except that a
   /// `review` row is approved (`manual`): Save on a review row approves it
-  /// wherever it was opened (UX-DR20).
+  /// wherever it was opened (UX-DR20). When that review row is an import
+  /// (`sourceHash` set) and its category changed, the save runs through
+  /// `RecategorizeCommand.approveEdit`, which also remembers the category
+  /// for its merchant and moves its other waiting rows.
   ///
   /// When [date] is the local day [original] already falls on, its
   /// `occurredAt` is kept; another day is dated like [add].
@@ -199,6 +203,29 @@ class TransactionsNotifier extends Notifier<void> {
         stored.year == date.year &&
         stored.month == date.month &&
         stored.day == date.day;
+    final occurredAt = sameDay
+        ? original.occurredAt
+        : occurredAtFor(date.year, date.month, date.day, clock);
+    final review = original.status == TransactionStatus.review;
+    // A review SMS row whose category changed teaches its merchant's rule:
+    // approve, learn and move the waiting cards in one transaction.
+    if (review &&
+        original.sourceHash != null &&
+        input.categoryId != original.categoryId) {
+      return _mapModelErrors(
+        () => ref
+            .read(recategorizeCommandProvider)
+            .approveEdit(
+              original,
+              direction: direction,
+              amount: input.amount,
+              converted: input.converted,
+              merchant: merchant,
+              categoryId: input.categoryId,
+              occurredAt: occurredAt,
+            ),
+      );
+    }
     return _mapModelErrors(
       () => ref
           .read(transactionRepositoryProvider)
@@ -209,10 +236,8 @@ class TransactionsNotifier extends Notifier<void> {
             converted: input.converted,
             merchant: merchant,
             categoryId: input.categoryId,
-            occurredAt: sameDay
-                ? original.occurredAt
-                : occurredAtFor(date.year, date.month, date.day, clock),
-            approve: original.status == TransactionStatus.review,
+            occurredAt: occurredAt,
+            approve: review,
           ),
     );
   }

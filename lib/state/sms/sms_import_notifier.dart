@@ -19,6 +19,7 @@ import '../../domain/parsing/rules/sender.dart';
 import '../backup/restoring_provider.dart';
 import '../categories/categories_provider.dart';
 import '../clock_provider.dart';
+import '../merchant_rules/merchant_rules_provider.dart';
 import '../settings/settings_provider.dart';
 import '../transactions/transactions_provider.dart';
 import 'sender_repository_provider.dart';
@@ -309,8 +310,8 @@ class SmsImportNotifier extends Notifier<SmsImportState> {
   }
 
   /// Imports [page]'s messages in id order and returns the processed ids.
-  /// Throws a `DataError` when the rules, categories or settings can't be
-  /// read.
+  /// Throws a `DataError` when the sender rules, categories, merchant rules
+  /// or settings can't be read.
   Future<List<int>> _importPage(PendingSmsPage page, _Drain run) async {
     final processed = <int>[];
     if (page.messages.isEmpty) return processed;
@@ -320,6 +321,9 @@ class SmsImportNotifier extends Notifier<SmsImportState> {
         if (rule.isActive) rule.senderKey,
     };
     final categories = await ref.read(categoryRepositoryProvider).getAll();
+    final merchantRules = await ref
+        .read(merchantRuleRepositoryProvider)
+        .getAll();
     if (!ref.mounted) return processed;
     final autoAdd = ref.read(settingsProvider).autoAdd;
     final transactions = ref.read(transactionRepositoryProvider);
@@ -352,6 +356,8 @@ class SmsImportNotifier extends Notifier<SmsImportState> {
             categoryId: resolveImportCategoryId(
               parsed.categorySlug,
               categories,
+              merchant: parsed.merchant,
+              rules: merchantRules,
             ),
             status: status,
             nowMs: clock.nowUtcMs(),

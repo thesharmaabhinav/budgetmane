@@ -10,20 +10,25 @@ import '../../l10n/app_localizations.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_tokens.dart';
 import '../theme/app_typography.dart';
+import '../theme/category_icons.dart';
+import '../theme/category_palette.dart';
 import 'buttons/primary_button.dart';
 import 'buttons/secondary_button.dart';
 import 'raw_sms_block.dart';
 import 'transaction_row.dart' show formatMoney;
 
 /// One Inbox row waiting for review, on `surface-raised`: a "Needs review"
-/// `review-chip`, the merchant and signed amount, the date · category meta,
-/// the [confidence] hint, the raw SMS in a monospace block, then Approve
-/// (primary) with Edit and Ignore (secondary), each at least 48dp.
+/// `review-chip`, the merchant and signed amount, the date, a tappable
+/// category chip, the [confidence] hint, the raw SMS in a monospace block,
+/// then Approve (primary) with Edit and Ignore (secondary), each at least
+/// 48dp.
 ///
-/// TalkBack reads the summary (chip, merchant, amount and meta) as one node
+/// TalkBack reads the summary (chip, merchant, amount and date) as one node
 /// labelled with the chip and the row sentence, like `TransactionTile`:
-/// "Needs review, spent ₹450 at Swiggy". The hint, the SMS and each button
-/// stay their own nodes. A callback may be null to disable its button.
+/// "Needs review, spent ₹450 at Swiggy". The category chip, the hint, the
+/// SMS and each button stay their own nodes; the category chip is a button
+/// labelled with the category name. A callback may be null to disable its
+/// button.
 class ReviewCard extends StatelessWidget {
   const ReviewCard({
     super.key,
@@ -34,12 +39,14 @@ class ReviewCard extends StatelessWidget {
     required this.onApprove,
     required this.onEdit,
     required this.onIgnore,
+    this.onCategoryTap,
   });
 
   /// Keys, for tests.
   static const Key chipKey = ValueKey('reviewChip');
   static const Key confidenceKey = ValueKey('reviewConfidence');
   static Key summaryKey(String id) => ValueKey('reviewSummary$id');
+  static Key categoryKey(String id) => ValueKey('reviewCategory$id');
   static Key approveKey(String id) => ValueKey('reviewApprove$id');
   static Key editKey(String id) => ValueKey('reviewEdit$id');
   static Key ignoreKey(String id) => ValueKey('reviewIgnore$id');
@@ -56,6 +63,9 @@ class ReviewCard extends StatelessWidget {
   final VoidCallback? onApprove;
   final VoidCallback? onEdit;
   final VoidCallback? onIgnore;
+
+  /// Opens the category picker; null disables the category chip.
+  final VoidCallback? onCategoryTap;
 
   @override
   Widget build(BuildContext context) {
@@ -125,13 +135,14 @@ class ReviewCard extends StatelessWidget {
             ),
           ),
           const SizedBox(height: AppSpacing.s1 / 2),
-          Text(switch (category) {
-            final c? => l10n.ledgerRowMeta(date, c.name),
-            null => date,
-          }, style: AppTypography.meta.copyWith(color: colors.inkSecondary)),
+          Text(
+            date,
+            style: AppTypography.meta.copyWith(color: colors.inkSecondary),
+          ),
         ],
       ),
     );
+    final category = this.category;
 
     return Material(
       color: colors.surfaceRaised,
@@ -143,6 +154,17 @@ class ReviewCard extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             summary,
+            if (category != null) ...[
+              const SizedBox(height: AppSpacing.s2),
+              Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: ReviewCategoryChip(
+                  key: categoryKey(t.id),
+                  category: category,
+                  onTap: onCategoryTap,
+                ),
+              ),
+            ],
             const SizedBox(height: AppSpacing.s2),
             Row(
               key: confidenceKey,
@@ -195,6 +217,84 @@ class ReviewCard extends StatelessWidget {
               ],
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// A review card's category: the category's icon in its color, its name and
+/// a caret, in a stadium at least 48dp square. TalkBack reads it as a
+/// button labelled with the category name, with a "Change category" hint.
+/// A null [onTap] disables it.
+class ReviewCategoryChip extends StatelessWidget {
+  const ReviewCategoryChip({
+    super.key,
+    required this.category,
+    required this.onTap,
+  });
+
+  final Category category;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final colors = context.colors;
+    final icon = CategoryIcons.resolve(category.iconKey);
+    final tint = CategoryPalette.resolve(category.colorToken)
+        .resolve(Theme.of(context).brightness);
+    return Semantics(
+      button: true,
+      container: true,
+      enabled: onTap != null,
+      label: category.name,
+      hint: l10n.smsReviewCategoryHint,
+      excludeSemantics: true,
+      onTap: onTap,
+      child: Material(
+        color: colors.surfaceRaised2,
+        shape: const StadiumBorder(),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(
+              minHeight: AppSpacing.touchMin,
+              minWidth: AppSpacing.touchMin,
+            ),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.s3,
+                vertical: AppSpacing.s2,
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    icon.regular,
+                    size: AppIconSize.small.value,
+                    color: tint,
+                  ),
+                  const SizedBox(width: AppSpacing.s2),
+                  Flexible(
+                    child: Text(
+                      category.name,
+                      style: AppTypography.body.copyWith(
+                        color: colors.inkPrimary,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: AppSpacing.s1),
+                  Icon(
+                    PhosphorIconsRegular.caretDown,
+                    size: AppIconSize.small.value,
+                    color: colors.inkSecondary,
+                  ),
+                ],
+              ),
+            ),
+          ),
         ),
       ),
     );

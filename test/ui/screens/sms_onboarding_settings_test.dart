@@ -40,6 +40,7 @@ import '../../support/fixed_clock.dart';
 import '../../support/lifecycle.dart';
 import '../../support/still_clock_tick.dart';
 import '../../support/test_database.dart';
+import '../../support/you_scroll.dart';
 import '../shell/shell_harness.dart' show english;
 
 /// A UPI debit to Swiggy in HDFC's format: a confident match.
@@ -549,6 +550,7 @@ void main() {
       await tester.tap(inPill(find.text(l10n.appTabYou)));
       await tester.pumpAndSettle();
       // Progress and Awards sit above it; at large text it starts below the fold.
+      await scrollYouTo(tester, find.text(l10n.appYouSettings));
       await Scrollable.ensureVisible(
         tester.element(find.text(l10n.appYouSettings)),
         alignment: 0.5,

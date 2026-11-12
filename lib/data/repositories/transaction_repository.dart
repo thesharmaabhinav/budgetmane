@@ -56,6 +56,17 @@ class TransactionRepository {
           .watch()
           .map((rows) => [for (final r in rows) _toModel(r)]);
 
+  /// The `review` rows now, in ledger order: a one-time read of
+  /// [watchReview].
+  Future<List<Transaction>> getReview() => _guard(() async {
+    final rows =
+        await (_db.select(_db.transactions)
+              ..where((t) => t.status.equals(TransactionStatus.review.name))
+              ..orderBy(_newestFirst))
+            .get();
+    return [for (final r in rows) _toModel(r)];
+  });
+
   /// How many rows are `review`: a SQL `COUNT`, re-emitted on every change.
   Stream<int> watchReviewCount() {
     final count = _db.transactions.id.count();
@@ -91,6 +102,35 @@ class TransactionRepository {
       return existing;
     }),
   );
+
+  /// Writes only the `categoryId` of row [id] and returns the row as it was
+  /// before. Throws a [DataError] when no row has [id] or the write fails
+  /// (for example an unknown [categoryId]); either way nothing is written.
+  Future<Transaction> setCategory(String id, String categoryId) => _guard(
+    () => _db.transaction(() async {
+      final existing = _toModel(await _rowById(id));
+      await (_db.update(_db.transactions)..where((t) => t.id.equals(id))).write(
+        TransactionsCompanion(categoryId: Value(categoryId)),
+      );
+      return existing;
+    }),
+  );
+
+  /// Moves the rows [ids] that are still `review` to [categoryId], writing
+  /// only `categoryId`, and returns how many moved. Rows in any other
+  /// status, and unknown ids, are left alone. Throws a [DataError] when the
+  /// write fails.
+  Future<int> setCategoryForReview(Iterable<String> ids, String categoryId) =>
+      _guard(() async {
+        final list = ids.toList();
+        if (list.isEmpty) return 0;
+        return (_db.update(_db.transactions)..where(
+              (t) =>
+                  t.id.isIn(list) &
+                  t.status.equals(TransactionStatus.review.name),
+            ))
+            .write(TransactionsCompanion(categoryId: Value(categoryId)));
+      });
 
   /// Imports one SMS in one `db.transaction` (AD-9 Importing).
   ///

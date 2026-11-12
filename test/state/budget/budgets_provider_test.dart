@@ -366,6 +366,20 @@ void main() {
     });
   });
 
+  group('budgetedCategoryIdsProvider', () {
+    test('holds the active budgets\' categories, never an ended one', () async {
+      await create('travel', '5000');
+      final ended = (await db.select(db.budgets).get()).single;
+      await container.read(budgetRepositoryProvider).end(ended.id);
+      await create('food', '8000');
+      final budgeted = await first<Set<String>>(
+        budgetedCategoryIdsProvider,
+        (set) => set.contains(ids['food']),
+      );
+      expect(budgeted, {ids['food']});
+    });
+  });
+
   group('budgetCardsProvider', () {
     test(
       'Food 8000 with 4800 spent and Travel 5000 untouched (matrix)',

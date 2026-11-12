@@ -7,6 +7,7 @@ import 'package:budgetmane/domain/ledger/model/transaction_status.dart';
 import 'package:budgetmane/domain/money/model/money.dart';
 import 'package:budgetmane/l10n/app_localizations.dart';
 import 'package:budgetmane/main.dart';
+import 'package:budgetmane/state/budget/budgets_provider.dart';
 import 'package:budgetmane/state/categories/categories_provider.dart';
 import 'package:budgetmane/state/clock_provider.dart';
 import 'package:budgetmane/state/database_provider.dart';
@@ -17,8 +18,10 @@ import 'package:budgetmane/state/transactions/transactions_provider.dart';
 import 'package:budgetmane/ui/screens/all_transactions/all_transactions_screen.dart';
 import 'package:budgetmane/ui/screens/home/recent_slot.dart';
 import 'package:budgetmane/ui/screens/home/review_prompt.dart';
+import 'package:budgetmane/ui/screens/inbox/category_picker_sheet.dart';
 import 'package:budgetmane/ui/screens/inbox/inbox_screen.dart';
 import 'package:budgetmane/ui/screens/transaction_sheet/transaction_sheet.dart';
+import 'package:budgetmane/ui/screens/transaction_sheet/transaction_sheet_parts.dart';
 import 'package:budgetmane/ui/shell/nav_pill.dart';
 import 'package:budgetmane/ui/shell/registrations.dart';
 import 'package:budgetmane/ui/widgets/raw_sms_block.dart';
@@ -258,14 +261,13 @@ void main() {
     expect(inCard(find.text(l10n.smsReviewChip)), findsOneWidget);
     expect(inCard(find.text(t.merchant)), findsOneWidget);
     expect(inCard(find.text(l10n.ledgerAmountDebit('₹250'))), findsOneWidget);
+    // The meta line is the date only; the category is its own chip.
+    expect(inCard(find.text('Oct 18, 2026')), findsOneWidget);
+    final categoryName = tester.widget<ReviewCard>(card).category!.name;
     expect(
-      inCard(
-        find.text(
-          l10n.ledgerRowMeta(
-            'Oct 18, 2026',
-            tester.widget<ReviewCard>(card).category!.name,
-          ),
-        ),
+      find.descendant(
+        of: find.byKey(ReviewCard.categoryKey(id)),
+        matching: find.text(categoryName),
       ),
       findsOneWidget,
     );
@@ -392,7 +394,199 @@ void main() {
     expect(find.byType(ReviewCard), findsOneWidget);
   });
 
+  group('category chip', () {
+    /// Adds an "Investments" category with an active budget; returns its id.
+    Future<String> budgetedInvestments(WidgetTester tester) async =>
+        (await tester.runAsync(() async {
+          final investments = await container
+              .read(categoryRepositoryProvider)
+              .add(
+                name: 'Investments',
+                iconKey: 'chartLineUp',
+                colorToken: 'cat-bills',
+              );
+          await container
+              .read(budgetsProvider.notifier)
+              .create(
+                categoryId: investments.id,
+                amountText: '10000',
+                currency: 'INR',
+                carryPenalty: false,
+              );
+          return investments.id;
+        }))!;
+
+    testWidgets('is a 48dp button labelled with the category, outside the '
+        'summary', (tester) async {
+      useTallView(tester);
+      final handle = tester.ensureSemantics();
+      await pasteAt(tester, _swiggy, now);
+      await openInbox(tester);
+      final id = await onlyId(tester);
+      final chip = find.byKey(ReviewCard.categoryKey(id));
+      final name = tester
+          .widget<ReviewCard>(find.byKey(InboxScreen.rowKey(id)))
+          .category!
+          .name;
+
+      final size = tester.getSize(chip);
+      expect(size.height, greaterThanOrEqualTo(48));
+      expect(size.width, greaterThanOrEqualTo(48));
+      expect(
+        tester.getSemantics(chip),
+        isSemantics(
+          label: name,
+          hint: l10n.smsReviewCategoryHint,
+          isButton: true,
+          hasTapAction: true,
+        ),
+      );
+      expect(
+        find.descendant(
+          of: find.byKey(ReviewCard.summaryKey(id)),
+          matching: chip,
+        ),
+        findsNothing,
+      );
+      handle.dispose();
+    });
+
+    testWidgets('the picker lists budgeted categories first with the current '
+        'one selected', (tester) async {
+      useTallView(tester);
+      final investments = await budgetedInvestments(tester);
+      await pasteAt(tester, _swiggy, now);
+      await openInbox(tester);
+      final id = await onlyId(tester);
+      final food = await foodId(tester);
+      await tapKey(tester, ReviewCard.categoryKey(id));
+
+      expect(find.byType(CategoryPickerSheet), findsOneWidget);
+      expect(find.text(l10n.smsReviewCategoryTitle), findsOneWidget);
+      final budgeted = find.byKey(CategoryPickerSheet.budgetedGroupKey);
+      final others = find.byKey(CategoryPickerSheet.othersGroupKey);
+      expect(
+        find.descendant(
+          of: budgeted,
+          matching: find.byKey(CategoryPickerSheet.categoryKey(investments)),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: others,
+          matching: find.byKey(CategoryPickerSheet.categoryKey(food)),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        tester.getTopLeft(budgeted).dy,
+        lessThan(tester.getTopLeft(others).dy),
+      );
+      final chips = tester
+          .widgetList<TransactionCategoryChip>(
+            find.byType(TransactionCategoryChip),
+          )
+          .toList();
+      expect(
+        [for (final c in chips) c.selected],
+        [for (final c in chips) c.category.id == food],
+      );
+      expect(chips.where((c) => c.selected), hasLength(1));
+    });
+
+    testWidgets('a pick changes the card, keeps it in review, and Approve '
+        'counts it in the picked category', (tester) async {
+      useTallView(tester);
+      final investments = await budgetedInvestments(tester);
+      await pasteAt(tester, _swiggy, now);
+      await openInbox(tester);
+      final id = await onlyId(tester);
+      await tapKey(tester, ReviewCard.categoryKey(id));
+      await tapKey(tester, CategoryPickerSheet.categoryKey(investments));
+
+      expect(find.byType(CategoryPickerSheet), findsNothing);
+      var row = (await rows(tester)).single;
+      expect(row.categoryId, investments);
+      expect(row.status, 'review');
+      expect(
+        find.descendant(
+          of: find.byKey(ReviewCard.categoryKey(id)),
+          matching: find.text('Investments'),
+        ),
+        findsOneWidget,
+      );
+      final rules = (await tester.runAsync(
+        () => db.select(db.merchantRules).get(),
+      ))!;
+      expect(rules.single.categoryId, investments);
+
+      await tapKey(tester, ReviewCard.approveKey(id));
+      row = (await rows(tester)).single;
+      expect(row.status, 'manual');
+      expect(row.categoryId, investments);
+      expect(find.byType(ReviewCard), findsNothing);
+    });
+
+    testWidgets('dismissing the picker or picking the current category '
+        'changes nothing', (tester) async {
+      useTallView(tester);
+      await pasteAt(tester, _swiggy, now);
+      await openInbox(tester);
+      final id = await onlyId(tester);
+      final food = await foodId(tester);
+
+      // Dismiss by tapping the scrim above the sheet.
+      await tapKey(tester, ReviewCard.categoryKey(id));
+      expect(find.byType(CategoryPickerSheet), findsOneWidget);
+      await tester.tapAt(const Offset(200, 10));
+      await tester.pumpAndSettle();
+      expect(find.byType(CategoryPickerSheet), findsNothing);
+      var row = (await rows(tester)).single;
+      expect(row.categoryId, food);
+      expect(row.status, 'review');
+
+      // Pick the category the row already has.
+      await tapKey(tester, ReviewCard.categoryKey(id));
+      await tapKey(tester, CategoryPickerSheet.categoryKey(food));
+      expect(find.byType(CategoryPickerSheet), findsNothing);
+      row = (await rows(tester)).single;
+      expect(row.categoryId, food);
+      expect(row.status, 'review');
+      expect(
+        (await tester.runAsync(() => db.select(db.merchantRules).get()))!,
+        isEmpty,
+      );
+    });
+  });
+
   group('failures', () {
+    testWidgets('a failed category pick says so and changes nothing', (
+      tester,
+    ) async {
+      useTallView(tester);
+      await pasteAt(tester, _swiggy, now);
+      await openInbox(tester);
+      final id = await onlyId(tester);
+      final food = await foodId(tester);
+      await tester.runAsync(() => failTransactionUpdates(db));
+      await tapKey(tester, ReviewCard.categoryKey(id));
+      final shopping = (await tester.runAsync(
+        () async => (await db.select(db.categories).get())
+            .singleWhere((c) => c.slug == 'shopping')
+            .id,
+      ))!;
+      await tapKey(tester, CategoryPickerSheet.categoryKey(shopping));
+      expect(find.text(l10n.smsReviewCategoryFailed), findsOneWidget);
+      final row = (await rows(tester)).single;
+      expect(row.categoryId, food);
+      expect(row.status, 'review');
+      expect(
+        (await tester.runAsync(() => db.select(db.merchantRules).get()))!,
+        isEmpty,
+      );
+    });
+
     testWidgets('a failed Approve says so and keeps the card, with no '
         'haptic', (tester) async {
       useTallView(tester);

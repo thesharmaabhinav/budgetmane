@@ -963,6 +963,25 @@ class AppLocalizationsEn extends AppLocalizations {
   String get smsReviewIgnoreFailed => 'Couldn\'t ignore that. Try again.';
 
   @override
+  String get smsReviewCategoryHint => 'Change category';
+
+  @override
+  String get smsReviewCategoryTitle => 'Change category';
+
+  @override
+  String get smsReviewCategoryBudgeted => 'With a budget';
+
+  @override
+  String get smsReviewCategoryOthers => 'Other categories';
+
+  @override
+  String get smsReviewCategoryLoadFailed => 'Couldn\'t load your categories.';
+
+  @override
+  String get smsReviewCategoryFailed =>
+      'Couldn\'t change the category. Try again.';
+
+  @override
   String get smsRawLabel => 'Original SMS';
 
   @override
@@ -1690,4 +1709,39 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get backupRestoreInterrupted =>
       'The last restore didn\'t finish. Your data is as it was before it started.';
+
+  @override
+  String get merchantRulesTitle => 'Merchant rules';
+
+  @override
+  String get merchantRulesIntro =>
+      'When you change a review card\'s category, BudgetMane remembers it for that merchant\'s next messages.';
+
+  @override
+  String get merchantRulesEmpty => 'No merchant rules yet.';
+
+  @override
+  String get merchantRulesLoadFailed => 'Couldn\'t load your merchant rules.';
+
+  @override
+  String merchantRuleRowSemantics(String merchant, String category) {
+    return '$merchant, $category';
+  }
+
+  @override
+  String merchantRuleRemoveSemantics(String merchant) {
+    return 'Remove the rule for $merchant';
+  }
+
+  @override
+  String merchantRuleRemoveConfirm(String merchant, String category) {
+    return 'Stop putting $merchant in $category? Transactions already imported keep their category.';
+  }
+
+  @override
+  String get merchantRuleRemove => 'Remove';
+
+  @override
+  String get merchantRuleRemoveFailed =>
+      'Couldn\'t remove that rule. Try again.';
 }

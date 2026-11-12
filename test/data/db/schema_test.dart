@@ -11,7 +11,7 @@ const _primaryKeyFailed = 1555; // SQLITE_CONSTRAINT_PRIMARYKEY
 const _uniqueFailed = 2067; // SQLITE_CONSTRAINT_UNIQUE
 const _foreignKeyFailed = 787; // SQLITE_CONSTRAINT_FOREIGNKEY
 
-/// Every v2 table's columns as `name: (type, notNull, pkPosition)`.
+/// Every v3 table's columns as `name: (type, notNull, pkPosition)`.
 const _expectedColumns = <String, Map<String, (String, bool, int)>>{
   'transactions': {
     'id': ('TEXT', true, 1),
@@ -66,6 +66,12 @@ const _expectedColumns = <String, Map<String, (String, bool, int)>>{
     'award_id': ('TEXT', true, 1),
     'unlocked_at': ('INTEGER', true, 0),
     'seen_at': ('INTEGER', false, 0),
+  },
+  'merchant_rules': {
+    'merchant_key': ('TEXT', true, 1),
+    'merchant': ('TEXT', true, 0),
+    'category_id': ('TEXT', true, 0),
+    'updated_at': ('INTEGER', true, 0),
   },
 };
 
@@ -147,13 +153,13 @@ void main() {
   );
 
   group('fresh open', () {
-    test('user_version is 2', () async {
+    test('user_version is 3', () async {
       final row = await db.customSelect('PRAGMA user_version').getSingle();
-      expect(row.read<int>('user_version'), 2);
-      expect(db.schemaVersion, 2);
+      expect(row.read<int>('user_version'), 3);
+      expect(db.schemaVersion, 3);
     });
 
-    test('defines exactly the eight spine tables', () async {
+    test('defines the eight spine tables and merchant_rules', () async {
       final rows = await db
           .customSelect(
             "SELECT name FROM sqlite_master WHERE type = 'table' "
@@ -377,6 +383,40 @@ void main() {
         (db.delete(db.categories)..where((c) => c.id.equals('cat-food'))).go(),
         throwsA(_sqliteError(_foreignKeyFailed)),
       );
+    });
+
+    test('reject a merchant rule with an unknown category', () async {
+      await expectLater(
+        db
+            .into(db.merchantRules)
+            .insert(
+              MerchantRulesCompanion.insert(
+                merchantKey: 'groww',
+                merchant: 'Groww',
+                categoryId: 'nope',
+                updatedAt: 1,
+              ),
+            ),
+        throwsA(_sqliteError(_foreignKeyFailed)),
+      );
+    });
+
+    test('cascade a category delete to its merchant rules', () async {
+      await insertCategory('cat-food');
+      await db
+          .into(db.merchantRules)
+          .insert(
+            MerchantRulesCompanion.insert(
+              merchantKey: 'swiggy',
+              merchant: 'Swiggy',
+              categoryId: 'cat-food',
+              updatedAt: 1,
+            ),
+          );
+      await (db.delete(
+        db.categories,
+      )..where((c) => c.id.equals('cat-food'))).go();
+      expect(await db.select(db.merchantRules).get(), isEmpty);
     });
 
     test('keep a category with a budget from being deleted', () async {
